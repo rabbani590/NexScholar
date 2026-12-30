@@ -21,7 +21,7 @@ function Field({ label, hint, error, className, children }: {
       <Label htmlFor={id}>{label}</Label>
       {React.cloneElement(children, { id, "aria-describedby": described, "aria-invalid": error ? true : undefined })}
       {hint ? <p id={`${id}-hint`} className="text-sm text-muted-foreground">{hint}</p> : null}
-      {error ? <p id={`${id}-error`} role="alert" className="text-sm text-destructive">{error}</p> : null}
+      {error ? <p id={`${id}-error`} role="alert" className="text-sm text-destructive-text">{error}</p> : null}
     </div>
   );
 }

@@ -1,0 +1,417 @@
+[
+  {
+    "id": "arts-humanities",
+    "name": "Arts and Humanities",
+    "subfields": [
+      "History",
+      "Literary studies",
+      "Philosophy",
+      "Linguistics",
+      "Theology and religious studies",
+      "Art history and visual culture",
+      "Musicology",
+      "Film, theatre and performance studies",
+      "Classics and archaeology",
+      "Cultural studies",
+      "Creative and practice-based research",
+      "Digital humanities"
+    ],
+    "methods": [
+      "Archival research",
+      "Close textual analysis",
+      "Philosophical argument and conceptual analysis",
+      "Historiographical study",
+      "Critical edition or translation",
+      "Comparative study",
+      "Practice as research",
+      "Oral history",
+      "Computational or digital humanities analysis",
+      "Archaeological survey or excavation",
+      "Ethnographic fieldwork in the arts",
+      "Theoretical synthesis"
+    ],
+    "databases": [
+      "JSTOR",
+      "Project MUSE",
+      "MLA International Bibliography",
+      "Historical Abstracts",
+      "Philosopher's Index",
+      "RILM Abstracts of Music Literature",
+      "ATLA Religion Database",
+      "National and institutional archive catalogues"
+    ],
+    "citationStyles": [
+      "MLA",
+      "Chicago notes and bibliography",
+      "Chicago author-date",
+      "APA 7",
+      "Harvard"
+    ],
+    "doesNotImpose": [
+      "Hypotheses, variables, p-values or sample-size calculations.",
+      "A \"data collection\" or \"instrument\" section where the sources are the evidence.",
+      "Representative sampling of texts or artefacts, where the argument is interpretive.",
+      "A demand for generalisability; a strong reading of particular material is the contribution.",
+      "Quantification of interpretation into inter-coder agreement.",
+      "The empirical sciences' structure of introduction, methods, results and discussion."
+    ]
+  },
+  {
+    "id": "computer-science-ai",
+    "name": "Computer Science and Artificial Intelligence",
+    "subfields": [
+      "Machine learning",
+      "Natural language processing",
+      "Computer vision",
+      "Algorithms and computational theory",
+      "Systems and networking",
+      "Security and privacy",
+      "Software engineering",
+      "Human-computer interaction",
+      "Databases and information retrieval",
+      "Programming languages and formal methods",
+      "Robotics and automated planning"
+    ],
+    "methods": [
+      "Controlled benchmark evaluation",
+      "Algorithm design and analysis",
+      "Formal methods and verification",
+      "System building and measurement",
+      "Controlled user study",
+      "Qualitative user research",
+      "Mining software repositories",
+      "Design science research",
+      "Simulation study",
+      "Dataset or benchmark construction",
+      "Security analysis"
+    ],
+    "databases": [
+      "ACM Digital Library",
+      "IEEE Xplore",
+      "DBLP",
+      "arXiv",
+      "ACL Anthology",
+      "Scopus",
+      "Web of Science"
+    ],
+    "citationStyles": [
+      "IEEE",
+      "ACM",
+      "APA 7"
+    ],
+    "doesNotImpose": [
+      "A benchmark or user study on a contribution whose evidence is a proof.",
+      "Machine learning where a simpler method answers the question better.",
+      "State-of-the-art accuracy as the only admissible form of contribution.",
+      "Quantitative coding or sample-size formulas on qualitative HCI work."
+    ]
+  },
+  {
+    "id": "engineering-technology",
+    "name": "Engineering and Technology",
+    "subfields": [
+      "Civil and structural engineering",
+      "Mechanical engineering",
+      "Electrical and electronic engineering",
+      "Chemical and process engineering",
+      "Aerospace engineering",
+      "Industrial and manufacturing engineering",
+      "Materials engineering",
+      "Environmental engineering",
+      "Biomedical engineering",
+      "Energy systems",
+      "Control engineering and robotics"
+    ],
+    "methods": [
+      "Laboratory experiment",
+      "Design of experiments",
+      "Numerical simulation (finite element or computational fluid dynamics)",
+      "Prototype development and testing",
+      "Design science research",
+      "Analytical modelling",
+      "Optimisation study",
+      "Field monitoring of in-service performance",
+      "Life cycle assessment",
+      "Engineering case study",
+      "Reliability and accelerated life testing"
+    ],
+    "databases": [
+      "Scopus",
+      "Web of Science",
+      "IEEE Xplore",
+      "Engineering Village (Compendex)",
+      "ASCE Library",
+      "ScienceDirect"
+    ],
+    "citationStyles": [
+      "IEEE",
+      "Harvard",
+      "APA 7"
+    ],
+    "doesNotImpose": [
+      "Significance tests on deterministic simulation output, where repeated runs give identical results.",
+      "Survey instruments where physical measurement answers the question better.",
+      "A physical prototype for a contribution that is analytical or numerical.",
+      "Statistical power calculations for a single full-scale demonstrator; report measurement uncertainty instead."
+    ]
+  },
+  {
+    "id": "life-sciences",
+    "name": "Life Sciences and Biotechnology",
+    "subfields": [
+      "Molecular and cell biology",
+      "Genetics and genomics",
+      "Biochemistry",
+      "Microbiology",
+      "Ecology and evolution",
+      "Neuroscience",
+      "Plant science",
+      "Biotechnology and bioprocessing",
+      "Bioinformatics",
+      "Structural biology",
+      "Immunology"
+    ],
+    "methods": [
+      "Controlled laboratory experiment",
+      "In vivo animal study",
+      "Gene perturbation study",
+      "Quantitative PCR study",
+      "Omics study",
+      "Field survey or field experiment",
+      "Comparative phylogenetic study",
+      "Mathematical modelling of biological systems",
+      "Bioprocess development and optimisation",
+      "Structural determination",
+      "Descriptive, taxonomic or natural history study"
+    ],
+    "databases": [
+      "PubMed / MEDLINE",
+      "Web of Science",
+      "Scopus",
+      "Embase",
+      "bioRxiv",
+      "BIOSIS Previews",
+      "NCBI data resources"
+    ],
+    "citationStyles": [
+      "Vancouver",
+      "Harvard",
+      "APA 7"
+    ],
+    "doesNotImpose": [
+      "A mechanistic hypothesis on descriptive, taxonomic or resource-building work.",
+      "Larger animal numbers than the design needs; replacement, reduction and refinement apply.",
+      "Wet-laboratory validation on a purely theoretical model, provided its predictions are stated."
+    ]
+  },
+  {
+    "id": "management-commerce",
+    "name": "Management and Commerce",
+    "subfields": [
+      "Strategic management",
+      "Organisational behaviour and human resource management",
+      "Marketing and consumer research",
+      "Finance",
+      "Accounting",
+      "Operations and supply chain management",
+      "Entrepreneurship and innovation",
+      "Information systems",
+      "Tourism and hospitality",
+      "Economics of business",
+      "Public and non-profit management"
+    ],
+    "methods": [
+      "Survey research",
+      "Archival or secondary data analysis",
+      "Field experiment or randomised intervention",
+      "Behavioural laboratory or online experiment",
+      "Qualitative case study",
+      "Grounded theory study",
+      "Organisational ethnography",
+      "Action research",
+      "Systematic literature review",
+      "Meta-analysis",
+      "Design science research",
+      "Explanatory sequential mixed methods"
+    ],
+    "databases": [
+      "Business Source Premier / Ultimate",
+      "Scopus",
+      "Web of Science",
+      "ABI/INFORM",
+      "EconLit",
+      "JSTOR",
+      "SSRN"
+    ],
+    "citationStyles": [
+      "APA 7",
+      "Harvard",
+      "Chicago author-date"
+    ],
+    "doesNotImpose": [
+      "Hypotheses and significance tests on interpretive or grounded theory work.",
+      "Statistical representativeness on a case study, which generalises to theory.",
+      "Saturation as a numeric target rather than a reasoned judgement.",
+      "Causal language on cross-sectional survey data, however sophisticated the model."
+    ]
+  },
+  {
+    "id": "medical-health",
+    "name": "Medical and Health Sciences",
+    "subfields": [
+      "Clinical medicine",
+      "Public health and epidemiology",
+      "Nursing and midwifery",
+      "Pharmacy and pharmacology",
+      "Dentistry",
+      "Allied health and rehabilitation",
+      "Mental health",
+      "Health services research",
+      "Health economics",
+      "Medical education",
+      "Digital health"
+    ],
+    "methods": [
+      "Randomised controlled trial",
+      "Cohort study",
+      "Case-control study",
+      "Cross-sectional study",
+      "Diagnostic accuracy study",
+      "Clinical prediction model development or validation",
+      "Systematic review and meta-analysis",
+      "Scoping review",
+      "Qualitative interviews or focus groups",
+      "Phenomenological study",
+      "Health economic evaluation",
+      "Quality improvement study",
+      "Case report or case series"
+    ],
+    "databases": [
+      "PubMed / MEDLINE",
+      "Embase",
+      "Cochrane Library (CENTRAL)",
+      "CINAHL",
+      "PsycINFO",
+      "Scopus",
+      "ClinicalTrials.gov"
+    ],
+    "citationStyles": [
+      "Vancouver",
+      "AMA",
+      "APA 7"
+    ],
+    "doesNotImpose": [
+      "Power calculations, random sampling or p-values on qualitative studies.",
+      "Inter-coder reliability on reflexive thematic analysis.",
+      "A randomised trial where it would be unethical or cannot be completed.",
+      "Saturation as a universal standard of qualitative adequacy."
+    ]
+  },
+  {
+    "id": "physical-sciences",
+    "name": "Physical Sciences",
+    "subfields": [
+      "Theoretical physics",
+      "Condensed matter physics",
+      "Particle and nuclear physics",
+      "Astronomy and astrophysics",
+      "Optics and photonics",
+      "Physical chemistry",
+      "Organic and inorganic chemistry",
+      "Analytical chemistry",
+      "Materials science",
+      "Earth sciences and geology",
+      "Atmospheric and ocean sciences"
+    ],
+    "methods": [
+      "Analytical theory and derivation",
+      "Phenomenological modelling",
+      "Numerical simulation",
+      "Precision laboratory measurement",
+      "Synthesis and characterisation",
+      "Spectroscopic study",
+      "Observational survey",
+      "Field campaign or field sampling",
+      "Instrument or technique development",
+      "Re-analysis of archival or public data",
+      "Critical compilation or review of measured values"
+    ],
+    "databases": [
+      "Web of Science",
+      "Scopus",
+      "arXiv",
+      "ADS (Astrophysics Data System)",
+      "INSPIRE-HEP",
+      "SciFinder",
+      "Reaxys",
+      "GeoRef"
+    ],
+    "citationStyles": [
+      "APS and AIP numeric styles",
+      "ACS",
+      "Harvard",
+      "Vancouver"
+    ],
+    "doesNotImpose": [
+      "Experimental validation on a theoretical thesis, provided its predictions are stated.",
+      "Hypothesis tests where the result is a measured value with an uncertainty.",
+      "Randomisation or sampling frames on observations of unique objects.",
+      "A p-value where the field reports a result in sigma, or a confidence interval."
+    ]
+  },
+  {
+    "id": "social-sciences",
+    "name": "Social Sciences",
+    "subfields": [
+      "Sociology",
+      "Psychology",
+      "Political science and international relations",
+      "Economics",
+      "Anthropology",
+      "Education",
+      "Social policy and social work",
+      "Human geography",
+      "Criminology",
+      "Development studies",
+      "Communication and media studies"
+    ],
+    "methods": [
+      "Survey research",
+      "Randomised field trial",
+      "Quasi-experimental design",
+      "Laboratory or online experiment",
+      "Longitudinal or panel study",
+      "Ethnography",
+      "In-depth interview study",
+      "Discourse or narrative analysis",
+      "Content analysis",
+      "Comparative or historical case study",
+      "Participatory or community-based research",
+      "Systematic review or evidence synthesis",
+      "Secondary analysis of survey or administrative data"
+    ],
+    "databases": [
+      "Scopus",
+      "Web of Science",
+      "PsycINFO",
+      "Sociological Abstracts",
+      "ERIC",
+      "JSTOR",
+      "EconLit",
+      "Social Policy and Practice"
+    ],
+    "citationStyles": [
+      "APA 7",
+      "Harvard",
+      "Chicago author-date",
+      "MLA"
+    ],
+    "doesNotImpose": [
+      "Hypotheses, p-values or power calculations on interpretive and ethnographic work.",
+      "Statistical representativeness on case studies and ethnography.",
+      "Saturation as a fixed number of interviews.",
+      "Member checking as a universal requirement; it suits some traditions and not others.",
+      "Causal language on cross-sectional data."
+    ]
+  }
+]

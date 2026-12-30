@@ -1,105 +1,21 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./tokens.css";
 
 @custom-variant dark (&:is(.dark *));
 
-:root {
-  color-scheme: light;
-  --radius: 0.5rem;
-  --background: #ffffff;
-  --foreground: #0e1a33;
-  --card: #ffffff;
-  --card-foreground: #0e1a33;
-  --popover: #ffffff;
-  --popover-foreground: #0e1a33;
-  --primary: #12254a;
-  --primary-foreground: #ffffff;
-  --secondary: #eaeff7;
-  --secondary-foreground: #12254a;
-  --muted: #f3f6fb;
-  --muted-foreground: #51607c;
-  --accent: #e6eefa;
-  --accent-foreground: #12254a;
-  --destructive: #b3261e;
-  --destructive-foreground: #ffffff;
-  --success: #1c6b46;
-  --warning: #8a5a00;
-  --border: #d9e0ec;
-  --input: #808da6;
-  --ring: #2f66b8;
-  --gold: #c9a24b;
-  --gold-foreground: #0e1a33;
-  /* Gold that is dark enough to read as text on the page background. */
-  --gold-text: #7d5e17;
-  --link: #2458a6;
-  --navy: #0b1730;
-  --navy-raised: #13234a;
-  --navy-foreground: #f4f7fd;
-  --navy-muted: #b3c0da;
-  --navy-border: #2a3d66;
-  --chart-1: #2458a6;
-  --chart-2: #b0832a;
-  --chart-3: #2f8a78;
-  --chart-4: #8a5aa8;
-  --chart-5: #b5523f;
-  --sidebar: #f3f6fb;
-  --sidebar-foreground: #0e1a33;
-  --sidebar-primary: #12254a;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e0e8f5;
-  --sidebar-accent-foreground: #12254a;
-  --sidebar-border: #d9e0ec;
-  --sidebar-ring: #2f66b8;
-}
-
-.dark {
-  color-scheme: dark;
-  --background: #0a1326;
-  --foreground: #e9eef8;
-  --card: #101d38;
-  --card-foreground: #e9eef8;
-  --popover: #13213f;
-  --popover-foreground: #e9eef8;
-  --primary: #d9b765;
-  --primary-foreground: #0b1730;
-  --secondary: #1a2a4d;
-  --secondary-foreground: #e9eef8;
-  --muted: #0f1b34;
-  --muted-foreground: #a5b3cd;
-  --accent: #1b2d54;
-  --accent-foreground: #e9eef8;
-  --destructive: #f0857b;
-  --destructive-foreground: #2a0906;
-  --success: #6fcf9f;
-  --warning: #e9b95a;
-  --border: #243658;
-  --input: #64769a;
-  --ring: #7fadee;
-  --gold: #d9b765;
-  --gold-foreground: #0b1730;
-  --gold-text: #dfc07a;
-  --link: #8fb8f2;
-  --navy: #070e1d;
-  --navy-raised: #101d38;
-  --navy-border: #243658;
-  --chart-1: #7fadee;
-  --chart-2: #d9b765;
-  --chart-3: #5fbfab;
-  --chart-4: #bd93d8;
-  --chart-5: #e58a75;
-  --sidebar: #0d182f;
-  --sidebar-foreground: #e9eef8;
-  --sidebar-primary: #d9b765;
-  --sidebar-primary-foreground: #0b1730;
-  --sidebar-accent: #1b2d54;
-  --sidebar-accent-foreground: #e9eef8;
-  --sidebar-border: #243658;
-  --sidebar-ring: #7fadee;
-}
-
 @theme inline {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Source Serif 4 Variable", ui-serif, Georgia, serif;
+  --font-sans: var(--type-body);
+  --font-heading: var(--type-heading);
+  --font-document: var(--type-document);
+  /* Older name for the heading face. Use font-heading or font-document in new code. */
+  --font-serif: var(--type-heading);
+  --shadow-card: var(--elevation-card);
+  --shadow-raised: var(--elevation-raised);
+  --shadow-overlay: var(--elevation-overlay);
+  --spacing-gutter: var(--space-gutter);
+  --spacing-section: var(--space-section);
+  --container-page: var(--width-page);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -120,13 +36,18 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-text: var(--destructive-text);
   --color-success: var(--success);
+  --color-success-text: var(--success-text);
   --color-warning: var(--warning);
+  --color-warning-text: var(--warning-text);
+  --color-heading: var(--heading);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-gold: var(--gold);
   --color-gold-foreground: var(--gold-foreground);
+  --color-gold-soft: var(--gold-soft);
   --color-gold-text: var(--gold-text);
   --color-link: var(--link);
   --color-navy: var(--navy);
@@ -160,7 +81,14 @@
     @apply bg-background text-foreground font-sans antialiased;
   }
   h1, h2, h3 {
+    @apply text-heading font-heading;
     text-wrap: balance;
+  }
+  .bg-navy :is(h1, h2, h3), .bg-navy-raised :is(h1, h2, h3), .bg-sidebar :is(h1, h2, h3) {
+    color: inherit;
+  }
+  .bg-card :is(h1, h2, h3), .bg-popover :is(h1, h2, h3) {
+    color: var(--heading);
   }
   button:not(:disabled), [role="button"]:not(:disabled) {
     cursor: pointer;
@@ -174,4 +102,12 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Long academic text: chapters, reports, paper summaries. */
+@utility prose-document {
+  font-family: var(--type-document);
+  font-size: 1.125rem;
+  line-height: 1.7;
+  max-width: 70ch;
 }

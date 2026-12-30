@@ -11,8 +11,8 @@ function EmptyState({ icon: Icon, title, description, action, className }: {
   className?: string;
 }) {
   return (
-    <div data-slot="empty-state" className={cn("flex flex-col items-center gap-2 rounded-lg border border-dashed px-6 py-12 text-center", className)}>
-      {Icon ? <Icon aria-hidden className="mb-1 size-6 text-gold-text" /> : null}
+    <div data-slot="empty-state" className={cn("flex flex-col items-center gap-2 rounded-lg border border-dashed border-input bg-card px-6 py-12 text-center", className)}>
+      {Icon ? <Icon aria-hidden className="mb-1 size-6 text-link" /> : null}
       <p className="font-medium">{title}</p>
       {description ? <p className="max-w-md text-sm text-muted-foreground">{description}</p> : null}
       {action ? <div className="mt-3">{action}</div> : null}
