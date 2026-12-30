@@ -5,11 +5,14 @@ from datetime import UTC, datetime
 import jwt
 import pyotp
 import pytest
+from cryptography.fernet import InvalidToken
 from cryptography.hazmat.primitives.asymmetric import rsa
 from sqlalchemy import func, select
 
-from app import email, ratelimit
+from app import cli, email, ratelimit, security
 from app.config import Settings, settings
+from app.deps import require_admin, require_super_admin
+from app.errors import AppError
 from app.models import AuditLog, Project, User, UserSession
 from app.modules.auth import oidc
 
@@ -147,10 +150,7 @@ async def test_suspended_account_is_locked_out(make_client, session):
 
 
 async def test_admin_guard(make_client):
-    from app.deps import require_admin
-    from app.errors import AppError
-    from app.models import UserSession as S
-
+    S = UserSession
     now = datetime.now(UTC)
     ok = S(mfa_passed=True, created_at=now)
     assert await require_admin(User(role="admin", mfa_enabled=True), ok)
@@ -183,6 +183,45 @@ async def test_delete_account(client, outbox, session, make_client):
     assert await session.scalar(select(func.count()).select_from(AuditLog).where(AuditLog.action == "account.deleted"))
 
 
+async def test_email_change(client, outbox, make_client):
+    taken = (await make_client()).user.email
+    await sign_up(client, outbox)
+    h = {"X-CSRF-Token": client.cookies["nx_csrf"]}
+    url = f"{API}/auth/change-email"
+    r = await client.post(url, json={"new_email": "new@example.org", "password": "wrong"}, headers=h)
+    assert r.status_code == 403
+    same = await client.post(url, json={"new_email": taken, "password": PW}, headers=h)
+    assert not any("token=" in m[2] for m in outbox if m[0] == taken)
+    r = await client.post(url, json={"new_email": "New@example.org", "password": PW}, headers=h)
+    assert r.json() == same.json()  # does not reveal that an address is taken
+    assert (await client.get(f"{API}/me")).json()["email"] == "ada@example.org"
+    assert {m[0] for m in outbox[-2:]} == {"new@example.org", "ada@example.org"}  # the old address is warned
+    link = token_in(next(m for m in outbox if m[0] == "new@example.org"))
+    assert (await client.post(f"{API}/auth/verify-email", json={"token": link})).status_code == 400  # other purpose
+    assert (await client.post(f"{API}/auth/confirm-email-change", json={"token": link})).status_code == 200
+    assert (await client.get(f"{API}/me")).status_code == 401
+    r = await client.post(f"{API}/auth/login", json={"email": "ada@example.org", "password": PW})
+    assert r.status_code == 401
+    r = await client.post(f"{API}/auth/login", json={"email": "new@example.org", "password": PW})
+    assert r.status_code == 200
+
+
+async def test_admin_resets_lost_mfa(make_client, session, outbox):
+    admin, person, other = await make_client(role="admin"), await make_client(mfa=True), await make_client()
+    url = f"{API}/admin/users/{person.user.id}/reset-mfa"
+    body = {"reason": "Lost phone, identity checked by video call"}
+    assert (await other.post(url, json=body)).status_code == 403
+    no_mfa = await make_client(role="admin", mfa=False)
+    assert (await no_mfa.post(url, json=body)).json()["error"]["code"] == "mfa_setup_required"
+    assert (await admin.post(url, json={"reason": ""})).status_code == 422
+    assert (await admin.post(url.replace(str(person.user.id), str(admin.user.id)), json=body)).status_code == 422
+    assert (await admin.post(url, json=body)).status_code == 200
+    assert (await person.get(f"{API}/me")).status_code == 401 and outbox[-1][0] == person.user.email
+    entry = await session.scalar(select(AuditLog).where(AuditLog.action == "mfa.reset_by_admin"))
+    assert entry.actor_id == admin.user.id and entry.meta == body and entry.target == str(person.user.id)
+    assert (await admin.post(url, json=body)).status_code == 409
+
+
 async def test_rate_limit(client, monkeypatch):
     monkeypatch.setattr(settings, "rate_limit_enabled", True)
     monkeypatch.setattr(settings, "redis_url", "redis://localhost:1/0")  # Redis down: still limited
@@ -194,9 +233,61 @@ async def test_rate_limit(client, monkeypatch):
     assert codes[0] == 401 and codes[-1] == 429
 
 
-def test_production_needs_a_secret():
-    with pytest.raises(ValueError):
-        Settings(environment="production", _env_file=None)
+def test_production_needs_its_secrets():
+    a, b = "a" * 40, "b" * 40
+    for bad in ({}, {"secret_key": a}, {"secret_key": a, "master_key": a}, {"master_key": b}):
+        with pytest.raises(ValueError):
+            Settings(environment="production", _env_file=None, **bad)
+    assert Settings(environment="production", _env_file=None, secret_key=a, master_key=b)
+
+
+def test_master_key_can_be_added_and_replaced(monkeypatch):
+    old = security.encrypt("value")
+    monkeypatch.setattr(settings, "master_key", "first" * 8)
+    assert security.decrypt(old) == "value"
+    first = security.encrypt("value")
+    monkeypatch.setattr(settings, "master_key", "second" * 8)
+    with pytest.raises(InvalidToken):
+        security.decrypt(first)
+    monkeypatch.setattr(settings, "master_key_previous", "first" * 8)
+    assert security.decrypt(first) == "value"
+
+
+async def test_super_admin_level(make_client, session):
+    ordinary = await make_client(role="admin")
+    chief = await make_client(role="admin", is_super_admin=True)
+    record = UserSession(mfa_passed=True, created_at=datetime.now(UTC))
+    assert await require_super_admin(await require_admin(chief.user, record))
+    with pytest.raises(AppError) as refused:
+        await require_super_admin(ordinary.user)
+    assert refused.value.code == "super_admin_required"
+    assert (await chief.get(f"{API}/me")).json()["is_super_admin"] is True
+    # nobody can give it to themselves
+    r = await ordinary.patch(f"{API}/me", json={"is_super_admin": True, "role": "admin", "name": "X"})
+    assert r.json()["is_super_admin"] is False
+    # an ordinary administrator cannot weaken another administrator
+    body = {"reason": "Lost phone, checked by video call"}
+    url = f"{API}/admin/users/{chief.user.id}/reset-mfa"
+    assert (await ordinary.post(url, json=body)).json()["error"]["code"] == "super_admin_required"
+    assert (await chief.post(url.replace(str(chief.user.id), str(ordinary.user.id)), json=body)).status_code == 200
+    r = await chief.request("DELETE", f"{API}/me", json={"confirm": "DELETE"})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "last_super_admin"
+
+
+async def test_create_admin_command(session, monkeypatch):
+    monkeypatch.delenv("ADMIN_PASSWORD", raising=False)
+    monkeypatch.setattr(cli.getpass, "getpass", lambda _: "")
+    with pytest.raises(SystemExit):  # no default password
+        await cli.create_admin("root@example.org", "Root", super_admin=True)
+    monkeypatch.setenv("ADMIN_PASSWORD", PW)
+    with pytest.raises(SystemExit):  # the first one must be a super administrator
+        await cli.create_admin("root@example.org", "Root")
+    assert "super" in await cli.create_admin("root@example.org", "Root", super_admin=True)
+    await cli.create_admin("two@example.org", "Two")
+    monkeypatch.setenv("ADMIN_PASSWORD", "another password")
+    await cli.create_admin("two@example.org", "Two", super_admin=True)  # promotion keeps the password
+    user = await session.scalar(select(User).where(User.email == "two@example.org"))
+    assert user.is_super_admin and await security.verify_password(PW, user.password_hash)
 
 
 # --- Google ---

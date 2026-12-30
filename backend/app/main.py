@@ -21,7 +21,8 @@ logging.basicConfig(level=settings.log_level, format="%(asctime)s %(levelname)s 
 SAFE = {"GET", "HEAD", "OPTIONS"}
 # Reached without a session; an old cookie must not block them. The Origin check still applies.
 NO_CSRF = {f"{settings.api_prefix}/auth/{p}" for p in (
-    "register", "login", "verify-email", "resend-verification", "forgot-password", "reset-password")}
+    "register", "login", "verify-email", "resend-verification", "forgot-password", "reset-password",
+    "confirm-email-change")}
 WEBHOOKS = f"{settings.api_prefix}/billing/webhooks/"
 
 

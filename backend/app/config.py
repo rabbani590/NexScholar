@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     api_url: str = "http://localhost:8000"
     cors_origins: str = ""  # comma separated; frontend_url is always allowed
     secret_key: str = DEV_SECRET
+    # Encrypts stored secrets: provider API keys and two-step sign-in. Kept apart from SECRET_KEY so that either
+    # can change alone. To replace it, put the old value in MASTER_KEY_PREVIOUS until the secrets are saved again.
+    master_key: str = ""
+    master_key_previous: str = ""
     log_level: str = "INFO"
     sentry_dsn: str = ""
     engine_path: str = str(REPO_ROOT / "engine")
@@ -108,6 +112,8 @@ class Settings(BaseSettings):
         if self.is_production:
             if self.secret_key == DEV_SECRET or len(self.secret_key) < 32:
                 raise ValueError("SECRET_KEY must be set to a random value of at least 32 characters")
+            if len(self.master_key) < 32 or self.master_key == self.secret_key:
+                raise ValueError("MASTER_KEY must be set to its own random value of at least 32 characters")
             if not self.cookie_secure:
                 raise ValueError("COOKIE_SECURE must stay on in production")
         return self

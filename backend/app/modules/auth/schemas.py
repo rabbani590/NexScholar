@@ -48,6 +48,15 @@ class PasswordChangeIn(BaseModel):
     new_password: Password
 
 
+class EmailChangeIn(BaseModel):
+    new_email: Email
+    password: str | None = Field(default=None, max_length=128)
+
+
+class MfaResetIn(BaseModel):
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=500)]
+
+
 class DeleteMeIn(BaseModel):
     password: str | None = Field(default=None, max_length=128)
     confirm: Literal["DELETE"]
@@ -74,6 +83,7 @@ class UserOut(BaseModel):
 
 
 class MeOut(UserOut):
+    is_super_admin: bool
     has_password: bool
     premium: bool
     supervised_projects: int

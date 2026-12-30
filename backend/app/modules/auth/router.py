@@ -4,8 +4,9 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from fastapi.responses import RedirectResponse
 from sqlalchemy import delete, select
 
+from app import email
 from app.config import settings
-from app.deps import CurrentUser, SessionDep, SessionRecordDep
+from app.deps import AdminUser, CurrentUser, SessionDep, SessionRecordDep
 from app.errors import AppError, NotFound
 from app.models import User, UserSession
 from app.modules.auth import oidc, schemas, service
@@ -111,6 +112,23 @@ async def change_password(data: schemas.PasswordChangeIn, user: CurrentUser, rec
     return {"message": "Your password is changed. Other devices are signed out."}
 
 
+@router.post("/auth/change-email", response_model=schemas.EmailResult)
+async def change_email(data: schemas.EmailChangeIn, user: CurrentUser, session: SessionDep, tasks: BackgroundTasks):
+    """Sends a link to the new address. The account keeps its present address until the link is opened."""
+    await hit("reauth", str(user.id), 10, 900)
+    await hit("mail", data.new_email, 5, 3600)
+    await service.confirm_password(user, data.password)
+    await service.request_email_change(session, tasks, user, data.new_email)
+    return {"message": "If this address can be used, we have sent it a link to confirm.",
+            "email_delivery": service.delivery_state()}
+
+
+@router.post("/auth/confirm-email-change", response_model=schemas.Message, dependencies=[public])
+async def confirm_email_change(data: schemas.TokenIn, session: SessionDep, tasks: BackgroundTasks):
+    await service.confirm_email_change(session, tasks, data.token)
+    return {"message": "Your email address is changed. Sign in with the new one."}
+
+
 # --- two-step sign-in ---
 
 @router.post("/auth/mfa/setup", response_model=schemas.MfaSetupOut)
@@ -162,6 +180,25 @@ async def mfa_disable(data: schemas.MfaDisableIn, user: CurrentUser, session: Se
     await audit(session, user.id, "mfa.disabled", user.id)
     await session.commit()
     return {"message": "Two-step sign-in is off."}
+
+
+@router.post("/admin/users/{user_id}/reset-mfa", response_model=schemas.Message, tags=["admin"])
+async def admin_reset_mfa(user_id: uuid.UUID, data: schemas.MfaResetIn, admin: AdminUser, session: SessionDep,
+                          tasks: BackgroundTasks):
+    """Turns two-step sign-in off for a person who lost it. Check who they are first; the reason is logged."""
+    if user_id == admin.id:
+        raise AppError(422, "own_account", "Turn off your own two-step sign-in in your account settings.")
+    user = await session.scalar(select(User).where(User.id == user_id).with_for_update())
+    if user is None:
+        raise NotFound("User")
+    if user.role == "admin" and not admin.is_super_admin:
+        raise AppError(403, "super_admin_required", "Only a super administrator can do this for an administrator.")
+    await service.reset_mfa(session, admin.id, user, data.reason)
+    await session.commit()
+    tasks.add_task(email.send, user.email, "Two-step sign-in was turned off for your NexScholar account",
+                   f"Hello {user.name},\n\nAn administrator turned off two-step sign-in for your account and signed "
+                   "you out everywhere. Your password is unchanged. If you did not ask for this, contact support.")
+    return {"message": "Two-step sign-in is off for this account and it is signed out everywhere."}
 
 
 # --- sign-in with another account ---
