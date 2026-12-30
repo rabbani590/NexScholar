@@ -70,6 +70,12 @@ async def require_admin(user: CurrentUser, record: SessionRecordDep) -> User:
     return user
 
 
+async def require_super_admin(user: Annotated[User, Depends(require_admin)]) -> User:
+    if not user.is_super_admin:
+        raise AppError(403, "super_admin_required", "Only a super administrator can do this.")
+    return user
+
+
 async def require_premium(user: CurrentUser, session: SessionDep) -> User:
     billing = load("billing", "service")
     if billing is None:
@@ -80,6 +86,7 @@ async def require_premium(user: CurrentUser, session: SessionDep) -> User:
 
 
 AdminUser = Annotated[User, Depends(require_admin)]
+SuperAdminUser = Annotated[User, Depends(require_super_admin)]
 PremiumUser = Annotated[User, Depends(require_premium)]
 
 

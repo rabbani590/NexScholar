@@ -13,12 +13,14 @@ class User(UUIDPk, Timestamps, Base):
     __tablename__ = "users"
     __table_args__ = (
         CheckConstraint("role in ('researcher','supervisor','institution_admin','admin')", name="role"),
+        CheckConstraint("not is_super_admin or role = 'admin'", name="super_is_admin"),
         CheckConstraint("email = lower(email)", name="email_lower"),
     )
 
     email: Mapped[str] = mapped_column(String(320), unique=True)
     name: Mapped[str] = mapped_column(String(200))
     role: Mapped[str] = mapped_column(String(32), default="researcher", server_default="researcher")
+    is_super_admin: Mapped[bool] = mapped_column(default=False, server_default="false")
     password_hash: Mapped[str | None]
     google_sub: Mapped[str | None] = mapped_column(String(255), unique=True)
     claude_sub: Mapped[str | None] = mapped_column(String(255), unique=True)
@@ -53,7 +55,8 @@ class AuthToken(UUIDPk, Timestamps, Base):
     __tablename__ = "auth_tokens"
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    purpose: Mapped[str] = mapped_column(String(32))  # verify_email | reset_password
+    purpose: Mapped[str] = mapped_column(String(32))  # verify_email | reset_password | change_email
+    new_email: Mapped[str | None] = mapped_column(String(320))  # for change_email
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     expires_at: Mapped[datetime]
     used_at: Mapped[datetime | None]

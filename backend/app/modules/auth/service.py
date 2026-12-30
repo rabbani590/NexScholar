@@ -78,28 +78,32 @@ async def close_sessions(session: AsyncSession, user_id: uuid.UUID, keep: uuid.U
 
 # --- emailed links ----------------------------------------------------------
 
-async def issue_token(session: AsyncSession, user: User, purpose: str) -> str:
+async def issue_token(session: AsyncSession, user: User, purpose: str, new_email: str | None = None) -> str:
     """A new link replaces any earlier one for the same purpose."""
     await session.execute(delete(AuthToken).where(AuthToken.user_id == user.id, AuthToken.purpose == purpose))
     token = new_token()
-    life = (timedelta(hours=settings.verify_token_hours) if purpose == "verify_email"
-            else timedelta(minutes=settings.reset_token_minutes))
+    life = (timedelta(minutes=settings.reset_token_minutes) if purpose == "reset_password"
+            else timedelta(hours=settings.verify_token_hours))
     session.add(AuthToken(user_id=user.id, purpose=purpose, token_hash=hash_token(token),
-                          expires_at=now() + life))
+                          new_email=new_email, expires_at=now() + life))
     return token
 
 
 async def redeem_token(session: AsyncSession, token: str, purpose: str) -> User:
+    return (await redeem(session, token, purpose))[0]
+
+
+async def redeem(session: AsyncSession, token: str, purpose: str) -> tuple[User, str | None]:
     # One UPDATE decides, so two requests cannot both use the same link.
-    user_id = await session.scalar(
+    row = (await session.execute(
         update(AuthToken)
         .where(AuthToken.token_hash == hash_token(token), AuthToken.purpose == purpose,
                AuthToken.used_at.is_(None), AuthToken.expires_at > now())
-        .values(used_at=now()).returning(AuthToken.user_id))
-    user = await session.get(User, user_id) if user_id else None
+        .values(used_at=now()).returning(AuthToken.user_id, AuthToken.new_email))).first()
+    user = await session.get(User, row.user_id) if row else None
     if user is None:
         raise AppError(400, "invalid_token", "This link is not valid or has expired. Ask for a new one.")
-    return user
+    return user, row.new_email
 
 
 def delivery_state() -> str:
@@ -123,6 +127,51 @@ def mail_reset(tasks: BackgroundTasks, user: User, token: str) -> None:
                    f"Hello {user.name},\n\nChoose a new password here:\n{_link('/reset-password', token)}\n\n"
                    f"The link works once and expires in {settings.reset_token_minutes} minutes. "
                    "If you did not ask for this, ignore this message; your password stays the same.")
+
+
+async def request_email_change(session: AsyncSession, tasks: BackgroundTasks, user: User, address: str) -> None:
+    """The new address must confirm before anything changes; the present one is told straight away."""
+    if address == user.email:
+        raise AppError(422, "same_address", "This is already your email address.")
+    taken = await by_email(session, address)
+    await audit(session, user.id, "account.email_change_requested", user.id)
+    if taken is None:
+        token = await issue_token(session, user, "change_email", address)
+        tasks.add_task(email.send, address, "Confirm your new email address for NexScholar",
+                       f"Hello {user.name},\n\nConfirm that this is your new address:\n"
+                       f"{_link('/confirm-email-change', token)}\n\nThe link works once and expires in "
+                       f"{settings.verify_token_hours} hours. If you did not ask for this, ignore this message.")
+    else:  # the answer on screen stays the same, so that it reveals no other account
+        tasks.add_task(email.send, address, "This address already has a NexScholar account",
+                       "Hello,\n\nSomeone tried to move another account to this address. Nothing has changed.")
+    tasks.add_task(email.send, user.email, "Your NexScholar email address may change",
+                   f"Hello {user.name},\n\nA change of your account's email address was asked for. If this was not "
+                   f"you, change your password now: {settings.frontend_url.rstrip('/')}/forgot-password")
+    await session.commit()
+
+
+async def confirm_email_change(session: AsyncSession, tasks: BackgroundTasks, token: str) -> None:
+    user, address = await redeem(session, token, "change_email")
+    if not user.is_active or await by_email(session, address):
+        raise AppError(409, "address_unavailable", "This address cannot be used.")
+    old, user.email, user.email_verified = user.email, address, True
+    # Links sent to the old address stop working, and every device signs in again.
+    await session.execute(delete(AuthToken).where(AuthToken.user_id == user.id))
+    await close_sessions(session, user.id)
+    await audit(session, user.id, "account.email_changed", user.id)
+    await session.commit()
+    tasks.add_task(email.send, old, "Your NexScholar email address was changed",
+                   f"Hello {user.name},\n\nYour account now uses another email address. If this was not you, "
+                   "contact support.")
+
+
+async def reset_mfa(session: AsyncSession, actor_id: uuid.UUID | None, user: User, reason: str) -> None:
+    """For someone who lost both the authenticator and the recovery codes. The caller commits."""
+    if not user.mfa_enabled:
+        raise AppError(409, "mfa_not_enabled", "Two-step sign-in is off for this account.")
+    user.mfa_enabled, user.mfa_secret_enc, user.mfa_last_step, user.mfa_recovery_hashes = False, None, None, []
+    await close_sessions(session, user.id)
+    await audit(session, actor_id, "mfa.reset_by_admin", user.id, {"reason": reason})
 
 
 # --- registration and login -------------------------------------------------
@@ -233,6 +282,11 @@ async def me(session: AsyncSession, user: User) -> dict:
 
 async def delete_account(session: AsyncSession, user: User) -> None:
     """Remove the account and its research data. Payment records are kept, without the user."""
+    if user.is_super_admin:
+        supers = list(await session.scalars(select(User.id).where(User.is_super_admin, User.is_active)
+                                            .order_by(User.id).with_for_update()))
+        if supers == [user.id]:
+            raise AppError(409, "last_super_admin", "Name another super administrator before you delete this account.")
     billing = load("billing", "service")
     if billing is not None and hasattr(billing, "on_account_deletion"):
         await billing.on_account_deletion(session, user)

@@ -1,8 +1,8 @@
 import asyncio
 
+from alembic import context
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from alembic import context
 from app.config import settings
 from app.models.base import Base
 from app.modules.registry import import_all_models

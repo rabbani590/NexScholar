@@ -9,7 +9,7 @@ from typing import Any
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, MultiFernet
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
@@ -53,8 +53,8 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def _subkey(purpose: str) -> bytes:
-    return hmac.new(settings.secret_key.encode(), purpose.encode(), hashlib.sha256).digest()
+def _subkey(purpose: str, secret: str = "") -> bytes:
+    return hmac.new((secret or settings.secret_key).encode(), purpose.encode(), hashlib.sha256).digest()
 
 
 def csrf_for(session_token: str) -> str:
@@ -66,8 +66,10 @@ def csrf_ok(session_token: str, given: str | None) -> bool:
     return bool(given) and hmac.compare_digest(csrf_for(session_token).encode(), given.encode())
 
 
-def _fernet() -> Fernet:
-    return Fernet(base64.urlsafe_b64encode(_subkey("encryption")))
+def _fernet() -> MultiFernet:
+    """Encrypts with the master key. Older keys, and SECRET_KEY where no master key was set, still decrypt."""
+    secrets_ = [k for k in (settings.master_key, settings.master_key_previous, settings.secret_key) if k]
+    return MultiFernet([Fernet(base64.urlsafe_b64encode(_subkey("encryption", k))) for k in secrets_])
 
 
 def encrypt(value: str) -> str:

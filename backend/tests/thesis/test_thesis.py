@@ -1,12 +1,16 @@
 import io
+import shutil
+import sys
 import uuid
 from types import SimpleNamespace
 
 import docx
 import pypdf
 import pytest
+from PIL import Image
 
-from app.modules.thesis import service
+from app.errors import AppError
+from app.modules.thesis import export, images, service
 
 API = "/api/v1"
 TEXT = """## Aim
@@ -142,9 +146,70 @@ async def test_check_and_export(owned):
     assert "Chapter 1: Introduction" in pdf and "nested" in pdf and "Journal_of_X" in pdf
 
 
-async def test_pdf_says_when_it_cannot_print_a_script(owned):
-    await owned.patch(owned.chapter, json={"content": "పరిశోధన"})
+async def test_pdf_scripts(owned, monkeypatch):
+    await owned.patch(owned.chapter, json={"content": "పరిశోధన\n\nअनुसंधान\n\nالبحث العلمي 2020\n\n- عنصر"})
     base = f"{API}/projects/{owned.project}/thesis/export"
+    r = await owned.get(base, params={"format": "docx"})
+    assert r.status_code == 200 and "w:bidi" in docx.Document(io.BytesIO(r.content)).element.xml
+    if shutil.which("fc-list") and export._has_font("ప") and export._has_font("अ") and export._has_font("ع"):
+        r = await owned.get(base, params={"format": "pdf"})
+        fonts = str([p["/Resources"]["/Font"] for p in pypdf.PdfReader(io.BytesIO(r.content)).pages])
+        assert r.status_code == 200 and "/" in fonts
+    # Without a font, or without WeasyPrint's libraries, it says so instead of printing boxes.
+    monkeypatch.setattr(export, "_has_font", lambda c: c.isascii())
     r = await owned.get(base, params={"format": "pdf"})
     assert r.status_code == 422 and r.json()["error"]["code"] == "pdf_characters_unsupported"
-    assert (await owned.get(base, params={"format": "docx"})).status_code == 200
+    monkeypatch.setitem(sys.modules, "weasyprint", None)
+    r = await owned.get(base, params={"format": "pdf"})
+    assert r.status_code == 422
+
+
+def png(size=(300, 200)) -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", size, "navy").save(out, "PNG")
+    return out.getvalue()
+
+
+@pytest.mark.parametrize("simple", [False, True])
+async def test_images_in_exports(owned, make_client, monkeypatch, simple):
+    if simple:
+        monkeypatch.setitem(sys.modules, "weasyprint", None)
+    c, base = owned, f"{API}/projects/{owned.project}"
+    r = await c.post(f"{base}/images", files={"file": ("Figure [1].png", png(), "image/png")})
+    assert r.status_code == 201, r.text
+    image = r.json()
+    foreign = await make_client()
+    theirs = (await foreign.post(f"{API}/projects", json={"title": "Theirs"})).json()["id"]
+    r = await foreign.post(f"{API}/projects/{theirs}/images", files={"file": ("x.png", png(), "image/png")})
+    other = r.json()
+    await c.patch(c.chapter, json={"content": f"See {image['markdown']}\n\n![stolen]({other['url']})\n\n"
+                                              "![remote](http://169.254.169.254/x.png) ![local](file:///etc/passwd)"})
+    r = await c.get(f"{base}/thesis/export", params={"format": "docx"})
+    d = docx.Document(io.BytesIO(r.content))
+    assert len(d.inline_shapes) == 1 and "[Picture not found: stolen]" in "\n".join(p.text for p in d.paragraphs)
+    r = await c.get(f"{base}/thesis/export", params={"format": "pdf"})
+    pages = pypdf.PdfReader(io.BytesIO(r.content)).pages
+    text = "".join(p.extract_text() for p in pages)
+    assert len({i.data for p in pages for i in p.images}) == 1
+    assert "[Picture not found: remote]" in text and "root:" not in text
+    # access
+    assert (await foreign.get(image["url"])).status_code == 404
+    assert (await foreign.delete(image["url"])).status_code == 404
+    assert (await foreign.get(f"{base}/images")).status_code == 404
+    assert (await foreign.post(f"{base}/images", files={"file": ("x.png", png())})).status_code == 404
+    assert (await foreign.get(image["url"].replace(c.project, theirs))).status_code == 404
+    r = await c.get(image["url"])
+    assert r.headers["content-type"] == "image/png" and r.headers["x-content-type-options"] == "nosniff"
+    assert (await c.delete(image["url"])).status_code == 204
+
+
+def test_image_cleaning():
+    exif = Image.Exif()
+    exif[0x010E] = "secret place"
+    out = io.BytesIO()
+    Image.new("RGB", (4000, 100)).save(out, "JPEG", exif=exif)
+    data, kind, width, _ = images.clean(out.getvalue())
+    assert b"secret" not in data and kind == "image/jpeg" and width == 3000
+    for bad in (b"<svg onload=alert(1)>", b"", png()[:20]):
+        with pytest.raises(AppError):
+            images.clean(bad)

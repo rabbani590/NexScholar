@@ -87,6 +87,16 @@ class CommentOut(Out):
     resolved: bool
 
 
+class ImageOut(Out):
+    filename: str
+    media_type: str
+    width: int
+    height: int
+    size: int
+    url: str
+    markdown: str
+
+
 class AssistIn(BaseModel):
     action: Literal["outline", "draft", "improve", "shorten", "expand", "proofread", "critique"]
     instruction: Annotated[str, Field(max_length=4000)] = ""

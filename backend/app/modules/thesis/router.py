@@ -3,8 +3,9 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
 from sqlalchemy import func, select
+from sqlalchemy.orm import undefer
 from starlette.concurrency import run_in_threadpool
 
 from app.crud import apply_changes, paged
@@ -14,9 +15,9 @@ from app.errors import AppError, NotFound
 from app.models import User
 from app.modules.projects.schemas import Listed
 from app.modules.projects.service import reference_records
-from app.modules.thesis import export, service
+from app.modules.thesis import export, images, service
 from app.modules.thesis import schemas as s
-from app.modules.thesis.models import KINDS, Chapter, ChapterComment, ChapterVersion, Suggestion
+from app.modules.thesis.models import KINDS, Chapter, ChapterComment, ChapterVersion, Suggestion, ThesisImage
 from app.ratelimit import rate_limit
 from app.security import audit
 
@@ -167,6 +168,64 @@ async def delete_comment(chapter_id: uuid.UUID, comment_id: uuid.UUID, user: Cur
     await session.commit()
 
 
+# --- pictures ---
+
+@router.post("/projects/{project_id}/images", response_model=s.ImageOut, status_code=201,
+             dependencies=[Depends(rate_limit("image", 60, 60))])
+async def upload_image(project_id: uuid.UUID, user: PremiumUser, session: SessionDep,
+                       file: Annotated[UploadFile, File()]):
+    """Use the returned ``markdown`` in a chapter. Location and camera details are removed from the file."""
+    project = await get_project_for(user, project_id, session, write=True)
+    count = await session.scalar(select(func.count()).select_from(ThesisImage).where(
+        ThesisImage.project_id == project.id))
+    if count >= images.MAX_PER_PROJECT:
+        raise AppError(409, "too_many_images", f"A project can hold {images.MAX_PER_PROJECT} pictures.")
+    data, media_type, width, height = await run_in_threadpool(images.clean, await file.read(images.MAX_BYTES + 1))
+    row = ThesisImage(project_id=project.id, filename=(file.filename or "")[:200], media_type=media_type,
+                      width=width, height=height, size=len(data), data=data)
+    session.add(row)
+    await session.commit()
+    return _image(row)
+
+
+def _image(row: ThesisImage) -> dict:
+    url = images.path_of(row.project_id, row.id)
+    label = re.sub(r"[\[\]\\\n\r]", " ", row.filename.rsplit(".", 1)[0]).strip() or "Picture"
+    return {**{f: getattr(row, f) for f in ("id", "created_at", "updated_at", "filename", "media_type", "width",
+                                            "height", "size")}, "url": url, "markdown": f"![{label}]({url})"}
+
+
+@router.get("/projects/{project_id}/images", response_model=Listed[s.ImageOut])
+async def list_images(project_id: uuid.UUID, user: CurrentUser, session: SessionDep, page: PageDep):
+    project = await get_project_for(user, project_id, session)
+    found = await paged(session, select(ThesisImage).where(ThesisImage.project_id == project.id)
+                        .order_by(ThesisImage.created_at.desc(), ThesisImage.id), page)
+    return {"items": [_image(r) for r in found["items"]], "total": found["total"]}
+
+
+async def _find_image(session, project_id, image_id, *options) -> ThesisImage:
+    row = await session.scalar(select(ThesisImage).where(ThesisImage.id == image_id,
+                                                         ThesisImage.project_id == project_id).options(*options))
+    if row is None:
+        raise NotFound("Picture")
+    return row
+
+
+@router.get("/projects/{project_id}/images/{image_id}", response_class=Response)
+async def get_image(project_id: uuid.UUID, image_id: uuid.UUID, user: CurrentUser, session: SessionDep):
+    project = await get_project_for(user, project_id, session)
+    row = await _find_image(session, project.id, image_id, undefer(ThesisImage.data))
+    return Response(row.data, media_type=row.media_type,
+                    headers={"Cache-Control": "private, max-age=3600", "Content-Disposition": "inline"})
+
+
+@router.delete("/projects/{project_id}/images/{image_id}", status_code=204)
+async def delete_image(project_id: uuid.UUID, image_id: uuid.UUID, user: CurrentUser, session: SessionDep):
+    project = await get_project_for(user, project_id, session, write=True)
+    await session.delete(await _find_image(session, project.id, image_id))
+    await session.commit()
+
+
 # --- AI assistance ---
 
 @router.post("/chapters/{chapter_id}/assist", response_model=s.SuggestionOut, status_code=201,
@@ -254,6 +313,7 @@ async def export_thesis(project_id: uuid.UUID, user: CurrentUser, session: Sessi
     chapters = await service.chapters_of(session, project.id)
     assisted = await service.ai_assisted_ids(session, [c.id for c in chapters])
     records = await reference_records(session, project.id)
+    pictures = await images.load_used(session, project.id, [c.content for c in chapters])
 
     def build() -> bytes:
         sections, number = [], 0
@@ -276,7 +336,7 @@ async def export_thesis(project_id: uuid.UUID, user: CurrentUser, session: Sessi
             text = ("AI suggestions from NexScholar were accepted by the author, at least once, while writing "
                     "these chapters:\n\n" + "\n".join(f"- {n}" for n in names))
             sections.append(export.Section("Use of AI assistance", export.parse(text)))
-        thesis = export.Thesis(project.title, owner.name, owner.affiliation or "", project.abstract, sections)
+        thesis = export.Thesis(project.title, owner.name, owner.affiliation or "", project.abstract, sections, pictures)
         return export.to_docx(thesis) if format == "docx" else export.to_pdf(thesis)
 
     data = await run_in_threadpool(build)
