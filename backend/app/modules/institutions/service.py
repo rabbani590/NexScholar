@@ -1,22 +1,30 @@
 import uuid
 from datetime import UTC, datetime
 
+from fastapi import BackgroundTasks
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import email as mailer
+from app.config import settings
 from app.errors import AppError, NotFound
 from app.models import User
-from app.modules.billing.service import seat_capacity
+from app.modules.billing.models import Subscription
+from app.modules.billing.service import entitled, seat_capacity
 from app.modules.institutions.models import Department, Institution, Membership
 from app.security import audit
 
 OPEN = ("invited", "active")
+ROLE_NAMES = {
+    "student": "a student",
+    "faculty": "a faculty member",
+    "supervisor": "a supervisor",
+    "admin": "an administrator",
+}
 ACCOUNT_ROLE = {"admin": "institution_admin", "supervisor": "supervisor"}
 
 
-async def membership_of(
-    session: AsyncSession, user_id: uuid.UUID, institution_id: uuid.UUID
-) -> Membership | None:
+async def membership_of(session: AsyncSession, user_id: uuid.UUID, institution_id: uuid.UUID) -> Membership | None:
     return await session.scalar(
         select(Membership).where(
             Membership.user_id == user_id,
@@ -26,9 +34,7 @@ async def membership_of(
     )
 
 
-async def require_institution_admin(
-    session: AsyncSession, user: User, institution_id: uuid.UUID
-) -> Institution:
+async def require_institution_admin(session: AsyncSession, user: User, institution_id: uuid.UUID) -> Institution:
     """The membership row decides, not User.role, so one university's admin has no say in another's."""
     institution = await session.scalar(
         select(Institution)
@@ -47,9 +53,7 @@ async def require_institution_admin(
 
 
 async def lock(session: AsyncSession, institution_id: uuid.UUID) -> Institution:
-    institution = await session.scalar(
-        select(Institution).where(Institution.id == institution_id).with_for_update()
-    )
+    institution = await session.scalar(select(Institution).where(Institution.id == institution_id).with_for_update())
     if institution is None:
         raise NotFound("Institution")
     return institution
@@ -69,6 +73,11 @@ async def seats_used(session: AsyncSession, institution_id: uuid.UUID) -> int:
 
 async def _check_free_seat(session: AsyncSession, institution_id: uuid.UUID) -> None:
     capacity, used = await seat_capacity(session, institution_id), await seats_used(session, institution_id)
+    for subscription in await session.scalars(
+        select(Subscription).where(Subscription.institution_id == institution_id, entitled())
+    ):
+        if subscription.pending_change:  # a reduction that starts later already counts for new members
+            capacity -= max(subscription.seats - subscription.pending_change["seats"], 0)
     if used >= capacity:
         raise AppError(
             409,
@@ -78,13 +87,9 @@ async def _check_free_seat(session: AsyncSession, institution_id: uuid.UUID) -> 
         )
 
 
-async def check_department(
-    session: AsyncSession, institution_id: uuid.UUID, department_id: uuid.UUID | None
-) -> None:
+async def check_department(session: AsyncSession, institution_id: uuid.UUID, department_id: uuid.UUID | None) -> None:
     if department_id and not await session.scalar(
-        select(Department.id).where(
-            Department.id == department_id, Department.institution_id == institution_id
-        )
+        select(Department.id).where(Department.id == department_id, Department.institution_id == institution_id)
     ):
         raise NotFound("Department")
 
@@ -130,6 +135,33 @@ async def invite(
         {"member": str(member.id), "role": role, "seat": seat},
     )
     await session.commit()
+    return member
+
+
+async def mail_invitation(session: AsyncSession, tasks: BackgroundTasks, member: Membership) -> bool:
+    """Queue the invitation email. False when email is not set up; the invitation still shows after sign-in."""
+    if not settings.smtp_configured:
+        return False
+    institution = await session.get(Institution, member.institution_id)
+    name = " ".join(institution.name.split())  # no line breaks in a subject line
+    tasks.add_task(
+        mailer.send,
+        member.email,
+        f"{name} invited you to NexScholar",
+        f"Hello,\n\n{name} invited you to join its NexScholar account as {ROLE_NAMES[member.role]}.\n\n"
+        f"Sign in, or create an account, with this email address ({member.email}). "
+        f"The invitation is waiting there for you to accept or decline:\n"
+        f"{settings.frontend_url.rstrip('/')}/login\n\n"
+        "Your institution sees seat numbers and usage totals, never your research, documents or "
+        "conversations.\n\nIf you did not expect this, ignore this message.",
+    )
+    return True
+
+
+async def open_invitation(session: AsyncSession, institution_id: uuid.UUID, member_id: uuid.UUID) -> Membership:
+    member = await _member(session, institution_id, member_id)
+    if member.status != "invited":
+        raise AppError(409, "already_accepted", "This invitation has already been accepted")
     return member
 
 
@@ -254,9 +286,7 @@ async def remove_member(
     await _keep_one_admin(session, member)
     member.status, member.has_seat = "removed", False
     await _apply_account(session, member)
-    await audit(
-        session, actor_id, "institution.member_removed", str(institution_id), {"member": str(member.id)}
-    )
+    await audit(session, actor_id, "institution.member_removed", str(institution_id), {"member": str(member.id)})
     await session.commit()
 
 

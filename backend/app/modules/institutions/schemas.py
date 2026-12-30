@@ -81,6 +81,10 @@ class MemberOut(Out):
     created_at: datetime
 
 
+class InvitedOut(MemberOut):
+    email_queued: bool = Field(description="False: email is not set up, tell the person yourself")
+
+
 class MemberList(BaseModel):
     items: list[MemberOut]
     total: int

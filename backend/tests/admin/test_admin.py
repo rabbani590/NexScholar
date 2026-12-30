@@ -120,9 +120,7 @@ async def test_ai_costs_and_alerts(admin, make_client, monkeypatch):
     ai = (await admin.get(f"{A}/metrics")).json()["ai"]
     assert ai["cost_usd"] == 28 and ai["cost_per_user_usd"] == 14 and ai["failed"] == 1
     assert [a["email"] for a in ai["cost_alerts"]] == [heavy.user.email]
-    await admin.put(
-        f"{A}/limits/users/{light.user.id}", json={"ai_budget_usd": "1.00", "reason": "small trial"}
-    )
+    await admin.put(f"{A}/limits/users/{light.user.id}", json={"ai_budget_usd": "1.00", "reason": "small trial"})
     ai = (await admin.get(f"{A}/metrics")).json()["ai"]
     assert {a["email"] for a in ai["cost_alerts"]} == {heavy.user.email, light.user.email}
 
@@ -141,13 +139,30 @@ async def test_user_management(admin, make_client):
     assert log["total"] == 1 and log["items"][0]["actor_email"] == admin.user.email
 
 
-async def test_two_admins_cannot_remove_each_other(admin, make_client):
-    other = await make_client(role="admin")
+async def test_two_super_admins_cannot_remove_each_other(make_client):
+    one, two = [await make_client(role="admin", is_super_admin=True) for _ in range(2)]
     results = await asyncio.gather(
-        admin.patch(f"{A}/users/{other.user.id}", json={"role": "researcher"}),
-        other.patch(f"{A}/users/{admin.user.id}", json={"role": "researcher"}),
+        one.patch(f"{A}/users/{two.user.id}", json={"role": "researcher"}),
+        two.patch(f"{A}/users/{one.user.id}", json={"role": "researcher"}),
     )
     assert sum(r.status_code == 200 for r in results) == 1
+
+
+async def test_only_super_admins_manage_administrators(admin, make_client):
+    boss, person = await make_client(role="admin", is_super_admin=True), await make_client()
+    url = f"{A}/users/{person.user.id}"
+    for target, body in [
+        (url, {"role": "admin"}),
+        (f"{A}/users/{boss.user.id}", {"is_active": False}),
+        (f"{A}/users/{boss.user.id}", {"role": "researcher"}),
+    ]:
+        r = await admin.patch(target, json=body)
+        assert (r.status_code, code(r)) == (403, "super_admin_required")
+    assert code(await boss.patch(url, json={"is_super_admin": True})) == "admin_role_required"
+    r = await boss.patch(url, json={"role": "admin", "is_super_admin": True})
+    assert r.json()["role"] == "admin" and r.json()["is_super_admin"] is True
+    r = await boss.patch(url, json={"role": "researcher"})
+    assert r.json()["is_super_admin"] is False
 
 
 async def test_budget_order(admin, make_client, session):
@@ -156,9 +171,7 @@ async def test_budget_order(admin, make_client, session):
     assert await billing.budget_for(session, uid) == 30
     await admin.patch(f"{A}/limits", json={"default_budget_usd": "12.50"})
     assert await billing.budget_for(session, uid) == Decimal("12.50")
-    plan = next(
-        p for p in (await admin.get(f"{A}/plans")).json()["items"] if p["code"] == "premium_researcher"
-    )
+    plan = next(p for p in (await admin.get(f"{A}/plans")).json()["items"] if p["code"] == "premium_researcher")
     await admin.patch(f"{A}/plans/{plan['id']}", json={"ai_budget_usd": "25"})
     await admin.post(
         f"{A}/subscriptions/grant",
@@ -232,10 +245,7 @@ async def test_models_and_skills(admin, session, monkeypatch):
 async def test_plan_rules(admin, client, fake):
     items = (await admin.get(f"{A}/plans")).json()["items"]
     contract = next(p for p in items if p["amount_minor"] is None)
-    assert (
-        code(await admin.post(f"{A}/plans/{contract['id']}/publish", json={"provider": "stripe"}))
-        == "no_price"
-    )
+    assert code(await admin.post(f"{A}/plans/{contract['id']}/publish", json={"provider": "stripe"})) == "no_price"
     premium = next(p for p in items if p["amount_minor"])
     url = f"{A}/plans/{premium['id']}/publish"
     assert (await admin.post(url, json={"provider": "razorpay"})).status_code == 200

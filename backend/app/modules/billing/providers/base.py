@@ -58,6 +58,7 @@ class ProviderSubscription:
     period_end: datetime | None = None
     cancel_at_period_end: bool | None = None  # None: the provider does not say
     reference: str | None = None  # our own subscription id, echoed back
+    change_waiting: bool = False  # the provider holds a change it has not applied yet
 
 
 @dataclass
@@ -78,10 +79,12 @@ class ProviderEvent:
     payments: list[ProviderPayment] = field(default_factory=list)
     invoice_ids: list[str] = field(default_factory=list)
     refund: ProviderRefund | None = None
+    card_session_id: str | None = None  # a finished "update card" page
+    card_reference: str | None = None
 
     @property
     def relevant(self) -> bool:
-        return bool(self.subscription_id or self.payments or self.invoice_ids or self.refund)
+        return bool(self.subscription_id or self.refund or self.card_session_id)
 
 
 def ts(value: Any) -> datetime | None:
@@ -125,9 +128,7 @@ class PaymentProvider(ABC):
             ) as client:
                 response = await client.request(method, path, **kwargs)
         except httpx.HTTPError as exc:
-            raise ProviderError(
-                f"{self.name} could not be reached ({type(exc).__name__})", definite=False
-            ) from exc
+            raise ProviderError(f"{self.name} could not be reached ({type(exc).__name__})", definite=False) from exc
         if response.status_code >= 400:
             definite = response.status_code < 500 and response.status_code not in (408, 409, 429)
             raise ProviderError(
@@ -187,6 +188,24 @@ class PaymentProvider(ABC):
 
     @abstractmethod
     async def cancel(self, subscription_id: str, *, at_period_end: bool) -> None: ...
+
+    @abstractmethod
+    async def change(
+        self, subscription_id: str, *, plan_ref: str, quantity: int, immediately: bool, reference: str
+    ) -> str | None:
+        """Move to another price. Immediate changes are prorated and charged by the provider now; others are
+        billed from the next period. Returns a page where the customer must finish paying, if there is one."""
+
+    @abstractmethod
+    async def cancel_change(self, subscription_id: str, *, plan_ref: str, quantity: int) -> None:
+        """Drop a change that is not in force yet and stay on `plan_ref`."""
+
+    @abstractmethod
+    async def start_card_update(self, subscription_id: str, *, reference: str) -> dict[str, Any]:
+        """What the browser needs to open the provider's own card page. Card data never reaches us."""
+
+    @abstractmethod
+    async def finish_card_update(self, subscription_id: str, *, reference: str, session_id: str | None) -> None: ...
 
     @abstractmethod
     async def refund(self, refund_ref: str, *, amount_minor: int, reference: str) -> ProviderRefund: ...

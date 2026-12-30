@@ -114,9 +114,7 @@ async def test_institutions_are_isolated(admin, make_client):
     assert (await head2.delete(f"{I}/{two}/departments/{department}")).status_code == 404
     r = await head2.post(f"{I}/{two}/members", json={"email": "b@example.org", "department_id": department})
     assert r.status_code == 404
-    r = await head2.post(
-        "/api/v1/billing/checkout", json={"plan_code": "institutional", "institution_id": one}
-    )
+    r = await head2.post("/api/v1/billing/checkout", json={"plan_code": "institutional", "institution_id": one})
     assert r.status_code in (404, 503)
 
 
@@ -216,9 +214,7 @@ async def test_contract_periods_do_not_overlap(admin, make_client, overlap, stat
         },
     )
     assert r.status_code == status
-    assert (await admin.get(f"{A}/institutions")).json()["items"][0][
-        "seats"
-    ] == 2  # a future term adds no seats yet
+    assert (await admin.get(f"{A}/institutions")).json()["items"][0]["seats"] == 2  # a future term adds no seats yet
 
 
 async def test_online_institution_checkout(admin, make_client, fake, session):

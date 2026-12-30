@@ -7,13 +7,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
 from app.deps import current_user
-from app.modules.billing import service
+from app.modules.billing import changes, service
 from app.modules.billing.errors import api_error
 from app.modules.billing.models import Payment, Plan, Subscription
 from app.modules.billing.providers import PROVIDERS
 from app.modules.billing.providers.base import NotConfigured, SignatureError
 from app.modules.billing.schemas import (
     CancelIn,
+    CardConfirmIn,
+    ChangeIn,
+    ChangeOut,
+    ChangePreview,
     CheckoutIn,
     CheckoutOut,
     PaymentList,
@@ -40,9 +44,7 @@ async def plans(session: AsyncSession = Depends(get_session)):
 
 
 @router.post("/checkout", response_model=CheckoutOut, status_code=201)
-async def checkout(
-    data: CheckoutIn, user=Depends(current_user), session: AsyncSession = Depends(get_session)
-):
+async def checkout(data: CheckoutIn, user=Depends(current_user), session: AsyncSession = Depends(get_session)):
     subscription = await service.start_checkout(
         session,
         user,
@@ -81,9 +83,7 @@ async def _state(session: AsyncSession, user_id: uuid.UUID) -> SubscriptionState
 async def verify(data: VerifyIn, user=Depends(current_user), session: AsyncSession = Depends(get_session)):
     """Premium turns on only when the provider itself reports the subscription as active."""
     user_id = user.id
-    await service.verify_checkout(
-        session, user, data.subscription_id, data.model_dump(exclude={"subscription_id"})
-    )
+    await service.verify_checkout(session, user, data.subscription_id, data.model_dump(exclude={"subscription_id"}))
     return await _state(session, user_id)
 
 
@@ -111,31 +111,52 @@ async def cancel(
     data: CancelIn | None = None, user=Depends(current_user), session: AsyncSession = Depends(get_session)
 ):
     """Stops renewal. Access continues to the end of the period already paid for."""
-    wanted = data.subscription_id if data else None
-    query = select(Subscription).where(Subscription.status.in_((*service.LIVE, "pending")))
-    if wanted:
-        found = await session.scalar(query.where(Subscription.id == wanted))
-        if found and found.institution_id:
-            from app.modules.institutions.service import require_institution_admin
-
-            await require_institution_admin(session, user, found.institution_id)
-            if found.provider == "contract":
-                raise api_error(
-                    409,
-                    "contract_subscription",
-                    "This contract is changed by NexScholar staff. Please contact us.",
-                )
-        elif found and found.user_id != user.id:
-            found = None
-    else:
-        found = await session.scalar(
-            query.where(Subscription.user_id == user.id, Subscription.institution_id.is_(None))
-            .order_by((Subscription.status == "pending"), Subscription.created_at.desc())
-            .limit(1)
-        )
-    if found is None:
-        raise api_error(404, "subscription_not_found", "There is no subscription to cancel")
+    found = await service.find_manageable(
+        session, user, data.subscription_id if data else None, (*service.LIVE, "pending")
+    )
     return await service.cancel(session, found.id, user.id)
+
+
+@router.post("/change-plan/preview", response_model=ChangePreview)
+async def preview_change(data: ChangeIn, user=Depends(current_user), session: AsyncSession = Depends(get_session)):
+    """What the change would do. Nothing is changed or charged."""
+    return await changes.preview(session, user, data.subscription_id, data.plan_code, data.seats)
+
+
+@router.post("/change-plan", response_model=ChangeOut)
+async def change_plan(data: ChangeIn, user=Depends(current_user), session: AsyncSession = Depends(get_session)):
+    """A dearer plan starts now and the provider charges the prorated difference. A cheaper one starts
+    when the paid period ends. If `payment_url` is set, the person must finish paying there."""
+    row = await changes.change(session, user, data.subscription_id, data.plan_code, data.seats)
+    return ChangeOut(
+        subscription=SubscriptionOut.model_validate(row),
+        payment_url=(row.pending_change or {}).get("payment_url"),
+    )
+
+
+@router.post("/change-plan/undo", response_model=SubscriptionOut)
+async def undo_change(
+    data: CancelIn | None = None, user=Depends(current_user), session: AsyncSession = Depends(get_session)
+):
+    """Drop a change that has not started yet."""
+    return await changes.undo(session, user, data.subscription_id if data else None)
+
+
+@router.post("/payment-method", response_model=CheckoutOut)
+async def payment_method(
+    data: CancelIn | None = None, user=Depends(current_user), session: AsyncSession = Depends(get_session)
+):
+    """Opens the provider's own card page. Card details never reach NexScholar."""
+    row, payload = await changes.start_card_update(session, user, data.subscription_id if data else None)
+    return CheckoutOut(subscription_id=row.id, provider=row.provider, checkout=payload)
+
+
+@router.post("/payment-method/confirm", response_model=SubscriptionOut)
+async def confirm_payment_method(
+    data: CardConfirmIn, user=Depends(current_user), session: AsyncSession = Depends(get_session)
+):
+    """Call when the person comes back from the card page."""
+    return await changes.finish_card_update(session, user, data.subscription_id, data.session_id)
 
 
 @router.post("/webhooks/{provider}")
@@ -151,9 +172,7 @@ async def webhook(
     try:
         outcome = await service.handle_webhook(session, PROVIDERS[provider], request.headers, body)
     except NotConfigured as exc:
-        raise api_error(
-            503, "payments_not_configured", "Webhooks for this provider are not configured"
-        ) from exc
+        raise api_error(503, "payments_not_configured", "Webhooks for this provider are not configured") from exc
     except SignatureError as exc:
         raise api_error(400, "invalid_signature", "The webhook signature is not valid") from exc
     except service.ProviderError as exc:

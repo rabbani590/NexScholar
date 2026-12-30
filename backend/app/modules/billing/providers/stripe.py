@@ -1,5 +1,7 @@
 import json
+import logging
 import time
+import uuid
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -19,6 +21,8 @@ from app.modules.billing.providers.base import (
     same,
     ts,
 )
+
+log = logging.getLogger("nexscholar.billing")
 
 # Pinned: here periods sit on subscription items, and invoice.subscription is under invoice.parent.
 API_VERSION = "2025-03-31.basil"
@@ -69,9 +73,7 @@ class StripeProvider(PaymentProvider):
         return self.configured and bool(cfg.stripe_webhook_secret)
 
     def _client_args(self) -> dict[str, Any]:
-        return {
-            "headers": {"Authorization": f"Bearer {cfg.stripe_secret_key}", "Stripe-Version": API_VERSION}
-        }
+        return {"headers": {"Authorization": f"Bearer {cfg.stripe_secret_key}", "Stripe-Version": API_VERSION}}
 
     async def create_plan(self, *, name, amount_minor, currency, interval):
         data = await self._call(
@@ -86,9 +88,7 @@ class StripeProvider(PaymentProvider):
         )
         return data["id"]
 
-    async def create_checkout(
-        self, *, plan_ref, plan_name, quantity, interval, reference, email, customer_name
-    ):
+    async def create_checkout(self, *, plan_ref, plan_name, quantity, interval, reference, email, customer_name):
         expires = datetime.now(UTC) + timedelta(hours=1)
         base = cfg.frontend_url.rstrip("/")
         data = await self._call(
@@ -108,9 +108,7 @@ class StripeProvider(PaymentProvider):
                 "cancel_url": f"{base}/pricing",
             },
         )
-        return CheckoutResult(
-            session_id=data["id"], expires_at=expires, client_payload={"redirect_url": data["url"]}
-        )
+        return CheckoutResult(session_id=data["id"], expires_at=expires, client_payload={"redirect_url": data["url"]})
 
     async def abandon_checkout(self, *, subscription_id, session_id):
         if session_id:
@@ -147,6 +145,7 @@ class StripeProvider(PaymentProvider):
             period_end=ts(item.get("current_period_end")),
             cancel_at_period_end=bool(data.get("cancel_at_period_end") or data.get("cancel_at")),
             reference=(data.get("metadata") or {}).get("nx_subscription_id"),
+            change_waiting=bool(data.get("pending_update")),
         )
 
     async def fetch_invoice_payment(self, invoice_id):
@@ -157,9 +156,7 @@ class StripeProvider(PaymentProvider):
             return None
         intent = None
         if paid:
-            listed = await self._call(
-                "GET", "/v1/invoice_payments", params={"invoice": invoice_id, "status": "paid"}
-            )
+            listed = await self._call("GET", "/v1/invoice_payments", params={"invoice": invoice_id, "status": "paid"})
             for entry in listed.get("data", []):
                 intent = intent or _id((entry.get("payment") or {}).get("payment_intent"))
         return ProviderPayment(
@@ -173,11 +170,83 @@ class StripeProvider(PaymentProvider):
 
     async def cancel(self, subscription_id, *, at_period_end):
         if at_period_end:
-            await self._call(
-                "POST", f"/v1/subscriptions/{subscription_id}", data={"cancel_at_period_end": "true"}
-            )
+            await self._call("POST", f"/v1/subscriptions/{subscription_id}", data={"cancel_at_period_end": "true"})
         else:
             await self._call("DELETE", f"/v1/subscriptions/{subscription_id}")
+
+    async def _update_item(self, subscription_id, plan_ref, quantity, extra, key):
+        current = await self._call("GET", f"/v1/subscriptions/{subscription_id}")
+        return await self._call(
+            "POST",
+            f"/v1/subscriptions/{subscription_id}",
+            headers={"Idempotency-Key": key},
+            data={
+                "items[0][id]": current["items"]["data"][0]["id"],
+                "items[0][price]": plan_ref,
+                "items[0][quantity]": quantity,
+                **extra,
+            },
+        )
+
+    async def change(self, subscription_id, *, plan_ref, quantity, immediately, reference):
+        extra = {"proration_behavior": "none"}
+        if immediately:
+            # The new plan starts only once the prorated invoice is paid.
+            extra = {"proration_behavior": "always_invoice", "payment_behavior": "pending_if_incomplete"}
+        data = await self._update_item(subscription_id, plan_ref, quantity, extra, f"change-{reference}")
+        invoice = _id(data.get("latest_invoice")) if data.get("pending_update") else None
+        if invoice is None:
+            return None
+        return (await self._call("GET", f"/v1/invoices/{invoice}")).get("hosted_invoice_url")
+
+    async def cancel_change(self, subscription_id, *, plan_ref, quantity):
+        # Sending items again also discards an unpaid pending update and voids its invoice.
+        await self._update_item(
+            subscription_id, plan_ref, quantity, {"proration_behavior": "none"}, f"undo-{uuid.uuid4()}"
+        )
+
+    async def start_card_update(self, subscription_id, *, reference):
+        customer = _id((await self._call("GET", f"/v1/subscriptions/{subscription_id}")).get("customer"))
+        base = cfg.frontend_url.rstrip("/")
+        session = await self._call(
+            "POST",
+            "/v1/checkout/sessions",
+            data={
+                "mode": "setup",
+                "customer": customer,
+                "payment_method_types[0]": "card",
+                "client_reference_id": reference,
+                "success_url": f"{base}/billing/return?provider=stripe&action=card"
+                f"&subscription_id={reference}&session_id={{CHECKOUT_SESSION_ID}}",
+                "cancel_url": f"{base}/billing/return?provider=stripe&action=card&cancelled=1",
+            },
+        )
+        return {"redirect_url": session["url"]}
+
+    async def finish_card_update(self, subscription_id, *, reference, session_id):
+        if not session_id:
+            raise SignatureError("missing session")
+        session = await self._call("GET", f"/v1/checkout/sessions/{session_id}")
+        subscription = await self._call("GET", f"/v1/subscriptions/{subscription_id}")
+        if (
+            session.get("mode") != "setup"
+            or session.get("status") != "complete"
+            or session.get("client_reference_id") != reference
+            or _id(session.get("customer")) != _id(subscription.get("customer"))
+        ):
+            raise SignatureError("this card page does not belong to the subscription")
+        intent = await self._call("GET", f"/v1/setup_intents/{_id(session['setup_intent'])}")
+        method = _id(intent.get("payment_method"))
+        if intent.get("status") != "succeeded" or not method:
+            raise SignatureError("the card was not confirmed")
+        # Set on the subscription, because its own default wins over the customer's.
+        await self._call("POST", f"/v1/subscriptions/{subscription_id}", data={"default_payment_method": method})
+        invoice = _id(subscription.get("latest_invoice"))
+        if subscription.get("status") in ("past_due", "unpaid") and invoice:
+            try:
+                await self._call("POST", f"/v1/invoices/{invoice}/pay", data={"payment_method": method})
+            except ProviderError as exc:
+                log.warning("the new card is saved but the open invoice was not paid: %s", exc)
 
     async def refund(self, refund_ref, *, amount_minor, reference):
         return _refund(
@@ -217,6 +286,8 @@ class StripeProvider(PaymentProvider):
             event.subscription_id = obj["id"]
         elif event.type == "checkout.session.completed":
             event.subscription_id = _id(obj.get("subscription"))
+            if obj.get("mode") == "setup" and obj.get("client_reference_id"):
+                event.card_session_id, event.card_reference = obj["id"], obj["client_reference_id"]
         elif event.type in ("invoice.paid", "invoice.payment_failed"):
             event.subscription_id = _invoice_subscription(obj)
             if event.subscription_id:

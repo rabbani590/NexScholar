@@ -89,9 +89,7 @@ class RazorpayProvider(PaymentProvider):
         )
         return data["id"]
 
-    async def create_checkout(
-        self, *, plan_ref, plan_name, quantity, interval, reference, email, customer_name
-    ):
+    async def create_checkout(self, *, plan_ref, plan_name, quantity, interval, reference, email, customer_name):
         count = cfg.razorpay_total_count_yearly if interval == "year" else cfg.razorpay_total_count_monthly
         data = await self._call(
             "POST",
@@ -149,6 +147,7 @@ class RazorpayProvider(PaymentProvider):
             period_start=ts(data.get("current_start")),
             period_end=ts(data.get("current_end")),
             reference=_notes(data).get("nx_subscription_id"),
+            change_waiting=bool(data.get("has_scheduled_changes")),
         )
 
     async def fetch_invoice_payment(self, invoice_id):
@@ -160,6 +159,36 @@ class RazorpayProvider(PaymentProvider):
             f"/v1/subscriptions/{subscription_id}/cancel",
             json={"cancel_at_cycle_end": 1 if at_period_end else 0},
         )
+
+    async def change(self, subscription_id, *, plan_ref, quantity, immediately, reference):
+        await self._call(
+            "PATCH",
+            f"/v1/subscriptions/{subscription_id}",
+            json={
+                "plan_id": plan_ref,
+                "quantity": quantity,
+                "schedule_change_at": "now" if immediately else "cycle_end",
+                "customer_notify": True,
+            },
+        )
+        return None
+
+    async def cancel_change(self, subscription_id, *, plan_ref, quantity):
+        await self._call("POST", f"/v1/subscriptions/{subscription_id}/cancel_scheduled_changes")
+
+    async def start_card_update(self, subscription_id, *, reference):
+        if not self.configured:
+            raise NotConfigured(self.name)
+        return {
+            "key": cfg.razorpay_key_id,
+            "subscription_id": subscription_id,
+            "subscription_card_change": True,
+            "name": "NexScholar",
+            "description": "Update your card",
+        }
+
+    async def finish_card_update(self, subscription_id, *, reference, session_id):
+        return None  # Razorpay links the new card itself
 
     async def refund(self, refund_ref, *, amount_minor, reference):
         data = await self._call(

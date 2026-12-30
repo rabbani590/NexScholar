@@ -54,6 +54,14 @@ class VerifyIn(BaseModel):
     session_id: str | None = Field(default=None, max_length=255, description="Stripe Checkout session id")
 
 
+class PendingChange(Out):
+    plan_code: str
+    seats: int
+    unit_amount_minor: int
+    effective_at: datetime | None  # empty: waiting for payment
+    payment_url: str | None = None
+
+
 class SubscriptionOut(Out):
     id: uuid.UUID
     plan_id: uuid.UUID
@@ -68,6 +76,7 @@ class SubscriptionOut(Out):
     cancel_at_period_end: bool
     cancelled_at: datetime | None
     institution_id: uuid.UUID | None
+    pending_change: PendingChange | None = None
 
 
 class SubscriptionState(BaseModel):
@@ -96,3 +105,31 @@ class PaymentList(BaseModel):
 
 class CancelIn(BaseModel):
     subscription_id: uuid.UUID | None = None
+
+
+class ChangeIn(BaseModel):
+    subscription_id: uuid.UUID | None = None
+    plan_code: str = Field(min_length=1, max_length=64)
+    seats: int | None = Field(default=None, ge=1, le=10000, description="Institutions only. Empty keeps it")
+
+
+class ChangePreview(BaseModel):
+    plan: PlanOut
+    seats: int
+    starts: Literal["now", "period_end"]
+    effective_at: datetime | None
+    currency: str
+    interval: str
+    current_total_minor: int
+    new_total_minor: int
+    note: str
+
+
+class ChangeOut(BaseModel):
+    subscription: SubscriptionOut
+    payment_url: str | None
+
+
+class CardConfirmIn(BaseModel):
+    subscription_id: uuid.UUID
+    session_id: str | None = Field(default=None, max_length=255, description="Stripe only")
