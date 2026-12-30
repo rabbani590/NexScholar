@@ -22,6 +22,10 @@ jobs:
           context: .
           file: ${{ matrix.file }}
           push: true
+          # Repository variables, under Settings, Secrets and variables, Actions, Variables.
+          build-args: |
+            NEXT_PUBLIC_SITE_URL=${{ vars.SITE_URL }}
+            NEXT_PUBLIC_CONTACT_EMAIL=${{ vars.CONTACT_EMAIL }}
           tags: "${{ steps.name.outputs.image }}:${{ github.ref_name }}"
           cache-from: type=gha
           cache-to: type=gha,mode=max

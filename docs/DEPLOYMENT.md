@@ -39,7 +39,7 @@ Confirm the alarm subscription in the mail that arrives. Point your domain's A r
 
 ## 2. Build and store the images
 
-Push a version tag such as `v1.0.0`. The Release workflow builds both images and stores them in the GitHub container registry. On the host, sign in once with a token that can only read packages: `docker login ghcr.io`.
+In the repository's settings, under Actions variables, set `SITE_URL` (such as `https://your-domain`) and `CONTACT_EMAIL`. They are built into the web image. Then push a version tag such as `v1.0.0`. The Release workflow builds both images and stores them in the GitHub container registry. On the host, sign in once with a token that can only read packages: `docker login ghcr.io`.
 
 ## 3. Configure the host
 
