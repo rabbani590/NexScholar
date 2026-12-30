@@ -18,9 +18,7 @@ def test_all_34_skills_and_8_disciplines():
             and s.example_prompts
             and s.templates
         ), s.id
-        assert not any(
-            "CLAUDE_PLUGIN_ROOT" in x for x in (*s.capabilities, *s.inputs, s.summary, s.main_output)
-        ), s.id
+        assert not any("CLAUDE_PLUGIN_ROOT" in x for x in (*s.capabilities, *s.inputs, s.summary, s.main_output)), s.id
 
 
 @pytest.mark.parametrize("d", list(catalog.disciplines()))

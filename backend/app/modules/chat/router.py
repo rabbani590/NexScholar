@@ -3,15 +3,18 @@ from __future__ import annotations
 
 import re
 import uuid
+from typing import Literal
 from urllib.parse import quote
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Depends, Query, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import undefer
 
 from app.deps import CurrentUser, PageDep, PremiumUser, SessionDep, get_project_for
 from app.errors import AppError, NotFound
+from app.ratelimit import rate_limit
 from app.security import audit
 
 from . import service
@@ -185,15 +188,15 @@ async def download_file(
     return _download(f.data, f.path.rsplit("/", 1)[-1], "application/octet-stream")
 
 
-@router.get("/{conversation_id}/export")
-async def export_conversation(conversation_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> Response:
-    """The whole conversation as Markdown, with the state of each reference."""
+@router.get("/{conversation_id}/export", dependencies=[Depends(rate_limit("export", 20, 60))])
+async def export_conversation(
+    conversation_id: uuid.UUID, user: CurrentUser, session: SessionDep, format: Literal["md", "docx", "pdf"] = "md"
+) -> Response:
+    """The whole conversation, with the state of each reference."""
     c = await service.owned(session, user, conversation_id)
     rows = list(
         await session.scalars(select(Message).where(Message.conversation_id == c.id).order_by(Message.position))
     )
-    return _download(
-        service.export_markdown(c, await service.messages_out(session, rows)).encode(),
-        f"{c.title[:80]}.md",
-        "text/markdown; charset=utf-8",
-    )
+    messages = await service.messages_out(session, rows)
+    data = await run_in_threadpool(service.export_file, c, messages, user, format)
+    return _download(data, f"{c.title[:80]}.{format}", service.MEDIA[format])

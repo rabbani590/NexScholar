@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.ai.config import ai_settings
 from app.modules.ai.errors import BudgetExceeded, RateLimited
 
+from . import alerts_mail
 from .models import UsageAlert, UsageRecord
 from .pricing import Tokens
 
@@ -55,9 +56,7 @@ async def _spent(session: AsyncSession, user_id: uuid.UUID) -> tuple[Decimal, De
             select(
                 func.coalesce(func.sum(UsageRecord.cost_usd), 0),
                 func.coalesce(func.sum(case((_live_reservation(), UsageRecord.reserved_usd), else_=0)), 0),
-            ).where(
-                UsageRecord.user_id == user_id, UsageRecord.created_at >= start, UsageRecord.created_at < end
-            )
+            ).where(UsageRecord.user_id == user_id, UsageRecord.created_at >= start, UsageRecord.created_at < end)
         )
     ).one()
     return Decimal(str(row[0])), Decimal(str(row[1]))
@@ -208,6 +207,7 @@ async def _alert(session: AsyncSession, user_id: uuid.UUID) -> None:
             select(UsageAlert.threshold).where(UsageAlert.user_id == user_id, UsageAlert.month == month)
         )
     )
+    new = False
     for t in reached:
         if t in known:
             continue
@@ -226,6 +226,7 @@ async def _alert(session: AsyncSession, user_id: uuid.UUID) -> None:
         except Exception:  # another request wrote the same alert first
             log.debug("usage alert %s%% already recorded", t)
             continue
+        new = True
         log.warning(
             "ai budget alert: user=%s month=%s threshold=%s%% spent=%s budget=%s",
             user_id,
@@ -235,6 +236,8 @@ async def _alert(session: AsyncSession, user_id: uuid.UUID) -> None:
             budget,
         )
     await session.commit()
+    if new:
+        alerts_mail.send_soon(user_id)
 
 
 async def alerts(

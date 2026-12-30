@@ -520,6 +520,35 @@ async def save_finding(session: AsyncSession, user: User, message: Message, proj
     return f.id
 
 
+MEDIA = {
+    "md": "text/markdown; charset=utf-8",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "pdf": "application/pdf",
+}
+
+
+def export_file(c: Conversation, messages: list[MessageOut], author: User, kind: str) -> bytes:
+    """Markdown, or Word and PDF through the renderer that the thesis export uses."""
+    markdown = export_markdown(c, messages)
+    if kind == "md":
+        return markdown.encode()
+    render = load("thesis", "export")
+    if render is None:
+        raise NotConfigured("Word and PDF export")
+    body = markdown.split("\n", 2)[2]  # the title has a page of its own
+    paper = render.Thesis(
+        c.title, author.name, author.affiliation or "", "", [render.Section("Conversation", render.parse(body))]
+    )
+    if kind == "docx":
+        return render.to_docx(paper)
+    try:
+        return render.to_pdf(paper)
+    except AppError as exc:
+        if exc.code == "pdf_characters_unsupported":
+            exc.message = "The PDF font lacks some characters in this conversation. Export to Word instead, and save as PDF from there."
+        raise
+
+
 def export_markdown(c: Conversation, messages: list[MessageOut]) -> str:
     out = [
         f"# {c.title}",

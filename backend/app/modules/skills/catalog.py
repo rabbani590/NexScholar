@@ -109,9 +109,7 @@ def _load(folder) -> Skill:
     title = re.search(r"^# +(.+)$", body, re.M)
     sec = _sections(body)
     summary = _plain(body[title.end() :].split("\n## ", 1)[0]) if title else ""
-    steps = [
-        _plain(re.sub(r"^\w+\.\s*", "", h)) for h in re.findall(r"^### +(.+)$", sec.get("Workflow", ""), re.M)
-    ]
+    steps = [_plain(re.sub(r"^\w+\.\s*", "", h)) for h in re.findall(r"^### +(.+)$", sec.get("Workflow", ""), re.M)]
     out = sec.get("Outputs", "")
     main = re.search(r"\*\*Main result:\*\*\s*(.+)", out)
     first = main.group(1) if main else ""
@@ -155,9 +153,7 @@ def _load(folder) -> Skill:
 @lru_cache
 def all_skills() -> dict[str, Skill]:
     """The 34 skills in the engine's order, and the entry skill under its own id."""
-    return {
-        f.name: _load(f) for f in sorted((engine_root() / "skills").iterdir()) if (f / "SKILL.md").is_file()
-    }
+    return {f.name: _load(f) for f in sorted((engine_root() / "skills").iterdir()) if (f / "SKILL.md").is_file()}
 
 
 def skills() -> list[Skill]:
@@ -177,9 +173,7 @@ def discipline_text(discipline: str, skill_numbers: list[int]) -> str:
     pack = disciplines()[discipline]
     guide = (engine_root() / "disciplines" / discipline / "guide.md").read_text(encoding="utf-8")
     settings = {
-        k: v
-        for k, v in (pack.get("skill_settings") or {}).items()
-        if k[:2].isdigit() and int(k[:2]) in skill_numbers
+        k: v for k, v in (pack.get("skill_settings") or {}).items() if k[:2].isdigit() and int(k[:2]) in skill_numbers
     }
     brief = {k: v for k, v in pack.items() if k not in ("terminology", "skill_settings", "subfields")}
     if settings:

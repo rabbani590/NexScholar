@@ -28,22 +28,16 @@ async def test_router_chooses_several_skills(claude, make_client):
         and r.tier == "research"
     )
     sent = claude.requests[0]
-    assert sent["model"] == "claude-haiku-5-5" and all(
-        s.id in sent["system"][0]["text"] for s in catalog.skills()
-    )
+    assert sent["model"] == "claude-haiku-5-5" and all(s.id in sent["system"][0]["text"] for s in catalog.skills())
 
 
 async def test_switched_off_skills_are_not_offered(claude, make_client):
     claude.script = [routed("05-statistical-analysis")]
-    r = await route(
-        "Which test?", user_id=(await make_client()).user.id, disabled={"05-statistical-analysis"}
-    )
+    r = await route("Which test?", user_id=(await make_client()).user.id, disabled={"05-statistical-analysis"})
     assert (
         r.skills == []
         and "05-statistical-analysis"
-        not in claude.requests[0]["output_config"]["format"]["schema"]["properties"]["skills"]["items"][
-            "enum"
-        ]
+        not in claude.requests[0]["output_config"]["format"]["schema"]["properties"]["skills"]["items"]["enum"]
     )
 
 
@@ -68,9 +62,9 @@ async def test_keywords_when_the_router_fails(claude, make_client):
     claude.script = [500, reply(text("not json"))]
     r = await route("Translate my abstract into Hindi", user_id=user.id)
     assert r.skills == ["34-academic-translation"] and r.mode == "keywords"
-    assert (
-        await route("and now?", user_id=user.id, previous=Route(skills=["05-statistical-analysis"]))
-    ).skills == ["05-statistical-analysis"]
+    assert (await route("and now?", user_id=user.id, previous=Route(skills=["05-statistical-analysis"]))).skills == [
+        "05-statistical-analysis"
+    ]
 
 
 async def test_missing_key_is_not_hidden_by_keywords(claude, make_client):

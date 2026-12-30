@@ -33,17 +33,14 @@ class Route:
     @property
     def tier(self) -> gateway.Tier:
         return (
-            "standard"
-            if self.complexity == "simple" and len(self.skills) < 2 and not self.literature
-            else "research"
+            "standard" if self.complexity == "simple" and len(self.skills) < 2 and not self.literature else "research"
         )
 
 
 def _instructions(skills: list[catalog.Skill]) -> str:
     lines = [f"- {s.id}: {s.description}" for s in skills]
     fields = [
-        f"- {i}: {p['name']} ({', '.join(p.get('subfields', [])[:12])})"
-        for i, p in catalog.disciplines().items()
+        f"- {i}: {p['name']} ({', '.join(p.get('subfields', [])[:12])})" for i, p in catalog.disciplines().items()
     ]
     return "\n".join(
         [
@@ -86,8 +83,7 @@ def _schema(skills: list[catalog.Skill]) -> dict:
 
 def _words(text: str) -> set[str]:
     return {
-        w[:-1] if w.endswith("s") and len(w) > 4 else w
-        for w in re.findall(r"[a-z][a-z\-]{2,}", text.casefold())
+        w[:-1] if w.endswith("s") and len(w) > 4 else w for w in re.findall(r"[a-z][a-z\-]{2,}", text.casefold())
     } - _STOP
 
 
@@ -141,9 +137,7 @@ async def route(
                 tier="router",
                 purpose="routing",
                 max_tokens=3000,
-                system=[
-                    {"type": "text", "text": _instructions(skills), "cache_control": {"type": "ephemeral"}}
-                ],
+                system=[{"type": "text", "text": _instructions(skills), "cache_control": {"type": "ephemeral"}}],
                 messages=[{"role": "user", "content": "\n\n".join(note)}],
                 output_schema=_schema(skills),
                 cache=False,

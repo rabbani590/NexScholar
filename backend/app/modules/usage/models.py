@@ -49,3 +49,6 @@ class UsageAlert(UUIDPk, Timestamps, Base):
     threshold: Mapped[int] = mapped_column(Integer)
     spent_usd: Mapped[Decimal] = mapped_column(COST)
     budget_usd: Mapped[Decimal] = mapped_column(COST)
+    # pending, sending, sent, failed, superseded (a higher one went out instead), off (not wanted), not_configured
+    email_status: Mapped[str] = mapped_column(String(16), default="pending", server_default="pending", index=True)
+    email_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

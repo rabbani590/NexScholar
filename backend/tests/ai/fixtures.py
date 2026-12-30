@@ -12,6 +12,7 @@ def claude(monkeypatch):
     # Other modules may be present in the integrated build; these tests use this area's own defaults.
     monkeypatch.setattr(gateway, "_admin_models", _no_models)
     monkeypatch.setattr("app.modules.usage.service.budget_for", _default_budget)
+    monkeypatch.setattr("app.modules.usage.alerts_mail.send_soon", lambda user_id: None)
     return fake
 
 
