@@ -9,6 +9,14 @@ export type User = {
   email_verified: boolean;
   mfa_enabled: boolean;
   institution_id: string | null;
+  affiliation?: string | null;
+  preferences?: Record<string, unknown>;
+  created_at?: string;
+  /** Sent by GET /me only. */
+  has_password?: boolean;
+  premium?: boolean;
+  supervised_projects?: number;
+  pending_supervisor_invitations?: number;
 };
 
 export type Project = {

@@ -83,13 +83,13 @@ export function SkillRows({ skills }: { skills: Skill[] }) {
   );
 }
 
-export function ClosingCta({ title = "Bring the question you are working on now.", text = "Create an account, set up your first project and see which skills it needs." }: { title?: string; text?: string }) {
+export function ClosingCta({ title = "Bring the question you are working on now.", text = "Create an account, set up your first project and see which skills it needs.", action = { href: "/register", label: "Create account" } }: { title?: string; text?: string; action?: { href: string; label: string } }) {
   return (
     <Section tone="navy" className="border-b border-navy-border py-14 md:py-20">
       <div className="flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
         <Heading intro={text}>{title}</Heading>
         <div className="flex flex-wrap gap-3">
-          <Button asChild size="lg"><Link href="/register">Create account</Link></Button>
+          <Button asChild size="lg"><Link href={action.href}>{action.label}</Link></Button>
           <Button asChild size="lg" variant="outline" className="border-navy-muted bg-transparent text-navy-foreground hover:bg-navy-raised hover:text-navy-foreground"><Link href="/pricing">See pricing</Link></Button>
         </div>
       </div>

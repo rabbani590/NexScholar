@@ -1,16 +1,24 @@
 import { api } from "@/lib/api";
 import type { User } from "@/lib/types";
 
-export type LoginResult = { mfa_required?: boolean } & Partial<User>;
+/** What happened to the email the server tried to send. */
+export type EmailDelivery = "sent" | "queued" | "failed" | "not_configured";
+export type EmailResult = { message: string; email_delivery: EmailDelivery };
+export type LoginResult = { status: "ok" | "mfa_required"; user: User | null };
+export type Providers = { google: boolean; claude: boolean; email: boolean };
 
 export const auth = {
   me: () => api.get<User>("/me"),
-  register: (body: { name: string; email: string; password: string }) => api.post("/auth/register", body),
+  providers: () => api.get<Providers>("/auth/providers"),
+  register: (body: { name: string; email: string; password: string; role: "researcher" | "supervisor"; accept_terms: true }) =>
+    api.post<EmailResult>("/auth/register", body),
+  resendVerification: (email: string) => api.post<EmailResult>("/auth/resend-verification", { email }),
+  verifyEmail: (token: string) => api.post<{ message: string }>("/auth/verify-email", { token }),
   login: (body: { email: string; password: string }) => api.post<LoginResult>("/auth/login", body),
-  verifyMfa: (code: string) => api.post("/auth/mfa/verify", { code }),
-  verifyEmail: (token: string) => api.post("/auth/verify-email", { token }),
-  forgotPassword: (email: string) => api.post("/auth/forgot-password", { email }),
-  resetPassword: (token: string, password: string) => api.post("/auth/reset-password", { token, password }),
+  /** Second step of a sign-in, or the end of two-step setup. Recovery codes come back after setup only. */
+  verifyMfa: (code: string) => api.post<{ user: User; recovery_codes?: string[] }>("/auth/mfa/verify", { code }),
+  forgotPassword: (email: string) => api.post<EmailResult>("/auth/forgot-password", { email }),
+  resetPassword: (token: string, password: string) => api.post<{ message: string }>("/auth/reset-password", { token, password }),
   logout: () => api.post("/auth/logout"),
 };
 
