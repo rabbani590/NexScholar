@@ -43,7 +43,7 @@ export default function Page() {
           </Table>
         </div>
       </Section>
-      <ClosingCta title="Planning for a new intake?" text="Tell us how many researchers and departments you have, and we will prepare a quote." />
+      <ClosingCta title="Planning for a new intake?" text="Tell us how many researchers and departments you have, and we will prepare a quote." action={{ href: "/contact?topic=university", label: "Ask for a quote" }} />
     </>
   );
 }
