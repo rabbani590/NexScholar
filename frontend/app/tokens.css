@@ -45,6 +45,7 @@
   --popover-foreground: var(--brand-text);
   --primary: var(--brand-royal);
   --primary-foreground: var(--brand-white);
+  --primary-hover: #1c53cb; /* derived */
   --secondary: #e8edf5; /* derived: Deep Navy tint */
   --secondary-foreground: var(--brand-deep);
   --muted: var(--brand-cloud);
@@ -58,6 +59,7 @@
 
   --destructive: var(--brand-error);
   --destructive-foreground: var(--brand-white);
+  --destructive-hover: #b91c1c; /* derived */
   --destructive-text: #b91c1c; /* derived */
   --success: var(--brand-success);
   --success-text: #13743a; /* derived */
@@ -107,6 +109,7 @@
   --popover-foreground: var(--brand-white);
   --primary: var(--brand-electric);
   --primary-foreground: var(--brand-midnight); /* white on Electric Blue is only 3.5:1 */
+  --primary-hover: #7ba1ff;
   --secondary: #24406d;
   --secondary-foreground: var(--brand-white);
   --muted: #13233f;
