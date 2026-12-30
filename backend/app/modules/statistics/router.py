@@ -360,6 +360,39 @@ async def add_coding(item_id: uuid.UUID, body: CodingIn, user: PremiumUser, sess
     return await _change(session, user, item_id, "code", {**body.model_dump(), "by": user.name})
 
 
+@router.get("/qualitative/{item_id}/codings")
+async def list_codings(
+    item_id: uuid.UUID,
+    user: CurrentUser,
+    session: SessionDep,
+    page: PageDep,
+    document: str | None = None,
+    code: str | None = None,
+):
+    """Coded passages in the order they were made. status: active, suggested, accepted or rejected."""
+    state = (await _qual(session, user, item_id)).state
+    keep = (
+        "id",
+        "code",
+        "document",
+        "segment",
+        "start",
+        "end",
+        "quote",
+        "speaker",
+        "memo",
+        "status",
+        "origin",
+        "coder",
+    )
+    rows = [
+        {k: c.get(k) for k in keep}
+        for c in state["codings"]
+        if c["scheme"] == "code" and document in (None, c["document"]) and code in (None, c["code"])
+    ]
+    return {"items": rows[page.offset : page.offset + page.limit], "total": len(rows)}
+
+
 @router.post("/qualitative/{item_id}/codings/{coding}/review")
 async def review_coding(item_id: uuid.UUID, coding: str, body: ReviewIn, user: PremiumUser, session: SessionDep):
     return await _change(
