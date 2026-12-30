@@ -94,6 +94,17 @@ def upgrade() -> None:
     sa.UniqueConstraint('google_sub', name=op.f('uq_users_google_sub'))
     )
     op.create_index(op.f('ix_users_institution_id'), 'users', ['institution_id'], unique=False)
+    op.create_table('admin_provider_secrets',
+    sa.Column('provider', sa.String(length=32), nullable=False),
+    sa.Column('secret_enc', sa.Text(), nullable=False),
+    sa.Column('last4', sa.String(length=4), nullable=False),
+    sa.Column('updated_by', sa.Uuid(), nullable=True),
+    sa.Column('changed_at', sa.DateTime(timezone=True), nullable=False),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.ForeignKeyConstraint(['updated_by'], ['users.id'], name=op.f('fk_admin_provider_secrets_updated_by_users'), ondelete='SET NULL'),
+    sa.PrimaryKeyConstraint('provider', name=op.f('pk_admin_provider_secrets'))
+    )
     op.create_table('auth_tokens',
     sa.Column('user_id', sa.Uuid(), nullable=False),
     sa.Column('purpose', sa.String(length=32), nullable=False),
@@ -137,6 +148,7 @@ def upgrade() -> None:
     sa.Column('cancel_at_period_end', sa.Boolean(), nullable=False),
     sa.Column('cancelled_at', sa.DateTime(timezone=True), nullable=True),
     sa.Column('checkout_payload', postgresql.JSONB(astext_type=sa.Text()), nullable=True),
+    sa.Column('pending_change', postgresql.JSONB(astext_type=sa.Text()), nullable=True),
     sa.Column('checkout_expires_at', sa.DateTime(timezone=True), nullable=True),
     sa.Column('contract_reference', sa.String(length=120), nullable=True),
     sa.Column('id', sa.Uuid(), nullable=False),
@@ -820,6 +832,7 @@ def downgrade() -> None:
     op.drop_table('billing_budget_overrides')
     op.drop_index(op.f('ix_auth_tokens_user_id'), table_name='auth_tokens')
     op.drop_table('auth_tokens')
+    op.drop_table('admin_provider_secrets')
     op.drop_index(op.f('ix_users_institution_id'), table_name='users')
     op.drop_table('users')
     op.drop_table('institutions')
