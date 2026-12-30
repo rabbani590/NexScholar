@@ -132,7 +132,7 @@ def admin():
     c = Client()
     c.email = f"admin-{RUN}@example.com"
     subprocess.run([*COMPOSE, "exec", "-T", "-e", f"ADMIN_PASSWORD={PASSWORD}", "api", "python", "-m", "app.cli",
-                    "create-admin", "--email", c.email, "--name", "Admin"], check=True, capture_output=True)
+                    "create-admin", "--super", "--email", c.email, "--name", "Admin"], check=True, capture_output=True)
     login(c)
     c.ok("GET", "/admin/metrics", status=403)  # no admin pages before two-step sign-in
     secret = c.ok("POST", "/auth/mfa/setup")["secret"]

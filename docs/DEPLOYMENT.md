@@ -49,7 +49,7 @@ git clone https://github.com/rabbani590/NexScholar app
 install -m 600 app/.env.example .env      # then fill it in
 ```
 
-`.env.example` explains every value. Create the app secret with `openssl rand -hex 32`. The database password is in the Secrets Manager entry named by `DatabaseSecret`. URL-encode it when you put it in `DATABASE_URL`, and add `?ssl=require`. RDS rotates this password every seven days by default. Either create a separate database user for the app, which is better, or turn rotation off.
+`.env.example` explains every value. Create `SECRET_KEY` and `MASTER_KEY` with `openssl rand -hex 32`, one value each. Keep a copy of `MASTER_KEY` outside the server: without it a restored backup cannot read the saved provider keys. The database password is in the Secrets Manager entry named by `DatabaseSecret`. URL-encode it when you put it in `DATABASE_URL`, and add `?ssl=require`. RDS rotates this password every seven days by default. Either create a separate database user for the app, which is better, or turn rotation off.
 
 ```sql
 CREATE ROLE nexscholar_app LOGIN PASSWORD '...';

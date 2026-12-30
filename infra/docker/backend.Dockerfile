@@ -6,7 +6,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       python3 python3-venv ca-certificates curl \
       tesseract-ocr tesseract-ocr-eng libmagic1 \
-      fonts-dejavu-core fonts-noto-core fonts-noto-cjk \
+      fontconfig fonts-dejavu-core fonts-noto-core fonts-noto-cjk \
       libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 \
  && rm -rf /var/lib/apt/lists/*
 
@@ -23,7 +23,7 @@ FROM base AS runtime
 RUN useradd --system --uid 10001 --create-home nexscholar \
  && mkdir -p /data/storage && chown -R nexscholar /data
 COPY --from=deps /opt/venv /opt/venv
-ENV PATH=/opt/venv/bin:$PATH PYTHONPATH=/srv/backend HOME=/home/nexscholar MPLCONFIGDIR=/tmp/mpl
+ENV PATH=/opt/venv/bin:$PATH PYTHONPATH=/srv/backend HOME=/home/nexscholar MPLCONFIGDIR=/tmp/mpl XDG_CACHE_HOME=/tmp/cache
 # The repository layout is kept, because the backend finds the engine next to it.
 COPY engine /srv/engine
 COPY backend /srv/backend

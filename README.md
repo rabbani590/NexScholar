@@ -29,7 +29,7 @@ Open <http://localhost:8080>. Mail from the app, such as the verification link, 
 Create an administrator:
 
 ```bash
-docker compose run --rm api python -m app.cli create-admin --email you@example.org --name "Your Name"
+docker compose run --rm api python -m app.cli create-admin --super --email you@example.org --name "Your Name"
 ```
 
 Without payment keys nobody can subscribe. An administrator can give an account time-limited Premium access through `POST /api/v1/admin/subscriptions/grant`. Without an Anthropic key the assistant says that it is not configured.

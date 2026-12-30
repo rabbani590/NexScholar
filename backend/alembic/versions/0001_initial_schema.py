@@ -6,7 +6,6 @@ Revises:
 
 import sqlalchemy as sa
 from alembic import op
-from sqlalchemy.dialects import postgresql  # noqa: F401
 from sqlalchemy.dialects import postgresql
 
 revision = '0001'
@@ -69,6 +68,7 @@ def upgrade() -> None:
     sa.Column('email', sa.String(length=320), nullable=False),
     sa.Column('name', sa.String(length=200), nullable=False),
     sa.Column('role', sa.String(length=32), server_default='researcher', nullable=False),
+    sa.Column('is_super_admin', sa.Boolean(), server_default='false', nullable=False),
     sa.Column('password_hash', sa.String(), nullable=True),
     sa.Column('google_sub', sa.String(length=255), nullable=True),
     sa.Column('claude_sub', sa.String(length=255), nullable=True),
@@ -85,6 +85,7 @@ def upgrade() -> None:
     sa.Column('id', sa.Uuid(), nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.CheckConstraint("not is_super_admin or role = 'admin'", name=op.f('ck_users_super_is_admin')),
     sa.CheckConstraint("role in ('researcher','supervisor','institution_admin','admin')", name=op.f('ck_users_role')),
     sa.CheckConstraint('email = lower(email)', name=op.f('ck_users_email_lower')),
     sa.PrimaryKeyConstraint('id', name=op.f('pk_users')),
@@ -96,6 +97,7 @@ def upgrade() -> None:
     op.create_table('auth_tokens',
     sa.Column('user_id', sa.Uuid(), nullable=False),
     sa.Column('purpose', sa.String(length=32), nullable=False),
+    sa.Column('new_email', sa.String(length=320), nullable=True),
     sa.Column('token_hash', sa.String(length=64), nullable=False),
     sa.Column('expires_at', sa.DateTime(timezone=True), nullable=False),
     sa.Column('used_at', sa.DateTime(timezone=True), nullable=True),
@@ -521,6 +523,21 @@ def upgrade() -> None:
     sa.PrimaryKeyConstraint('id', name=op.f('pk_thesis_chapters'))
     )
     op.create_index(op.f('ix_thesis_chapters_project_id'), 'thesis_chapters', ['project_id'], unique=False)
+    op.create_table('thesis_images',
+    sa.Column('project_id', sa.Uuid(), nullable=False),
+    sa.Column('filename', sa.String(length=200), nullable=False),
+    sa.Column('media_type', sa.String(length=40), nullable=False),
+    sa.Column('width', sa.Integer(), nullable=False),
+    sa.Column('height', sa.Integer(), nullable=False),
+    sa.Column('size', sa.Integer(), nullable=False),
+    sa.Column('data', sa.LargeBinary(), nullable=False),
+    sa.Column('id', sa.Uuid(), nullable=False),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.ForeignKeyConstraint(['project_id'], ['projects.id'], name=op.f('fk_thesis_images_project_id_projects'), ondelete='CASCADE'),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_thesis_images'))
+    )
+    op.create_index(op.f('ix_thesis_images_project_id'), 'thesis_images', ['project_id'], unique=False)
     op.create_table('usage_records',
     sa.Column('user_id', sa.Uuid(), nullable=True),
     sa.Column('project_id', sa.Uuid(), nullable=True),
@@ -740,6 +757,8 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_usage_records_model'), table_name='usage_records')
     op.drop_index('ix_usage_created', table_name='usage_records')
     op.drop_table('usage_records')
+    op.drop_index(op.f('ix_thesis_images_project_id'), table_name='thesis_images')
+    op.drop_table('thesis_images')
     op.drop_index(op.f('ix_thesis_chapters_project_id'), table_name='thesis_chapters')
     op.drop_table('thesis_chapters')
     op.drop_index(op.f('ix_reports_project_id'), table_name='reports')

@@ -6,10 +6,10 @@ Run this on the host. It asks for a password, creates the account, and records i
 
 ```bash
 docker compose -f docker-compose.prod.yml --env-file /opt/nexscholar/.env run --rm api \
-  python -m app.cli create-admin --email you@your-domain.example --name "Your Name"
+  python -m app.cli create-admin --super --email you@your-domain.example --name "Your Name"
 ```
 
-The administrator pages open only after two-step sign-in is set up under Account, and that session ends after 12 hours.
+A super administrator can save provider keys and make other people administrators. The administrator pages open only after two-step sign-in is set up under Account, and that session ends after 12 hours.
 
 ## Monitoring
 
@@ -51,7 +51,7 @@ A person's deleted data stays in backups for up to 35 days. The privacy policy m
 
 ## When something goes wrong
 
-- **A secret leaked:** replace it at the provider, change `.env`, run `up -d` again. Replacing the app secret signs everyone out.
+- **A secret leaked:** replace it at the provider, change `.env`, run `up -d` again. Replacing `SECRET_KEY` signs everyone out. To replace `MASTER_KEY`, put the old value in `MASTER_KEY_PREVIOUS` until the provider keys have been saved again.
 - **The AI provider is down:** the assistant reports an error and records no charge. Nothing else depends on it.
 - **A payment is missing:** find it in the provider's dashboard and resend its webhook. Webhooks are safe to deliver twice.
 - **Suspected break-in:** stop the proxy container, keep the disks, take a database snapshot, then read the audit log. You may have to notify users and authorities within a legal deadline (72 hours under the GDPR).
