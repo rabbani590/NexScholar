@@ -231,6 +231,9 @@ async def test_qualitative_coding(make_client, session):
     assert r.status_code == 201, r.text
     k = r.json()["coding"]
     assert k["coder"] == c.user.name
+    r = (await c.get(f"{URL}/qualitative/{q}/codings", params={"document": "D1"})).json()
+    assert r["total"] == 1 and r["items"][0]["id"] == k["id"] and r["items"][0]["status"] == "active"
+    assert (await c.get(f"{URL}/qualitative/{q}/codings", params={"document": "D2"})).json()["total"] == 0
     r = await c.post(
         f"{URL}/qualitative/{q}/themes",
         json={"name": "Alone", "claim": "Remote staff feel alone.", "support": [k["id"]]},
@@ -246,6 +249,7 @@ async def test_qualitative_coding(make_client, session):
         other.post(f"{URL}/qualitative/{q}/codes", json={"name": "x", "definition": "y"}),
         other.post(f"{URL}/qualitative/{q}/transcripts", json={"document_ids": [d]}),
         other.get(f"{URL}/qualitative/{q}/transcripts/D1"),
+        other.get(f"{URL}/qualitative/{q}/codings"),
         other.post(f"{URL}/qualitative/{q}/content-analysis", json={}),
         other.post(
             f"{URL}/qualitative/{q}/codings",
