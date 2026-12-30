@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/inter/index.css";
-import "@fontsource-variable/source-serif-4/index.css";
+import "@fontsource-variable/manrope/index.css";
+import "@fontsource-variable/source-sans-3/index.css";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { site } from "@/lib/site";
@@ -14,8 +15,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a1326" },
+    { media: "(prefers-color-scheme: light)", color: "#172b4d" },
+    { media: "(prefers-color-scheme: dark)", color: "#172b4d" },
   ],
 };
 

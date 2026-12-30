@@ -20,7 +20,7 @@ function SelectTrigger({ className, size = "default", children, ...props }: Reac
 function SelectContent({ className, children, position = "popper", ...props }: React.ComponentProps<typeof P.Content>) {
   return (
     <P.Portal>
-      <P.Content data-slot="select-content" position={position} sideOffset={4} className={cn("relative z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-y-auto rounded-md border bg-popover text-popover-foreground shadow-lg data-[state=open]:animate-in data-[state=open]:fade-in-0", className)} {...props}>
+      <P.Content data-slot="select-content" position={position} sideOffset={4} className={cn("relative z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-y-auto rounded-md border bg-popover text-popover-foreground shadow-raised data-[state=open]:animate-in data-[state=open]:fade-in-0", className)} {...props}>
         <P.Viewport className="p-1">{children}</P.Viewport>
       </P.Content>
     </P.Portal>

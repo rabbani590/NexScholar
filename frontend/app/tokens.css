@@ -1,0 +1,133 @@
+/*
+ * NexScholar design tokens: the single source for colour, type, spacing, radius and shadow.
+ * Components use the semantic tokens (primary, card, border ...), never a hex value.
+ * Every value marked "derived" is a tint or shade of a brand colour, needed for contrast. See BRAND.md.
+ */
+:root {
+  /* Brand palette: exact values, the same in both themes */
+  --brand-midnight: #101d35;
+  --brand-deep: #172b4d;
+  --brand-royal: #2463eb;
+  --brand-electric: #4f83ff;
+  --brand-gold: #e6c77a;
+  --brand-gold-soft: #f5ebd0;
+  --brand-white: #ffffff;
+  --brand-cloud: #f7f9fc;
+  --brand-slate: #64748b;
+  --brand-text: #1e293b;
+  --brand-border: #e2e8f0;
+  --brand-success: #16a34a;
+  --brand-warning: #f59e0b;
+  --brand-error: #dc2626;
+
+  /* Typography */
+  --type-body: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --type-heading: "Manrope Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --type-document: "Source Sans 3 Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+  /* Shape, depth and rhythm */
+  --radius: 0.625rem;
+  --elevation-card: 0 1px 2px rgb(16 29 53 / 0.05), 0 1px 3px rgb(16 29 53 / 0.05);
+  --elevation-raised: 0 4px 16px rgb(16 29 53 / 0.1);
+  --elevation-overlay: 0 16px 40px rgb(16 29 53 / 0.2);
+  --space-gutter: 1.25rem;
+  --space-section: clamp(4rem, 8vw, 6rem);
+  --width-page: 72rem;
+
+  /* Light theme */
+  color-scheme: light;
+  --background: var(--brand-cloud);
+  --foreground: var(--brand-text);
+  --heading: var(--brand-midnight);
+  --card: var(--brand-white);
+  --card-foreground: var(--brand-text);
+  --popover: var(--brand-white);
+  --popover-foreground: var(--brand-text);
+  --primary: var(--brand-royal);
+  --primary-foreground: var(--brand-white);
+  --secondary: #e8edf5; /* derived: Deep Navy tint */
+  --secondary-foreground: var(--brand-deep);
+  --muted: var(--brand-cloud);
+  --muted-foreground: #5d6c82; /* derived: Slate Grey, darkened to 4.5:1 on tinted surfaces */
+  --accent: #eaf0fe; /* derived: Royal Blue tint */
+  --accent-foreground: var(--brand-deep);
+  --border: var(--brand-border);
+  --input: #7f8da3; /* derived: Slate Grey, 3:1 for field outlines */
+  --ring: var(--brand-electric);
+  --link: var(--brand-royal);
+
+  --destructive: var(--brand-error);
+  --destructive-foreground: var(--brand-white);
+  --destructive-text: #b91c1c; /* derived */
+  --success: var(--brand-success);
+  --success-text: #13743a; /* derived */
+  --warning: var(--brand-warning);
+  --warning-text: #8a5200; /* derived */
+
+  --gold: var(--brand-gold);
+  --gold-foreground: var(--brand-midnight);
+  --gold-soft: var(--brand-gold-soft);
+  --gold-text: #7a5a14; /* derived: gold that can be read as text */
+
+  --navy: var(--brand-midnight);
+  --navy-raised: var(--brand-deep);
+  --navy-foreground: var(--brand-white);
+  --navy-muted: #b6c2d9; /* derived */
+  --navy-border: #2c4269; /* derived */
+
+  --sidebar: var(--brand-deep);
+  --sidebar-foreground: #d5deee; /* derived */
+  --sidebar-primary: var(--brand-royal);
+  --sidebar-primary-foreground: var(--brand-white);
+  --sidebar-accent: #233c66; /* derived: hover */
+  --sidebar-accent-foreground: var(--brand-white);
+  --sidebar-border: #2c4269;
+  --sidebar-ring: var(--brand-electric);
+
+  /* Charts: use in this order */
+  --chart-1: var(--brand-royal);
+  --chart-2: #b7862a;
+  --chart-3: #0f8a7e;
+  --chart-4: #7a5bc4;
+  --chart-5: #c2513f;
+}
+
+.dark {
+  color-scheme: dark;
+  --elevation-card: 0 1px 2px rgb(0 0 0 / 0.25);
+  --elevation-raised: 0 4px 16px rgb(0 0 0 / 0.35);
+  --elevation-overlay: 0 16px 40px rgb(0 0 0 / 0.5);
+
+  --background: var(--brand-midnight);
+  --foreground: var(--brand-white);
+  --heading: var(--brand-white);
+  --card: var(--brand-deep);
+  --card-foreground: var(--brand-white);
+  --popover: var(--brand-deep);
+  --popover-foreground: var(--brand-white);
+  --primary: var(--brand-electric);
+  --primary-foreground: var(--brand-midnight); /* white on Electric Blue is only 3.5:1 */
+  --secondary: #24406d;
+  --secondary-foreground: var(--brand-white);
+  --muted: #13233f;
+  --muted-foreground: #b0bdd4;
+  --accent: #223d6b;
+  --accent-foreground: var(--brand-white);
+  --border: #2c4269;
+  --input: #7186ab;
+  --ring: var(--brand-electric);
+  --link: #94b4ff;
+
+  --destructive-text: #fca5a5;
+  --success-text: #6ddc98;
+  --warning-text: #fbc65c;
+
+  --gold-soft: #37393f;
+  --gold-text: var(--brand-gold);
+
+  --chart-1: #7fa5ff;
+  --chart-2: var(--brand-gold);
+  --chart-3: #4cc4b6;
+  --chart-4: #b79cf0;
+  --chart-5: #f0907f;
+}

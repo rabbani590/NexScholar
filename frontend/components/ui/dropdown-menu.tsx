@@ -15,12 +15,12 @@ const item =
 function DropdownMenuContent({ className, sideOffset = 4, ...props }: React.ComponentProps<typeof P.Content>) {
   return (
     <P.Portal>
-      <P.Content data-slot="dropdown-menu-content" sideOffset={sideOffset} className={cn("z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-44 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-lg data-[state=open]:animate-in data-[state=open]:fade-in-0", className)} {...props} />
+      <P.Content data-slot="dropdown-menu-content" sideOffset={sideOffset} className={cn("z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-44 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-raised data-[state=open]:animate-in data-[state=open]:fade-in-0", className)} {...props} />
     </P.Portal>
   );
 }
 function DropdownMenuItem({ className, variant = "default", ...props }: React.ComponentProps<typeof P.Item> & { variant?: "default" | "destructive" }) {
-  return <P.Item className={cn(item, variant === "destructive" && "text-destructive focus:bg-destructive/10 focus:text-destructive", className)} {...props} />;
+  return <P.Item className={cn(item, variant === "destructive" && "text-destructive-text focus:bg-destructive/10 focus:text-destructive-text", className)} {...props} />;
 }
 function DropdownMenuCheckboxItem({ className, children, ...props }: React.ComponentProps<typeof P.CheckboxItem>) {
   return (

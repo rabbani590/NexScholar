@@ -20,7 +20,7 @@ function SheetContent({ className, children, side = "right", ...props }: React.C
   return (
     <P.Portal>
       <P.Overlay className={overlayClasses} />
-      <P.Content data-slot="sheet-content" className={cn("fixed z-50 flex flex-col gap-4 overflow-y-auto bg-popover text-popover-foreground shadow-xl outline-none data-[state=closed]:animate-out data-[state=open]:animate-in", sides[side], className)} {...props}>
+      <P.Content data-slot="sheet-content" className={cn("fixed z-50 flex flex-col gap-4 overflow-y-auto bg-popover text-popover-foreground shadow-overlay outline-none data-[state=closed]:animate-out data-[state=open]:animate-in", sides[side], className)} {...props}>
         {children}
         <P.Close className={closeClasses}><X className="size-4" /><span className="sr-only">Close</span></P.Close>
       </P.Content>
@@ -34,7 +34,7 @@ function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
   return <div className={cn("mt-auto flex flex-col gap-2 p-5", className)} {...props} />;
 }
 function SheetTitle({ className, ...props }: React.ComponentProps<typeof P.Title>) {
-  return <P.Title className={cn("font-semibold", className)} {...props} />;
+  return <P.Title className={cn("font-heading font-bold", className)} {...props} />;
 }
 function SheetDescription({ className, ...props }: React.ComponentProps<typeof P.Description>) {
   return <P.Description className={cn("text-sm text-muted-foreground", className)} {...props} />;

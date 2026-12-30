@@ -1,0 +1,504 @@
+[
+  {
+    "id": "01-topic-discovery",
+    "number": 1,
+    "name": "Research Topic Discovery",
+    "category": "discovery",
+    "summary": "Turns an interest or a practical problem into a topic you can defend, with candidate topics compared for novelty and feasibility.",
+    "inputs": "An interest, a problem, a dataset or a working title",
+    "outputs": [
+      "Topic shortlist",
+      "Problem statement",
+      "Research questions and objectives",
+      "Feasibility report"
+    ],
+    "prompt": "Help me find a feasible PhD topic on heat and outdoor workers"
+  },
+  {
+    "id": "02-literature-review",
+    "number": 2,
+    "name": "Literature Review Intelligence",
+    "category": "discovery",
+    "summary": "Plans and carries out a review you can repeat: search strings, criteria, a matrix, synthesis by theme and graded gaps.",
+    "inputs": "A research question, or papers you already have",
+    "outputs": [
+      "Search strategy with log",
+      "Literature matrix",
+      "Synthesis by theme",
+      "Graded gap analysis"
+    ],
+    "prompt": "Set up a scoping review on remote work and burnout"
+  },
+  {
+    "id": "03-paper-analysis",
+    "number": 3,
+    "name": "Research Paper Intelligence",
+    "category": "discovery",
+    "summary": "Reads papers and records the method, sample, results and limitations with the page each one came from.",
+    "inputs": "PDF or Word files, including scans",
+    "outputs": [
+      "Paper summary with pages",
+      "Comparison matrix",
+      "Limitations report"
+    ],
+    "prompt": "Compare the methods and limitations of the PDFs in this folder"
+  },
+  {
+    "id": "04-methodology-designer",
+    "number": 4,
+    "name": "Research Methodology Designer",
+    "category": "design",
+    "summary": "Recommends a design that can answer your question, and says why the alternative was left out.",
+    "inputs": "Research questions, and what you can access",
+    "outputs": [
+      "Methodology protocol",
+      "Sampling and sample size reasoning",
+      "Analysis plan",
+      "Ethics checklist"
+    ],
+    "prompt": "Which design answers this question, and how many people do I need?"
+  },
+  {
+    "id": "05-statistical-analysis",
+    "number": 5,
+    "name": "Statistical and Data Analysis",
+    "category": "analysis",
+    "summary": "Checks assumptions, runs the test and reports the effect size and interval, with code that repeats the result.",
+    "inputs": "CSV or Excel data and a question",
+    "outputs": [
+      "Data profile",
+      "Results with assumptions",
+      "Results text and table",
+      "Reproducible code"
+    ],
+    "prompt": "Do these three groups differ? The data is in scores.csv"
+  },
+  {
+    "id": "06-academic-writing",
+    "number": 6,
+    "name": "Academic Research Writer",
+    "category": "development",
+    "summary": "Drafts, structures and edits academic text while keeping your claims and your voice.",
+    "inputs": "A draft, notes or an outline",
+    "outputs": [
+      "Edited or drafted text",
+      "Summary of changes",
+      "List of open points"
+    ],
+    "prompt": "Tighten this discussion without changing my claims"
+  },
+  {
+    "id": "07-citation-manager",
+    "number": 7,
+    "name": "Citation and Reference Intelligence",
+    "category": "development",
+    "summary": "Compares each reference with its registry record, finds mismatches and formats the list.",
+    "inputs": "A reference list, BibTeX file or manuscript",
+    "outputs": [
+      "Status for every reference",
+      "Corrected bibliography",
+      "Missing and uncited references"
+    ],
+    "prompt": "Check every DOI in my .bib file and format it in APA 7"
+  },
+  {
+    "id": "08-research-visualization",
+    "number": 8,
+    "name": "Research Visualization",
+    "category": "analysis",
+    "summary": "Makes publication figures and diagrams together with the script that produced them.",
+    "inputs": "Data, results or a concept to draw",
+    "outputs": [
+      "Figure in PNG, SVG and PDF",
+      "Script",
+      "Caption and alt text"
+    ],
+    "prompt": "Draw my conceptual framework"
+  },
+  {
+    "id": "09-thesis-development",
+    "number": 9,
+    "name": "Thesis Development Assistant",
+    "category": "development",
+    "summary": "Treats the thesis as one connected argument and checks that objectives, results and conclusions still match.",
+    "inputs": "Chapters, a plan or a university template",
+    "outputs": [
+      "Thesis spine",
+      "Chapter plans",
+      "Consistency report",
+      "Submission checklist"
+    ],
+    "prompt": "Do my objectives and conclusions still match?"
+  },
+  {
+    "id": "10-journal-publication",
+    "number": 10,
+    "name": "Journal Publication Intelligence",
+    "category": "publication",
+    "summary": "Finds journals that fit, checks whether they can be trusted and prepares the submission.",
+    "inputs": "An abstract, a journal name or reviewer comments",
+    "outputs": [
+      "Journal shortlist with evidence",
+      "Cover letter",
+      "Response to reviewers"
+    ],
+    "prompt": "Is this journal genuine?"
+  },
+  {
+    "id": "11-viva-preparation",
+    "number": 11,
+    "name": "PhD Viva Preparation",
+    "category": "support",
+    "summary": "Examines you on your own thesis, and challenges its method, evidence, statistics and conclusions.",
+    "inputs": "Your thesis or paper",
+    "outputs": [
+      "Question bank tied to pages",
+      "Weakness register",
+      "Mock session feedback",
+      "Presentation plan"
+    ],
+    "prompt": "Examine me on my thesis"
+  },
+  {
+    "id": "12-supervisor-assistant",
+    "number": 12,
+    "name": "Research Supervisor Assistant",
+    "category": "support",
+    "summary": "Keeps milestones, meetings, feedback and reviews in one record for student and supervisor.",
+    "inputs": "Meeting notes, comments or a chapter",
+    "outputs": [
+      "Milestone plan",
+      "Meeting record with actions",
+      "Progress report",
+      "Prepared review"
+    ],
+    "prompt": "Prepare a supervisor review of this thesis"
+  },
+  {
+    "id": "13-knowledge-graph",
+    "number": 13,
+    "name": "Research Knowledge Graph",
+    "category": "discovery",
+    "summary": "Links the papers, authors, methods, datasets and findings in your collection, each with its source.",
+    "inputs": "A collection of papers",
+    "outputs": [
+      "Interactive map",
+      "Theme table",
+      "List of contradicting findings"
+    ],
+    "prompt": "Map how these papers, authors and methods are connected"
+  },
+  {
+    "id": "14-systematic-review",
+    "number": 14,
+    "name": "Systematic Review Automation",
+    "category": "analysis",
+    "summary": "Keeps screening, decisions and extraction in one record, so the PRISMA counts come from what was done.",
+    "inputs": "RIS, BibTeX, PubMed, CSV or DOI lists",
+    "outputs": [
+      "Screening record",
+      "Reviewer agreement",
+      "Evidence table",
+      "PRISMA flow counts"
+    ],
+    "prompt": "Import these RIS files and set up double screening"
+  },
+  {
+    "id": "15-meta-analysis",
+    "number": 15,
+    "name": "Meta-analysis and Evidence Synthesis",
+    "category": "analysis",
+    "summary": "Pools comparable studies, or explains why they should not be pooled.",
+    "inputs": "Results reported by several studies",
+    "outputs": [
+      "Pooled effect with intervals",
+      "Forest and funnel plots",
+      "Sensitivity table",
+      "R code"
+    ],
+    "prompt": "Pool these trials and check for publication bias"
+  },
+  {
+    "id": "16-qualitative-analysis",
+    "number": 16,
+    "name": "Qualitative Research Intelligence",
+    "category": "design",
+    "summary": "Supports coding and themes, and traces each theme to quotations and contrary cases.",
+    "inputs": "Interview, focus group or document text",
+    "outputs": [
+      "Versioned codebook",
+      "Coded passages",
+      "Themes with contrary cases",
+      "Intercoder agreement"
+    ],
+    "prompt": "Help me build a codebook from these interviews"
+  },
+  {
+    "id": "17-reproducibility",
+    "number": 17,
+    "name": "Research Reproducibility Engine",
+    "category": "development",
+    "summary": "Records data versions, environments and runs, then tests whether each result repeats.",
+    "inputs": "Data, scripts or notebooks",
+    "outputs": [
+      "Verdict for each result",
+      "Provenance record",
+      "Reproducibility statement"
+    ],
+    "prompt": "Can someone else repeat my analysis?"
+  },
+  {
+    "id": "18-grant-intelligence",
+    "number": 18,
+    "name": "Grant and Funding Intelligence",
+    "category": "publication",
+    "summary": "Reads a call against your situation, tracks its requirements and helps write the proposal.",
+    "inputs": "A funding call, a topic or a budget",
+    "outputs": [
+      "Eligibility table",
+      "Budget with justification",
+      "Proposal draft",
+      "Requirement tracker"
+    ],
+    "prompt": "Am I eligible for this call, and is my budget right?"
+  },
+  {
+    "id": "19-laboratory-manager",
+    "number": 19,
+    "name": "Laboratory and Experimental Research Manager",
+    "category": "support",
+    "summary": "Keeps notebook entries, protocols, samples and calibration with their full history.",
+    "inputs": "Experiment notes, protocols or sample lists",
+    "outputs": [
+      "Dated notebook entries",
+      "Protocol versions",
+      "Calibration and sample tables",
+      "Deviation report"
+    ],
+    "prompt": "Log today's experiment and the failed calibration"
+  },
+  {
+    "id": "20-presentation-intelligence",
+    "number": 20,
+    "name": "Academic Presentation Intelligence",
+    "category": "support",
+    "summary": "Plans and builds talks, defence slides and posters that you can edit in PowerPoint.",
+    "inputs": "A paper, a thesis or an outline",
+    "outputs": [
+      "Editable slides",
+      "Speaker notes",
+      "Timing table",
+      "Likely questions"
+    ],
+    "prompt": "Make slides for my 15-minute conference talk"
+  },
+  {
+    "id": "21-research-ethics-compliance",
+    "number": 21,
+    "name": "Research Ethics and Compliance",
+    "category": "design",
+    "summary": "Finds what your study plan triggers and drafts the documents an ethics committee expects.",
+    "inputs": "A study plan",
+    "outputs": [
+      "Risk table",
+      "Application draft",
+      "Information sheet and consent form",
+      "Document checklist"
+    ],
+    "prompt": "What does my study need before ethics review? Draft the consent form"
+  },
+  {
+    "id": "22-research-data-management",
+    "number": 22,
+    "name": "Research Data Management",
+    "category": "development",
+    "summary": "Plans, documents and checks research data, and decides what blocks sharing it.",
+    "inputs": "A dataset or a study plan",
+    "outputs": [
+      "Data management plan",
+      "Data dictionary",
+      "Re-identification report",
+      "Release decision"
+    ],
+    "prompt": "Write my data management plan"
+  },
+  {
+    "id": "23-survey-questionnaire-designer",
+    "number": 23,
+    "name": "Survey and Questionnaire Designer",
+    "category": "design",
+    "summary": "Writes and checks questions, then prepares the codebook, pilot and scoring.",
+    "inputs": "Research questions and constructs",
+    "outputs": [
+      "Questionnaire",
+      "Codebook",
+      "Pilot results",
+      "Scores with reliability"
+    ],
+    "prompt": "Check my survey questions and analyse the pilot"
+  },
+  {
+    "id": "24-academic-peer-review",
+    "number": 24,
+    "name": "Academic Peer Review Simulator",
+    "category": "publication",
+    "summary": "Rehearses journal review with separate reviewers for method, literature, statistics and writing.",
+    "inputs": "A manuscript before submission",
+    "outputs": [
+      "Four reviewer reports",
+      "Editorial summary",
+      "Revision checklists",
+      "Readiness level"
+    ],
+    "prompt": "Review my paper before I submit it"
+  },
+  {
+    "id": "25-patent-ip-intelligence",
+    "number": 25,
+    "name": "Patent and IP Intelligence",
+    "category": "publication",
+    "summary": "Finds and organises patent documents close to your idea. It does not give a legal opinion.",
+    "inputs": "An idea or invention description",
+    "outputs": [
+      "Search strategy and log",
+      "Landscape table",
+      "Feature comparison",
+      "Invention disclosure draft"
+    ],
+    "prompt": "Which patents are close to my idea?"
+  },
+  {
+    "id": "26-research-software-engineering",
+    "number": 26,
+    "name": "Research Software Engineering",
+    "category": "development",
+    "summary": "Reviews, tests, measures and documents research code.",
+    "inputs": "Code in Python, R, MATLAB, C, C++ or Java",
+    "outputs": [
+      "Code review",
+      "Tests and test report",
+      "Benchmark table",
+      "README and environment file"
+    ],
+    "prompt": "Review my analysis code and write tests for it"
+  },
+  {
+    "id": "27-simulation-modelling",
+    "number": 27,
+    "name": "Simulation and Modelling",
+    "category": "analysis",
+    "summary": "Specifies models, runs them and checks numerical error, sensitivity and validity.",
+    "inputs": "A system to model, or an existing model",
+    "outputs": [
+      "Model specification",
+      "Sensitivity and uncertainty report",
+      "Validation report",
+      "Scripts"
+    ],
+    "prompt": "Model this process and tell me which inputs matter"
+  },
+  {
+    "id": "28-bibliometric-analysis",
+    "number": 28,
+    "name": "Bibliometric Analysis",
+    "category": "analysis",
+    "summary": "Maps a field from its publication records: trends, networks, keywords and themes over time.",
+    "inputs": "Web of Science, Scopus, PubMed, RIS or OpenAlex records",
+    "outputs": [
+      "Cleaned record set",
+      "Network files and figures",
+      "Table of themes",
+      "Methods text"
+    ],
+    "prompt": "Map who works on this topic from my Scopus export"
+  },
+  {
+    "id": "29-gis-geospatial",
+    "number": 29,
+    "name": "GIS and Geospatial Research",
+    "category": "analysis",
+    "summary": "Checks, converts and analyses spatial data, and protects sensitive locations.",
+    "inputs": "GeoJSON, Shapefile, GeoTIFF or coordinates",
+    "outputs": [
+      "Checked layers",
+      "Spatial statistics",
+      "Accuracy table",
+      "Maps"
+    ],
+    "prompt": "Are these cases clustered in space?"
+  },
+  {
+    "id": "30-ai-model-evaluation",
+    "number": 30,
+    "name": "AI Model Evaluation",
+    "category": "analysis",
+    "summary": "Tests a model fairly, with leakage checks, a baseline, intervals and results by group.",
+    "inputs": "Predictions, or data and a model",
+    "outputs": [
+      "Evaluation plan",
+      "Leakage check",
+      "Comparison table",
+      "Evaluation report"
+    ],
+    "prompt": "Is my classifier really this good?"
+  },
+  {
+    "id": "31-academic-career-intelligence",
+    "number": 31,
+    "name": "Academic Career Intelligence",
+    "category": "publication",
+    "summary": "Prepares applications in which every fact comes from your own record.",
+    "inputs": "Your record and a post description",
+    "outputs": [
+      "Academic CV",
+      "Research and teaching statements",
+      "Cover letter",
+      "Criteria table"
+    ],
+    "prompt": "Write my academic CV for this post"
+  },
+  {
+    "id": "32-research-impact-assessment",
+    "number": 32,
+    "name": "Research Impact Assessment",
+    "category": "publication",
+    "summary": "Describes impact at the strength its evidence allows, and plans what to collect next.",
+    "inputs": "Evidence that your research was used",
+    "outputs": [
+      "Evidence matrix",
+      "Indicator table",
+      "Impact case study"
+    ],
+    "prompt": "Write my impact case from this evidence"
+  },
+  {
+    "id": "33-conference-collaboration",
+    "number": 33,
+    "name": "Conference and Collaboration Intelligence",
+    "category": "publication",
+    "summary": "Finds events and possible partners, and checks whether a conference is genuine.",
+    "inputs": "A topic, an abstract or an invitation",
+    "outputs": [
+      "Conference shortlist",
+      "Legitimacy record",
+      "Submission checklist",
+      "Partnership proposal"
+    ],
+    "prompt": "Is this conference genuine, and what is the deadline?"
+  },
+  {
+    "id": "34-academic-translation",
+    "number": 34,
+    "name": "Academic Translation",
+    "category": "publication",
+    "summary": "Translates between nine languages while equations, citations and numbers stay unchanged.",
+    "inputs": "A paper, abstract or chapter",
+    "outputs": [
+      "Translated document",
+      "Bilingual glossary",
+      "Quality report",
+      "List of doubtful places"
+    ],
+    "prompt": "Translate this chapter into German and keep the equations"
+  }
+]
