@@ -9,7 +9,7 @@ from app.models import Project
 from app.modules.ai import gateway
 from app.modules.ai.config import ai_settings
 from app.modules.chat import service
-from app.modules.chat.models import ConversationFile
+from app.modules.chat.models import ConversationFile, Message
 from app.modules.projects.models import Finding
 from tests.ai.fake_claude import reply, routed, text, tool
 
@@ -70,9 +70,7 @@ async def test_streamed_answer_with_a_real_engine_tool(claude, make_client):
         == done["content"]
         == "Let me compute it.\n\nWelch's t gives p = .042."
     )
-    assert (
-        done["status"] == "complete" and done["usage"]["cost_usd"] > 0 and done["model"] == "claude-opus-5-6"
-    )
+    assert done["status"] == "complete" and done["usage"]["cost_usd"] > 0 and done["model"] == "claude-opus-5-6"
 
     _, first, second = claude.requests
     assert {t["name"] for t in first["tools"]} >= {"search_academic_papers", "run_research_command"}
@@ -87,14 +85,10 @@ async def test_streamed_answer_with_a_real_engine_tool(claude, make_client):
         and second["tools"] == first["tools"]
     )  # the cache holds
     result = second["messages"][-1]["content"][0]
-    assert (
-        result["type"] == "tool_result" and "0.0419" in result["content"] and "/tmp/" not in result["content"]
-    )
+    assert result["type"] == "tool_result" and "0.0419" in result["content"] and "/tmp/" not in result["content"]
 
     m = (await c.get(f"{API}/{cid}/messages")).json()
-    assert [x["role"] for x in m["items"]] == ["user", "assistant"] and m["items"][1]["content"] == done[
-        "content"
-    ]
+    assert [x["role"] for x in m["items"]] == ["user", "assistant"] and m["items"][1]["content"] == done["content"]
     assert (await c.get(f"{API}/{cid}")).json()["title"] == "Which test should I use?"
 
 
@@ -117,10 +111,7 @@ async def test_follow_up_carries_history_and_files(claude, make_client):
     _, done = await ask(c, cid, "What does it say?")
     assert done["files"] == [] and done["model"] == "claude-sonnet-5-6"
     last = claude.requests[-1]["messages"]
-    assert (
-        last[0] == {"role": "user", "content": "Write an intro"}
-        and last[1]["content"][0]["text"] == "Wrote it."
-    )
+    assert last[0] == {"role": "user", "content": "Write an intro"} and last[1]["content"][0]["text"] == "Wrote it."
     assert '"text": "v1"' in last[-1]["content"][0]["content"]
 
 
@@ -135,9 +126,7 @@ async def test_citations_are_checked(claude, make_client):
         "10.1000/given": "sourced",
         "10.1000/invented": "unverified",
     }
-    assert any("10.1000/invented" in w for w in done["warnings"]) and any(
-        "Nobody 2020" in w for w in done["warnings"]
-    )
+    assert any("10.1000/invented" in w for w in done["warnings"]) and any("Nobody 2020" in w for w in done["warnings"])
 
 
 async def test_a_doi_does_not_become_sourced_by_passing_through_a_tool(claude, make_client):
@@ -236,9 +225,7 @@ async def test_list_search_rename_delete(claude, make_client, session):
     assert (await c.patch(f"{API}/{one}", json={"title": "  "})).status_code == 422
     md = (await c.get(f"{API}/{one}/export")).text
     assert "# Gamma" in md and "Heteroscedasticity" in md
-    assert (await c.delete(f"{API}/{one}")).status_code == 204 and (
-        await c.get(f"{API}/{one}")
-    ).status_code == 404
+    assert (await c.delete(f"{API}/{one}")).status_code == 204 and (await c.get(f"{API}/{one}")).status_code == 404
     assert (await session.scalar(select(ConversationFile))) is None
 
 
@@ -279,9 +266,7 @@ async def test_failure_in_the_stream(claude, make_client):
     ev, last = await ask(c, cid)
     assert last["code"] == "ai_refused"
     m = (await c.get(f"{API}/{cid}/messages")).json()["items"]
-    assert [x["status"] for x in m if x["role"] == "assistant"] == ["failed", "failed"] and m[-1][
-        "content"
-    ] == ""
+    assert [x["status"] for x in m if x["role"] == "assistant"] == ["failed", "failed"] and m[-1]["content"] == ""
 
 
 async def test_tool_failure_and_round_limit(claude, make_client, monkeypatch):
@@ -296,9 +281,7 @@ async def test_tool_failure_and_round_limit(claude, make_client, monkeypatch):
         reply(text("It could not be run.")),
     ]
     _, done = await ask(c, await new(c))
-    assert {t["status"] for t in done["tools"]} == {"failed"} and claude.requests[-1]["tool_choice"] == {
-        "type": "none"
-    }
+    assert {t["status"] for t in done["tools"]} == {"failed"} and claude.requests[-1]["tool_choice"] == {"type": "none"}
     blocks = claude.requests[-1]["messages"][-1]["content"]
     assert [b["tool_use_id"] for b in blocks] == ["toolu_1", "toolu_2"] and all(b["is_error"] for b in blocks)
     assert any("None of the tools" in w for w in done["warnings"])
@@ -365,11 +348,7 @@ async def test_attachments_need_consent_once(claude, make_client, monkeypatch):
     monkeypatch.setattr(service, "load", lambda m, part: Docs if m == "documents" else real(m, part))
     cid, doc = await new(c), str(uuid.uuid4())
     r = await c.post(f"{API}/{cid}/messages", json={"content": "x", "document_ids": [doc]})
-    assert (
-        r.status_code == 409
-        and r.json()["error"]["code"] == "document_consent_required"
-        and claude.requests == []
-    )
+    assert r.status_code == 409 and r.json()["error"]["code"] == "document_consent_required" and claude.requests == []
     claude.script = [
         routed("05-statistical-analysis"),
         reply(tool("analyse_research_dataset", {"path": "scores.csv"})),
@@ -384,3 +363,17 @@ async def test_attachments_need_consent_once(claude, make_client, monkeypatch):
     assert 'name="scores.csv"' in sent and sent.count("</file>") == 1
     _, done = await ask(c, cid, "Still there?")
     assert "scores.csv" in claude.requests[-1]["messages"][-1]["content"][0]["content"]
+
+
+async def test_turn_cut_off_by_a_restart_frees_the_conversation(claude, make_client, session):
+    c = await make_client()
+    cid = await new(c)
+    long_ago = service.now() - 2 * service.STALE
+    session.add(
+        Message(conversation_id=uuid.UUID(cid), position=0, role="assistant", status="running", updated_at=long_ago)
+    )
+    await session.commit()
+    [m] = (await c.get(f"{API}/{cid}/messages")).json()["items"]
+    assert m["status"] == "failed" and m["error"]["code"] == "interrupted"
+    claude.script = [routed(), reply(text("fresh"))]
+    assert (await ask(c, cid))[1]["content"] == "fresh"

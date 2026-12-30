@@ -32,7 +32,9 @@ from .models import Conversation, ConversationFile, Message
 from .schemas import FileOut, MessageCreate, MessageOut
 
 log = logging.getLogger("nexscholar.chat")
-STALE = dt.timedelta(minutes=30)  # a turn that has run for longer was cut off by a restart
+STALE = dt.timedelta(
+    seconds=60
+)  # a running turn signs every two seconds; one that stopped doing so was cut off by a restart
 _tasks: dict[uuid.UUID, asyncio.Task] = {}  # by assistant message; also keeps the tasks alive
 
 
@@ -40,9 +42,7 @@ def now() -> dt.datetime:
     return dt.datetime.now(dt.UTC)
 
 
-async def owned(
-    session: AsyncSession, user: User, conversation_id: uuid.UUID, lock: bool = False
-) -> Conversation:
+async def owned(session: AsyncSession, user: User, conversation_id: uuid.UUID, lock: bool = False) -> Conversation:
     q = select(Conversation).where(Conversation.id == conversation_id, Conversation.user_id == user.id)
     c = await session.scalar(q.with_for_update() if lock else q)
     if c is None:
@@ -50,9 +50,7 @@ async def owned(
     return c
 
 
-async def check_choice(
-    session: AsyncSession, skill_ids: list[str] | None, discipline: str | None
-) -> set[str]:
+async def check_choice(session: AsyncSession, skill_ids: list[str] | None, discipline: str | None) -> set[str]:
     """Refuse unknown or switched-off skills and unknown fields. Returns the skills that are switched off."""
     off = await catalog.disabled_skills(session)
     known = {s.id for s in catalog.skills()}
@@ -110,7 +108,7 @@ async def messages_out(session: AsyncSession, messages: list[Message]) -> list[M
                 "files": files.get(m.id, []),
             }
         )
-        if m.status in ("running", "stopping") and m.created_at < now() - STALE:
+        if m.status in ("running", "stopping") and m.updated_at < now() - STALE:
             o.status, o.error = (
                 "failed",
                 {
@@ -126,7 +124,7 @@ async def messages_out(session: AsyncSession, messages: list[Message]) -> list[M
 
 
 def _running():
-    return Message.status.in_(("running", "stopping")) & (Message.created_at > now() - STALE)
+    return Message.status.in_(("running", "stopping")) & (Message.updated_at > now() - STALE)
 
 
 async def _documents(
@@ -269,9 +267,7 @@ async def begin(
     at = past[-1].position + 1 if past else 0
     if not past and c.title == "New conversation":
         c.title = (
-            (" ".join(body.content.split())[:77] + "…")
-            if len(body.content) > 78
-            else " ".join(body.content.split())
+            (" ".join(body.content.split())[:77] + "…") if len(body.content) > 78 else " ".join(body.content.split())
         )
     c.last_message_at = now()
     question = Message(
@@ -295,9 +291,7 @@ async def begin(
         skill_ids=skill_ids or None,
         discipline=discipline,
         disabled=off,
-        previous=Route(
-            skills=[s["id"] for s in last["skills"]], disciplines=[d["id"] for d in last["disciplines"]]
-        )
+        previous=Route(skills=[s["id"] for s in last["skills"]], disciplines=[d["id"] for d in last["disciplines"]])
         if last
         else None,
         attachments=attachments,
@@ -327,11 +321,14 @@ def start(user: User, answer_id: uuid.UUID, turn: orchestrator.Turn) -> asyncio.
 
 
 async def _watch(answer_id: uuid.UUID, task: asyncio.Task) -> None:
-    """Stop the turn when any server process was asked to, or when its conversation is deleted."""
+    """Show that the turn is alive. Stop it when any server process was asked to, or when its conversation is deleted."""
     while True:
         await asyncio.sleep(2)
         async with session_scope() as session:
-            status = await session.scalar(select(Message.status).where(Message.id == answer_id))
+            status = await session.scalar(
+                update(Message).where(Message.id == answer_id).values(updated_at=func.now()).returning(Message.status)
+            )
+            await session.commit()
         if status != "running":
             task.cancel()
             return
@@ -491,9 +488,7 @@ async def stop(session: AsyncSession, conversation_id: uuid.UUID) -> bool:
     return bool(ids)
 
 
-async def save_finding(
-    session: AsyncSession, user: User, message: Message, project_id: uuid.UUID
-) -> uuid.UUID:
+async def save_finding(session: AsyncSession, user: User, message: Message, project_id: uuid.UUID) -> uuid.UUID:
     """Keep an answer among the project's findings, marked as written by the AI. The caller commits."""
     projects = load("projects", "models")
     if projects is None:

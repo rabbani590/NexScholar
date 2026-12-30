@@ -106,9 +106,7 @@ async def list_messages(
     await service.owned(session, user, conversation_id)
     where = Message.conversation_id == conversation_id
     rows = list(
-        await session.scalars(
-            select(Message).where(where).order_by(Message.position).limit(limit).offset(offset)
-        )
+        await session.scalars(select(Message).where(where).order_by(Message.position).limit(limit).offset(offset))
     )
     return {
         "items": await service.messages_out(session, rows),
@@ -125,9 +123,7 @@ async def list_messages(
         }
     },
 )
-async def send_message(
-    conversation_id: uuid.UUID, body: MessageCreate, user: PremiumUser, session: SessionDep
-):
+async def send_message(conversation_id: uuid.UUID, body: MessageCreate, user: PremiumUser, session: SessionDep):
     """Ask the assistant. The answer comes as server-sent events and is stored even when the connection is closed.
 
     What can be refused beforehand (no key, no allowance, a running answer, missing consent) is an ordinary JSON error."""
@@ -148,15 +144,11 @@ async def stop_answer(conversation_id: uuid.UUID, user: CurrentUser, session: Se
 
 
 @router.post("/{conversation_id}/messages/{message_id}/save", response_model=Saved)
-async def save_answer(
-    conversation_id: uuid.UUID, message_id: uuid.UUID, user: CurrentUser, session: SessionDep
-):
+async def save_answer(conversation_id: uuid.UUID, message_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     """Save an answer among the findings of the conversation's project."""
     c = await service.owned(session, user, conversation_id)
     m = await session.scalar(
-        select(Message).where(
-            Message.id == message_id, Message.conversation_id == c.id, Message.role == "assistant"
-        )
+        select(Message).where(Message.id == message_id, Message.conversation_id == c.id, Message.role == "assistant")
     )
     if m is None:
         raise NotFound("Message")
@@ -198,9 +190,7 @@ async def export_conversation(conversation_id: uuid.UUID, user: CurrentUser, ses
     """The whole conversation as Markdown, with the state of each reference."""
     c = await service.owned(session, user, conversation_id)
     rows = list(
-        await session.scalars(
-            select(Message).where(Message.conversation_id == c.id).order_by(Message.position)
-        )
+        await session.scalars(select(Message).where(Message.conversation_id == c.id).order_by(Message.position))
     )
     return _download(
         service.export_markdown(c, await service.messages_out(session, rows)).encode(),
