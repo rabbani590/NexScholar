@@ -19,7 +19,7 @@ from sqlalchemy.orm import undefer
 from app.deps import get_project_for
 from app.errors import AppError, NotConfigured, NotFound
 from app.models import User
-from app.modules.ai import gateway, orchestrator
+from app.modules.ai import demo, gateway, orchestrator
 from app.modules.ai.config import ai_settings
 from app.modules.ai.db import session_scope
 from app.modules.ai.errors import BudgetExceeded
@@ -104,7 +104,8 @@ async def messages_out(session: AsyncSession, messages: list[Message]) -> list[M
     for m in messages:
         o = MessageOut.model_validate(
             {
-                **{k: getattr(m, k) for k in MessageOut.model_fields if k != "files"},
+                **{k: getattr(m, k) for k in MessageOut.model_fields if k not in ("files", "demo")},
+                "demo": m.model == demo.MODEL,
                 "files": files.get(m.id, []),
             }
         )
@@ -158,7 +159,10 @@ async def _documents(
 def _history(messages: list[Message]) -> list[dict]:
     """Finished exchanges as plain text, the newest that fit."""
     out, left = [], ai_settings().chat_history_chars
+    demos = {p for m in messages if m.model == demo.MODEL for p in (m.position - 1, m.position)}
     for m in reversed(messages):
+        if m.position in demos:
+            continue  # Claude must not take a demo reply for its own work
         if m.status not in ("complete", "stopped") or not m.content.strip():
             continue
         left -= len(m.content)
@@ -175,7 +179,9 @@ async def begin(
     session: AsyncSession, user: User, conversation_id: uuid.UUID, body: MessageCreate
 ) -> tuple[uuid.UUID, uuid.UUID, orchestrator.Turn]:
     """Check everything that can be refused with a plain error, store the message, and describe the turn."""
-    gateway.get_client()  # says "not configured" before anything is stored
+    demo_mode = await gateway.demo_mode(session)
+    if not demo_mode:
+        await gateway.get_client(session)  # says "not configured" before anything is stored
     c = await owned(session, user, conversation_id, lock=True)
     skill_ids = body.skill_ids if body.skill_ids is not None else c.skill_ids
     discipline = body.discipline or c.discipline
@@ -183,7 +189,7 @@ async def begin(
     if body.model:
         await gateway.choose_model(session, requested=body.model)
     left = await usage.month_summary(session, user.id)
-    if left["remaining_usd"] <= 0:
+    if left["remaining_usd"] <= 0 and not demo_mode:
         raise BudgetExceeded(
             "This month's AI allowance is used up.",
             {
@@ -262,7 +268,7 @@ async def begin(
     ):
         made[f.path] = f.data
 
-    answers = [m for m in past if m.role == "assistant"]
+    answers = [m for m in past if m.role == "assistant" and m.model != demo.MODEL]
     last = next((m.route for m in reversed(answers) if m.route), None)
     at = past[-1].position + 1 if past else 0
     if not past and c.title == "New conversation":
@@ -281,6 +287,8 @@ async def begin(
     answer = Message(
         id=uuid.uuid4(), conversation_id=c.id, position=at + 1, role="assistant", content="", status="running"
     )
+    if demo_mode:
+        answer.model = demo.MODEL
     session.add_all([question, answer])
     turn = orchestrator.Turn(
         user_id=user.id,
@@ -299,6 +307,7 @@ async def begin(
         earlier_sources="\n".join(m.sources for m in answers[-5:]),
         model=body.model,
         online=c.external_lookups if body.external_lookups is None else body.external_lookups,
+        demo=demo_mode,
     )
     await session.commit()
     return question.id, answer.id, turn
@@ -339,7 +348,7 @@ async def _run(user: User, answer_id: uuid.UUID, turn: orchestrator.Turn, queue:
     values: dict[str, Any]
     watcher = asyncio.create_task(_watch(answer_id, asyncio.current_task()))
     try:
-        async with aclosing(orchestrator.run(turn)) as events:
+        async with aclosing(demo.run(turn) if turn.demo else orchestrator.run(turn)) as events:
             async for e in events:
                 if e.kind == "result":
                     result = e.data
@@ -420,12 +429,16 @@ async def _store(
                 result.model,
                 result.sources[-300_000:].replace("\x00", ""),
             )
-            m.usage = {
-                "cost_usd": float(result.cost_usd),
-                "input_tokens": result.input_tokens,
-                "cached_tokens": result.cached_tokens,
-                "output_tokens": result.output_tokens,
-            }
+            m.usage = (
+                None
+                if turn.demo
+                else {
+                    "cost_usd": float(result.cost_usd),
+                    "input_tokens": result.input_tokens,
+                    "cached_tokens": result.cached_tokens,
+                    "output_tokens": result.output_tokens,
+                }
+            )
             warnings, room = list(result.warnings), ai_settings().chat_artifact_max_mb * 1024**2
             for path, data in result.files:
                 room -= len(data)
@@ -446,6 +459,7 @@ async def _store(
         if (
             values["status"] == "complete"
             and turn.project_id
+            and not turn.demo
             and route
             and (len(route["skills"]) > 1 or route.get("literature"))
         ):
@@ -562,7 +576,7 @@ def export_markdown(c: Conversation, messages: list[MessageOut]) -> str:
             "",
             "---",
             "",
-            f"**{'Researcher' if m.role == 'user' else 'NexScholar (AI)'}**, {m.created_at:%Y-%m-%d %H:%M} UTC",
+            f"**{'Researcher' if m.role == 'user' else ('NexScholar demo reply (not AI output)' if m.demo else 'NexScholar (AI)')}**, {m.created_at:%Y-%m-%d %H:%M} UTC",
             "",
             m.content,
         ]

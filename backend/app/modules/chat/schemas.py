@@ -88,6 +88,7 @@ class MessageOut(_Out):
     warnings: list[str]
     usage: dict[str, Any] | None
     model: str | None
+    demo: bool = False  # a stand-in reply, not AI output
     error: dict[str, Any] | None
     finding_id: uuid.UUID | None
     files: list[FileOut] = []

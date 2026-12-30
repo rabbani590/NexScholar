@@ -14,6 +14,7 @@ from sqlalchemy.orm import undefer
 
 from app.deps import CurrentUser, PageDep, PremiumUser, SessionDep, get_project_for
 from app.errors import AppError, NotFound
+from app.modules.ai import demo
 from app.ratelimit import rate_limit
 from app.security import audit
 
@@ -157,6 +158,8 @@ async def save_answer(conversation_id: uuid.UUID, message_id: uuid.UUID, user: C
         raise NotFound("Message")
     if m.status not in ("complete", "stopped") or not m.content:
         raise AppError(409, "answer_not_ready", "Only a finished answer can be saved.")
+    if m.model == demo.MODEL:
+        raise AppError(409, "demo_reply", "A demo reply is not AI output and cannot be saved as a finding.")
     if not c.project_id:
         raise AppError(409, "no_project", "Move this conversation to a project first.")
     finding = await service.save_finding(session, user, m, c.project_id)
