@@ -113,7 +113,7 @@ export function ErrorNote({ error, retry }: { error: ApiError | null | undefined
   if (error.code === "subscription_required")
     return <Notice tone="warn" title="Premium subscription needed" action={<LinkButton href="/subscription" size="sm">View plans</LinkButton>}>{error.message}</Notice>;
   if (/not_configured|unconfigured/.test(error.code)) return <Notice tone="warn" title="Not configured">{error.message}</Notice>;
-  return <Notice tone="bad" action={retry && <Button size="sm" variant="outline" onClick={retry}>Try again</Button>}>{error.message}</Notice>;
+  return <Notice tone="bad" action={retry && <Button size="sm" variant="outline" onClick={retry}>Try again</Button>}>{error.message}{typeof (error.details as { hint?: unknown } | null)?.hint === "string" && <span className="mt-1 block">{(error.details as { hint: string }).hint}</span>}</Notice>;
 }
 export function Empty({ icon: Icon = Inbox, title, children, action }: { icon?: LucideIcon; title: string; children?: React.ReactNode; action?: React.ReactNode }) {
   return <div className="flex flex-col items-center px-6 py-12 text-center"><Icon className="mb-3 size-7 text-muted-foreground" strokeWidth={1.5} aria-hidden /><p className="font-medium">{title}</p>{children && <p className="mt-1 max-w-md text-sm text-muted-foreground">{children}</p>}{action && <div className="mt-4">{action}</div>}</div>;

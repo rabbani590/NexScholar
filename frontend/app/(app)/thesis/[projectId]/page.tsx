@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { use, useCallback, useEffect, useRef, useState } from "react";
-import { Check as CheckIcon, Download, Eye, History, ListChecks, MessageSquare, Pencil, Plus, Quote, Sparkles, X } from "lucide-react";
+import { ImagePlus, Check as CheckIcon, Download, Eye, History, ListChecks, MessageSquare, Pencil, Plus, Quote, Sparkles, X } from "lucide-react";
 import { api, ApiError, items, useAction, useApi } from "@/components/app/client";
 import { Badge, Button, Card, Confirm, Empty, ErrorNote, Field, Input, Load, Modal, Notice, PageHeader, Select, Skeleton, Status, Textarea } from "@/components/app/kit";
 import { Markdown } from "@/components/app/markdown";
@@ -34,6 +34,8 @@ function Editor({ chapter, project, owner, onSaved, onNewer }: { chapter: any; p
   const edit = (t: string) => { latest.current = t; setText(t); setState((s) => (s === "conflict" ? s : "dirty")); };
   const insert = (t: string, replace = false) => { const el = area.current; const s = el?.selectionStart ?? text.length, e = replace ? el?.selectionEnd ?? s : s; edit(text.slice(0, s) + t + text.slice(e)); };
 
+  const picture = useRef<HTMLInputElement>(null);
+  const addPicture = useAction(async (f: File) => { const fd = new FormData(); fd.append("file", f); const r = await api.post(`/projects/${chapter.project_id}/images`, fd); insert(`\n\n${r.markdown}\n\n`); });
   const [action, setAction] = useState("improve"), [note, setNote] = useState(""), [sug, setSug] = useState<any>(null);
   const assist = useAction(async () => { if (stateNow.current === "dirty" && !(await save(true))) return; const el = area.current; setSug(await api.post(`/chapters/${chapter.id}/assist`, { action, instruction: note, selection: el ? text.slice(el.selectionStart, el.selectionEnd) : "" })); });
   const decide = useAction(async (accept: boolean) => {
@@ -55,10 +57,11 @@ function Editor({ chapter, project, owner, onSaved, onNewer }: { chapter: any; p
   return <div className="grid gap-6 xl:grid-cols-[1fr_20rem]">
     <Card>
       <div className="mb-3 flex flex-wrap items-center gap-2"><h2 className="mr-auto font-heading text-xl font-semibold">{chapter.title}</h2><Status value={status} />
+        {owner && !preview && <><Button size="sm" variant="outline" icon={ImagePlus} pending={addPicture.pending} onClick={() => picture.current?.click()}>Picture</Button><input ref={picture} hidden type="file" accept="image/png,image/jpeg" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) addPicture.run(f); }} /></>}
         {owner && <Button size="sm" variant="outline" icon={preview ? Pencil : Eye} onClick={() => setPreview(!preview)}>{preview ? "Edit" : "Preview"}</Button>}
         {owner && <Button size="sm" onClick={() => save(false)} disabled={state === "saving" || state === "conflict"}>Save version</Button>}
         {owner && <Button size="sm" variant="outline" pending={submit.pending} onClick={() => submit.run()}>{status === "in_review" ? "Withdraw from review" : "Send for review"}</Button>}</div>
-      <ErrorNote error={submit.error} />
+      <ErrorNote error={submit.error ?? addPicture.error} />
       <ErrorNote error={state === "conflict" ? null : err} retry={() => save(true)} />
       {state === "conflict" && <Notice tone="warn" title="This chapter changed somewhere else" action={<Button size="sm" variant="outline" onClick={onNewer}>Load the newer text</Button>}>Copy anything you want to keep from this window before you load the newer text.</Notice>}
       {preview ? <div className="min-h-96 py-2">{text ? <Markdown text={text} /> : <p className="text-muted-foreground">Nothing written yet.</p>}</div> : <textarea ref={area} aria-label={`${chapter.title} text`} value={text} onChange={(e) => edit(e.target.value)} spellCheck placeholder="Write here. Markdown headings, lists and tables are kept when you export." className="min-h-[60dvh] w-full resize-y rounded-md border border-input bg-background p-5 font-document text-[18px] leading-8 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40" />}

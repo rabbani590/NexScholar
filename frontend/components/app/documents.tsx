@@ -9,7 +9,7 @@ import { bytes, date } from "./format";
 import { cn } from "@/lib/utils";
 
 const ACCEPT = ["pdf", "docx", "xlsx", "csv", "pptx", "txt"];
-const busy = (s?: string) => /^(pending|queued|processing|extracting|uploaded)$/.test(s ?? "");
+const busy = (s?: string) => s === "processing";
 
 export function DocumentList({ projectId, selected, onSelect }: { projectId?: string; selected?: string[]; onSelect?: (ids: string[]) => void }) {
   const [find, setFind] = useState(""), [live, setLive] = useState(""), [project, setProject] = useState(projectId ?? ""), [offset, setOffset] = useState(0);
@@ -45,9 +45,9 @@ export function DocumentList({ projectId, selected, onSelect }: { projectId?: st
       <div className="my-4 flex flex-col gap-3 sm:flex-row"><Input aria-label="Search documents" placeholder="Search documents" value={find} onChange={(e) => setFind(e.target.value)} />{!projectId && <Select aria-label="Project" className="sm:w-64" placeholder="All projects" options={projects.options} value={project} onChange={(e) => { setProject(e.target.value); setOffset(0); }} />}</div>
     </div>
     <Load q={q} empty={<Empty title={live ? "No documents match" : "No documents yet"}>{!live && "Uploaded papers and datasets appear here once they are stored."}</Empty>}>{(d) => <><ul className="divide-y divide-border border-t border-border">{items(d).map((x) => <li key={x.id} className="flex items-center gap-3 px-5 py-3.5">
-      {onSelect && <input type="checkbox" aria-label={`Select ${x.filename ?? x.title}`} className="size-4 accent-primary" checked={selected?.includes(x.id) ?? false} onChange={(e) => onSelect(e.target.checked ? [...(selected ?? []), x.id] : (selected ?? []).filter((i) => i !== x.id))} />}
-      <Link href={`/documents/${x.id}`} className="min-w-0 flex-1 hover:text-link"><span className="block truncate font-medium">{x.filename ?? x.title ?? x.name}</span><span className="text-sm text-muted-foreground">{[bytes(x.size_bytes ?? x.size), date(x.created_at)].join(" · ")}</span></Link>
-      <Status value={x.status} /><Confirm iconOnly icon={Trash2} label="Delete document" title="Delete this document?" body={<>The file <strong>{x.filename ?? x.title}</strong> and everything extracted from it are removed for good.</>} confirmLabel="Delete" onConfirm={async () => { await api.del(`/documents/${x.id}`); onSelect?.((selected ?? []).filter((i) => i !== x.id)); reload(); }} />
+      {onSelect && <input type="checkbox" aria-label={`Select ${x.filename}`} className="size-4 accent-primary" checked={selected?.includes(x.id) ?? false} onChange={(e) => onSelect(e.target.checked ? [...(selected ?? []), x.id] : (selected ?? []).filter((i) => i !== x.id))} />}
+      <Link href={`/documents/${x.id}`} className="min-w-0 flex-1 hover:text-link"><span className="block truncate font-medium">{x.filename}</span><span className="text-sm text-muted-foreground">{[bytes(x.size_bytes), date(x.created_at)].join(" · ")}</span></Link>
+      <Status value={x.status} /><Confirm iconOnly icon={Trash2} label="Delete document" title="Delete this document?" body={<>The file <strong>{x.filename}</strong> and everything extracted from it are removed for good.</>} confirmLabel="Delete" onConfirm={async () => { await api.del(`/documents/${x.id}`); onSelect?.((selected ?? []).filter((i) => i !== x.id)); reload(); }} />
     </li>)}</ul><Pager total={d.total ?? 0} limit={25} offset={offset} onChange={setOffset} /></>}</Load>
     {q.error && q.data !== undefined && <ErrorNote error={q.error} retry={reload} />}
   </Card>;
