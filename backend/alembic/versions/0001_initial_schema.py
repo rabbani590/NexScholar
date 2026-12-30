@@ -263,6 +263,36 @@ def upgrade() -> None:
     )
     op.create_index(op.f('ix_conversations_project_id'), 'conversations', ['project_id'], unique=False)
     op.create_index(op.f('ix_conversations_user_id_last_message_at'), 'conversations', ['user_id', 'last_message_at'], unique=False)
+    op.create_table('documents',
+    sa.Column('owner_id', sa.Uuid(), nullable=False),
+    sa.Column('project_id', sa.Uuid(), nullable=True),
+    sa.Column('filename', sa.String(length=255), nullable=False),
+    sa.Column('ext', sa.String(length=10), nullable=False),
+    sa.Column('size_bytes', sa.BigInteger(), nullable=False),
+    sa.Column('sha256', sa.String(length=64), nullable=False),
+    sa.Column('storage_key', sa.String(length=120), nullable=False),
+    sa.Column('status', sa.String(length=20), server_default='processing', nullable=False),
+    sa.Column('error', postgresql.JSONB(astext_type=sa.Text()), nullable=True),
+    sa.Column('title', sa.Text(), nullable=True),
+    sa.Column('page_count', sa.Integer(), nullable=True),
+    sa.Column('char_count', sa.Integer(), nullable=True),
+    sa.Column('table_count', sa.Integer(), nullable=True),
+    sa.Column('used_ocr', sa.Boolean(), server_default='false', nullable=False),
+    sa.Column('file_metadata', postgresql.JSONB(astext_type=sa.Text()), server_default='{}', nullable=False),
+    sa.Column('warnings', postgresql.JSONB(astext_type=sa.Text()), server_default='[]', nullable=False),
+    sa.Column('injection_flags', postgresql.JSONB(astext_type=sa.Text()), server_default='[]', nullable=False),
+    sa.Column('id', sa.Uuid(), nullable=False),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.CheckConstraint("status in ('processing','ready','failed')", name=op.f('ck_documents_status')),
+    sa.ForeignKeyConstraint(['owner_id'], ['users.id'], name=op.f('fk_documents_owner_id_users'), ondelete='CASCADE'),
+    sa.ForeignKeyConstraint(['project_id'], ['projects.id'], name=op.f('fk_documents_project_id_projects'), ondelete='SET NULL'),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_documents')),
+    sa.UniqueConstraint('storage_key', name=op.f('uq_documents_storage_key'))
+    )
+    op.create_index(op.f('ix_documents_owner_id_created_at'), 'documents', ['owner_id', 'created_at'], unique=False)
+    op.create_index(op.f('ix_documents_project_id'), 'documents', ['project_id'], unique=False)
+    op.create_index(op.f('ix_documents_sha256'), 'documents', ['sha256'], unique=False)
     op.create_table('institution_members',
     sa.Column('institution_id', sa.Uuid(), nullable=False),
     sa.Column('department_id', sa.Uuid(), nullable=True),
@@ -286,6 +316,49 @@ def upgrade() -> None:
     op.create_index(op.f('ix_institution_members_institution_id'), 'institution_members', ['institution_id'], unique=False)
     op.create_index('uq_institution_members_open', 'institution_members', ['institution_id', 'email'], unique=True, postgresql_where=sa.text("status in ('invited','active')"))
     op.create_index('uq_institution_members_user', 'institution_members', ['user_id'], unique=True, postgresql_where=sa.text("status = 'active'"))
+    op.create_table('literature_papers',
+    sa.Column('owner_id', sa.Uuid(), nullable=False),
+    sa.Column('project_id', sa.Uuid(), nullable=True),
+    sa.Column('title', sa.Text(), nullable=False),
+    sa.Column('authors', postgresql.JSONB(astext_type=sa.Text()), nullable=False),
+    sa.Column('year', sa.Integer(), nullable=True),
+    sa.Column('container', sa.Text(), nullable=True),
+    sa.Column('doi', sa.String(length=300), nullable=True),
+    sa.Column('abstract', sa.Text(), nullable=True),
+    sa.Column('source', sa.String(length=40), nullable=False),
+    sa.Column('retrieved_at', sa.DateTime(timezone=True), nullable=False),
+    sa.Column('record', postgresql.JSONB(astext_type=sa.Text()), nullable=False),
+    sa.Column('doi_status', sa.String(length=20), nullable=True),
+    sa.Column('doi_check', postgresql.JSONB(astext_type=sa.Text()), nullable=True),
+    sa.Column('doi_checked_at', sa.DateTime(timezone=True), nullable=True),
+    sa.Column('notes', sa.Text(), server_default='', nullable=False),
+    sa.Column('tags', postgresql.JSONB(astext_type=sa.Text()), server_default='[]', nullable=False),
+    sa.Column('id', sa.Uuid(), nullable=False),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.ForeignKeyConstraint(['owner_id'], ['users.id'], name=op.f('fk_literature_papers_owner_id_users'), ondelete='CASCADE'),
+    sa.ForeignKeyConstraint(['project_id'], ['projects.id'], name=op.f('fk_literature_papers_project_id_projects'), ondelete='CASCADE'),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_literature_papers'))
+    )
+    op.create_index(op.f('ix_literature_papers_doi'), 'literature_papers', ['doi'], unique=False)
+    op.create_index(op.f('ix_literature_papers_owner_id_project_id'), 'literature_papers', ['owner_id', 'project_id'], unique=False)
+    op.create_index(op.f('ix_literature_papers_project_id'), 'literature_papers', ['project_id'], unique=False)
+    op.create_table('literature_searches',
+    sa.Column('owner_id', sa.Uuid(), nullable=False),
+    sa.Column('project_id', sa.Uuid(), nullable=True),
+    sa.Column('query', sa.String(length=500), nullable=False),
+    sa.Column('from_year', sa.Integer(), nullable=True),
+    sa.Column('sources', postgresql.JSONB(astext_type=sa.Text()), nullable=False),
+    sa.Column('returned', sa.Integer(), nullable=False),
+    sa.Column('id', sa.Uuid(), nullable=False),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.ForeignKeyConstraint(['owner_id'], ['users.id'], name=op.f('fk_literature_searches_owner_id_users'), ondelete='CASCADE'),
+    sa.ForeignKeyConstraint(['project_id'], ['projects.id'], name=op.f('fk_literature_searches_project_id_projects'), ondelete='CASCADE'),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_literature_searches'))
+    )
+    op.create_index(op.f('ix_literature_searches_owner_id'), 'literature_searches', ['owner_id'], unique=False)
+    op.create_index(op.f('ix_literature_searches_project_id'), 'literature_searches', ['project_id'], unique=False)
     op.create_table('project_feedback',
     sa.Column('project_id', sa.Uuid(), nullable=False),
     sa.Column('author_id', sa.Uuid(), nullable=True),
@@ -396,6 +469,41 @@ def upgrade() -> None:
     op.create_index(op.f('ix_project_supervisors_project_id'), 'project_supervisors', ['project_id'], unique=False)
     op.create_index(op.f('ix_project_supervisors_supervisor_id'), 'project_supervisors', ['supervisor_id'], unique=False)
     op.create_index('uq_project_supervisors_open', 'project_supervisors', ['project_id', 'invited_email'], unique=True, postgresql_where=sa.text("status in ('invited','active')"))
+    op.create_table('qualitative_projects',
+    sa.Column('owner_id', sa.Uuid(), nullable=False),
+    sa.Column('project_id', sa.Uuid(), nullable=True),
+    sa.Column('title', sa.String(length=300), nullable=False),
+    sa.Column('approach', sa.Text(), nullable=True),
+    sa.Column('state', postgresql.JSONB(astext_type=sa.Text()), nullable=False),
+    sa.Column('id', sa.Uuid(), nullable=False),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.ForeignKeyConstraint(['owner_id'], ['users.id'], name=op.f('fk_qualitative_projects_owner_id_users'), ondelete='CASCADE'),
+    sa.ForeignKeyConstraint(['project_id'], ['projects.id'], name=op.f('fk_qualitative_projects_project_id_projects'), ondelete='CASCADE'),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_qualitative_projects'))
+    )
+    op.create_index(op.f('ix_qualitative_projects_owner_id'), 'qualitative_projects', ['owner_id'], unique=False)
+    op.create_index(op.f('ix_qualitative_projects_project_id'), 'qualitative_projects', ['project_id'], unique=False)
+    op.create_table('reports',
+    sa.Column('owner_id', sa.Uuid(), nullable=False),
+    sa.Column('project_id', sa.Uuid(), nullable=True),
+    sa.Column('title', sa.String(length=300), nullable=False),
+    sa.Column('kind', sa.String(length=20), nullable=False),
+    sa.Column('origin', sa.String(length=20), nullable=False),
+    sa.Column('markdown', sa.Text(), nullable=False),
+    sa.Column('sources', postgresql.JSONB(astext_type=sa.Text()), nullable=False),
+    sa.Column('warnings', postgresql.JSONB(astext_type=sa.Text()), server_default='[]', nullable=False),
+    sa.Column('files', postgresql.JSONB(astext_type=sa.Text()), nullable=False),
+    sa.Column('pdf_problem', sa.Text(), nullable=True),
+    sa.Column('id', sa.Uuid(), nullable=False),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.ForeignKeyConstraint(['owner_id'], ['users.id'], name=op.f('fk_reports_owner_id_users'), ondelete='CASCADE'),
+    sa.ForeignKeyConstraint(['project_id'], ['projects.id'], name=op.f('fk_reports_project_id_projects'), ondelete='SET NULL'),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_reports'))
+    )
+    op.create_index(op.f('ix_reports_owner_id_created_at'), 'reports', ['owner_id', 'created_at'], unique=False)
+    op.create_index(op.f('ix_reports_project_id'), 'reports', ['project_id'], unique=False)
     op.create_table('thesis_chapters',
     sa.Column('project_id', sa.Uuid(), nullable=False),
     sa.Column('kind', sa.String(length=40), nullable=False),
@@ -460,6 +568,29 @@ def upgrade() -> None:
     sa.UniqueConstraint('provider', 'provider_refund_id', name=op.f('uq_billing_refunds_provider_provider_refund_id'))
     )
     op.create_index(op.f('ix_billing_refunds_payment_id'), 'billing_refunds', ['payment_id'], unique=False)
+    op.create_table('document_analyses',
+    sa.Column('document_id', sa.Uuid(), nullable=False),
+    sa.Column('owner_id', sa.Uuid(), nullable=False),
+    sa.Column('kind', sa.String(length=20), nullable=False),
+    sa.Column('origin', sa.String(length=20), nullable=False),
+    sa.Column('result', postgresql.JSONB(astext_type=sa.Text()), nullable=False),
+    sa.Column('id', sa.Uuid(), nullable=False),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.ForeignKeyConstraint(['document_id'], ['documents.id'], name=op.f('fk_document_analyses_document_id_documents'), ondelete='CASCADE'),
+    sa.ForeignKeyConstraint(['owner_id'], ['users.id'], name=op.f('fk_document_analyses_owner_id_users'), ondelete='CASCADE'),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_document_analyses'))
+    )
+    op.create_index(op.f('ix_document_analyses_document_id'), 'document_analyses', ['document_id'], unique=False)
+    op.create_index(op.f('ix_document_analyses_owner_id'), 'document_analyses', ['owner_id'], unique=False)
+    op.create_table('document_contents',
+    sa.Column('document_id', sa.Uuid(), nullable=False),
+    sa.Column('text', sa.Text(), nullable=False),
+    sa.Column('pages', postgresql.JSONB(astext_type=sa.Text()), nullable=False),
+    sa.Column('tables', postgresql.JSONB(astext_type=sa.Text()), nullable=False),
+    sa.ForeignKeyConstraint(['document_id'], ['documents.id'], name=op.f('fk_document_contents_document_id_documents'), ondelete='CASCADE'),
+    sa.PrimaryKeyConstraint('document_id', name=op.f('pk_document_contents'))
+    )
     op.create_table('messages',
     sa.Column('conversation_id', sa.Uuid(), nullable=False),
     sa.Column('position', sa.Integer(), nullable=False),
@@ -485,6 +616,31 @@ def upgrade() -> None:
     sa.PrimaryKeyConstraint('id', name=op.f('pk_messages'))
     )
     op.create_index(op.f('ix_messages_conversation_id_position'), 'messages', ['conversation_id', 'position'], unique=False)
+    op.create_table('statistics_runs',
+    sa.Column('owner_id', sa.Uuid(), nullable=False),
+    sa.Column('project_id', sa.Uuid(), nullable=True),
+    sa.Column('document_id', sa.Uuid(), nullable=True),
+    sa.Column('dataset_name', sa.String(length=255), nullable=True),
+    sa.Column('dataset_sha256', sa.String(length=64), nullable=False),
+    sa.Column('test', sa.String(length=40), nullable=False),
+    sa.Column('family', sa.String(length=20), nullable=False),
+    sa.Column('title', sa.String(length=300), nullable=False),
+    sa.Column('params', postgresql.JSONB(astext_type=sa.Text()), nullable=False),
+    sa.Column('alpha', sa.Double(), nullable=False),
+    sa.Column('result', postgresql.JSONB(astext_type=sa.Text()), nullable=False),
+    sa.Column('output', postgresql.JSONB(astext_type=sa.Text()), nullable=False),
+    sa.Column('figures', postgresql.JSONB(astext_type=sa.Text()), server_default='[]', nullable=False),
+    sa.Column('id', sa.Uuid(), nullable=False),
+    sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+    sa.ForeignKeyConstraint(['document_id'], ['documents.id'], name=op.f('fk_statistics_runs_document_id_documents'), ondelete='SET NULL'),
+    sa.ForeignKeyConstraint(['owner_id'], ['users.id'], name=op.f('fk_statistics_runs_owner_id_users'), ondelete='CASCADE'),
+    sa.ForeignKeyConstraint(['project_id'], ['projects.id'], name=op.f('fk_statistics_runs_project_id_projects'), ondelete='SET NULL'),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_statistics_runs'))
+    )
+    op.create_index(op.f('ix_statistics_runs_document_id'), 'statistics_runs', ['document_id'], unique=False)
+    op.create_index(op.f('ix_statistics_runs_owner_id_created_at'), 'statistics_runs', ['owner_id', 'created_at'], unique=False)
+    op.create_index(op.f('ix_statistics_runs_project_id'), 'statistics_runs', ['project_id'], unique=False)
     op.create_table('thesis_comments',
     sa.Column('chapter_id', sa.Uuid(), nullable=False),
     sa.Column('author_id', sa.Uuid(), nullable=True),
@@ -567,8 +723,16 @@ def downgrade() -> None:
     op.drop_table('thesis_suggestions')
     op.drop_index(op.f('ix_thesis_comments_chapter_id'), table_name='thesis_comments')
     op.drop_table('thesis_comments')
+    op.drop_index(op.f('ix_statistics_runs_project_id'), table_name='statistics_runs')
+    op.drop_index(op.f('ix_statistics_runs_owner_id_created_at'), table_name='statistics_runs')
+    op.drop_index(op.f('ix_statistics_runs_document_id'), table_name='statistics_runs')
+    op.drop_table('statistics_runs')
     op.drop_index(op.f('ix_messages_conversation_id_position'), table_name='messages')
     op.drop_table('messages')
+    op.drop_table('document_contents')
+    op.drop_index(op.f('ix_document_analyses_owner_id'), table_name='document_analyses')
+    op.drop_index(op.f('ix_document_analyses_document_id'), table_name='document_analyses')
+    op.drop_table('document_analyses')
     op.drop_index(op.f('ix_billing_refunds_payment_id'), table_name='billing_refunds')
     op.drop_table('billing_refunds')
     op.drop_index('ix_usage_user_created', table_name='usage_records')
@@ -578,6 +742,12 @@ def downgrade() -> None:
     op.drop_table('usage_records')
     op.drop_index(op.f('ix_thesis_chapters_project_id'), table_name='thesis_chapters')
     op.drop_table('thesis_chapters')
+    op.drop_index(op.f('ix_reports_project_id'), table_name='reports')
+    op.drop_index(op.f('ix_reports_owner_id_created_at'), table_name='reports')
+    op.drop_table('reports')
+    op.drop_index(op.f('ix_qualitative_projects_project_id'), table_name='qualitative_projects')
+    op.drop_index(op.f('ix_qualitative_projects_owner_id'), table_name='qualitative_projects')
+    op.drop_table('qualitative_projects')
     op.drop_index('uq_project_supervisors_open', table_name='project_supervisors', postgresql_where=sa.text("status in ('invited','active')"))
     op.drop_index(op.f('ix_project_supervisors_supervisor_id'), table_name='project_supervisors')
     op.drop_index(op.f('ix_project_supervisors_project_id'), table_name='project_supervisors')
@@ -594,11 +764,22 @@ def downgrade() -> None:
     op.drop_table('project_findings')
     op.drop_index(op.f('ix_project_feedback_project_id'), table_name='project_feedback')
     op.drop_table('project_feedback')
+    op.drop_index(op.f('ix_literature_searches_project_id'), table_name='literature_searches')
+    op.drop_index(op.f('ix_literature_searches_owner_id'), table_name='literature_searches')
+    op.drop_table('literature_searches')
+    op.drop_index(op.f('ix_literature_papers_project_id'), table_name='literature_papers')
+    op.drop_index(op.f('ix_literature_papers_owner_id_project_id'), table_name='literature_papers')
+    op.drop_index(op.f('ix_literature_papers_doi'), table_name='literature_papers')
+    op.drop_table('literature_papers')
     op.drop_index('uq_institution_members_user', table_name='institution_members', postgresql_where=sa.text("status = 'active'"))
     op.drop_index('uq_institution_members_open', table_name='institution_members', postgresql_where=sa.text("status in ('invited','active')"))
     op.drop_index(op.f('ix_institution_members_institution_id'), table_name='institution_members')
     op.drop_index(op.f('ix_institution_members_email'), table_name='institution_members')
     op.drop_table('institution_members')
+    op.drop_index(op.f('ix_documents_sha256'), table_name='documents')
+    op.drop_index(op.f('ix_documents_project_id'), table_name='documents')
+    op.drop_index(op.f('ix_documents_owner_id_created_at'), table_name='documents')
+    op.drop_table('documents')
     op.drop_index(op.f('ix_conversations_user_id_last_message_at'), table_name='conversations')
     op.drop_index(op.f('ix_conversations_project_id'), table_name='conversations')
     op.drop_table('conversations')
