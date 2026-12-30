@@ -1,0 +1,5 @@
+[extend]
+useDefault = true
+[allowlist]
+description = "Engine test fixtures, vendored unchanged from a public repository"
+paths = ['''^engine/tests/''']

@@ -1,0 +1,95 @@
+# Deploying NexScholar
+
+One application host runs the containers. PostgreSQL runs on RDS, and documents and backups live in private, encrypted S3 buckets. This is enough for a first release. "Growing past one host" below says what changes later.
+
+```
+browser ──HTTPS──> Caddy ──/api/*──> FastAPI ──> RDS PostgreSQL
+                     │                  │  └───> S3 documents
+                     └──everything──> Next.js    │
+                                        Redis <──┴──> Celery worker ──> research engine
+```
+
+## Before you start
+
+You need these accounts and keys. The app starts without the optional ones, and the feature then says that it is not configured.
+
+| What | Needed for | Required |
+|---|---|---|
+| AWS account and a domain name | Hosting | Yes |
+| Anthropic API key | The assistant and every AI feature | Yes for AI |
+| Razorpay or Stripe keys and webhook secret | Selling subscriptions | One of them |
+| SMTP account (Amazon SES works) | Verification and password reset mail | Yes |
+| Google OAuth client | "Continue with Google" | No |
+| Sentry project | Error monitoring | Recommended |
+
+A Claude Pro or Max subscription cannot pay for API use. Use a key from the Claude Console, and set a spending limit there as a second guard besides the app's own budgets.
+
+## 1. Create the AWS base
+
+```bash
+aws cloudformation deploy \
+  --template-file infra/aws/nexscholar.yaml --stack-name nexscholar \
+  --capabilities CAPABILITY_IAM \
+  --parameter-overrides VpcId=vpc-... PublicSubnetId=subnet-... \
+    DbSubnetIds=subnet-a...,subnet-b... AlarmEmail=ops@your-domain.example
+aws cloudformation describe-stacks --stack-name nexscholar --query 'Stacks[0].Outputs'
+```
+
+Confirm the alarm subscription in the mail that arrives. Point your domain's A record at `HostAddress`. No SSH port is open. Open a shell with `aws ssm start-session --target <HostId>`.
+
+## 2. Build and store the images
+
+Push a version tag such as `v1.0.0`. The Release workflow builds both images and stores them in the GitHub container registry. On the host, sign in once with a token that can only read packages: `docker login ghcr.io`.
+
+## 3. Configure the host
+
+```bash
+cd /opt/nexscholar
+git clone https://github.com/rabbani590/NexScholar app
+install -m 600 app/.env.example .env      # then fill it in
+```
+
+`.env.example` explains every value. Create the app secret with `openssl rand -hex 32`. The database password is in the Secrets Manager entry named by `DatabaseSecret`. URL-encode it when you put it in `DATABASE_URL`, and add `?ssl=require`. RDS rotates this password every seven days by default. Either create a separate database user for the app, which is better, or turn rotation off.
+
+```sql
+CREATE ROLE nexscholar_app LOGIN PASSWORD '...';
+GRANT ALL ON SCHEMA public TO nexscholar_app;
+```
+
+## 4. Start it
+
+```bash
+cd /opt/nexscholar/app
+docker compose -f docker-compose.prod.yml --env-file /opt/nexscholar/.env up -d
+curl -fsS https://your-domain/readyz
+```
+
+Migrations run first, and the API waits for them. Caddy gets the TLS certificate by itself once DNS points at the host.
+
+## 5. Connect the outside services
+
+- **Razorpay or Stripe:** create a webhook to `https://your-domain/api/v1/billing/webhooks/razorpay` (or `/stripe`) and copy its secret to `.env`. Test with the provider's test keys first.
+- **Google:** the redirect address is `https://your-domain/api/v1/auth/google/callback`.
+- **First administrator:** see "First administrator" in the [operations guide](OPERATIONS.md).
+
+## 6. Check the release
+
+Run the acceptance test against a staging copy, never against production, because it creates users:
+
+```bash
+python tests/e2e/acceptance.py --base-url https://staging.your-domain
+```
+
+Then do one real purchase and one refund with test keys, and send yourself a verification mail.
+
+## Updating and going back
+
+Set the new tags in `.env` and run the `up -d` command again. To go back, set the old tags. Database migrations are not undone by that, so take a backup first when a release changes the database.
+
+## Growing past one host
+
+The API and worker keep no state on the host when S3 is configured. Move Redis to ElastiCache, put both images on ECS behind a load balancer, and keep the same environment values. A load balancer needs an idle timeout of at least 10 minutes for streamed answers.
+
+## What this setup does not include
+
+No web application firewall, no second region and no formal penetration test. Arrange a security review and legal review of the privacy policy and terms before you sell to universities.

@@ -1,0 +1,275 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  NexScholar production base. One application host running the production Compose
+  file, PostgreSQL on RDS, and private encrypted buckets for documents and backups.
+
+Parameters:
+  VpcId: { Type: "AWS::EC2::VPC::Id" }
+  PublicSubnetId:
+    Type: AWS::EC2::Subnet::Id
+    Description: Subnet for the application host.
+  DbSubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: At least two private subnets in different zones.
+  InstanceType: { Type: String, Default: t3.large }
+  DbInstanceClass: { Type: String, Default: db.t4g.medium }
+  DbMultiAz: { Type: String, Default: "true", AllowedValues: ["true", "false"] }
+  AlarmEmail:
+    Type: String
+    Description: Address that receives the CloudWatch alarms.
+  HostImage:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+
+Resources:
+  Key:
+    Type: AWS::KMS::Key
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: NexScholar data at rest
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:root" }
+            Action: kms:*
+            Resource: "*"
+
+  Documents:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - BucketKeyEnabled: true
+            ServerSideEncryptionByDefault: { SSEAlgorithm: "aws:kms", KMSMasterKeyID: !Ref Key }
+      VersioningConfiguration: { Status: Enabled }
+      LifecycleConfiguration:
+        Rules:
+          # A document the user deletes is gone for good after 30 days.
+          - Id: purge-deleted
+            Status: Enabled
+            NoncurrentVersionExpiration: { NoncurrentDays: 30 }
+            ExpiredObjectDeleteMarker: true
+
+  Backups:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - BucketKeyEnabled: true
+            ServerSideEncryptionByDefault: { SSEAlgorithm: "aws:kms", KMSMasterKeyID: !Ref Key }
+      VersioningConfiguration: { Status: Enabled }
+      LifecycleConfiguration:
+        Rules:
+          - Id: keep-35-days
+            Status: Enabled
+            ExpirationInDays: 35
+            NoncurrentVersionExpiration: { NoncurrentDays: 1 }
+
+  TlsOnlyDocuments:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Documents
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: [!GetAtt Documents.Arn, !Sub "${Documents.Arn}/*"]
+            Condition: { Bool: { "aws:SecureTransport": "false" } }
+
+  TlsOnlyBackups:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Backups
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: [!GetAtt Backups.Arn, !Sub "${Backups.Arn}/*"]
+            Condition: { Bool: { "aws:SecureTransport": "false" } }
+
+  HostRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        # Shell access goes through Session Manager, so no SSH port is open.
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/CloudWatchAgentServerPolicy"
+      Policies:
+        - PolicyName: nexscholar-data
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+                Resource: !Sub "${Documents.Arn}/*"
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource: !Sub "${Backups.Arn}/*"
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: [!GetAtt Documents.Arn, !GetAtt Backups.Arn]
+              - Effect: Allow
+                Action: [kms:Decrypt, kms:GenerateDataKey]
+                Resource: !GetAtt Key.Arn
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !GetAtt Database.MasterUserSecret.SecretArn
+
+  HostProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties: { Roles: [!Ref HostRole] }
+
+  HostGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Web traffic to NexScholar
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: Redirect and certificate check }
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: HTTPS }
+
+  DbGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: PostgreSQL from the application host only
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !Ref HostGroup }
+
+  Host:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref HostImage
+      InstanceType: !Ref InstanceType
+      SubnetId: !Ref PublicSubnetId
+      IamInstanceProfile: !Ref HostProfile
+      SecurityGroupIds: [!Ref HostGroup]
+      # Containers reach the role's credentials through one extra hop.
+      MetadataOptions: { HttpTokens: required, HttpPutResponseHopLimit: 2 }
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs: { VolumeSize: 60, VolumeType: gp3, Encrypted: true }
+      UserData:
+        Fn::Base64: |
+          #!/bin/bash
+          set -e
+          apt-get update
+          apt-get install -y docker.io docker-compose-v2 postgresql-client git unzip
+          snap install aws-cli --classic
+          mkdir -p /opt/nexscholar
+      Tags: [{ Key: Name, Value: nexscholar }]
+
+  Address:
+    Type: AWS::EC2::EIP
+    Properties: { InstanceId: !Ref Host, Domain: vpc }
+
+  DbSubnets:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: NexScholar database
+      SubnetIds: !Ref DbSubnetIds
+
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: postgres
+      EngineVersion: "16"
+      DBInstanceClass: !Ref DbInstanceClass
+      AllocatedStorage: "50"
+      MaxAllocatedStorage: 500
+      StorageType: gp3
+      StorageEncrypted: true
+      KmsKeyId: !GetAtt Key.Arn
+      DBName: nexscholar
+      MasterUsername: nexscholar
+      ManageMasterUserPassword: true
+      MultiAZ: !Ref DbMultiAz
+      BackupRetentionPeriod: 14
+      DeletionProtection: true
+      PubliclyAccessible: false
+      DBSubnetGroupName: !Ref DbSubnets
+      VPCSecurityGroups: [!Ref DbGroup]
+
+  Alarms:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription: [{ Protocol: email, Endpoint: !Ref AlarmEmail }]
+
+  HostDown:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: The application host fails its status check.
+      Namespace: AWS/EC2
+      MetricName: StatusCheckFailed
+      Dimensions: [{ Name: InstanceId, Value: !Ref Host }]
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 3
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      AlarmActions: [!Ref Alarms]
+
+  DbStorageLow:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Less than 5 GB left on the database.
+      Namespace: AWS/RDS
+      MetricName: FreeStorageSpace
+      Dimensions: [{ Name: DBInstanceIdentifier, Value: !Ref Database }]
+      Statistic: Minimum
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 5000000000
+      ComparisonOperator: LessThanThreshold
+      AlarmActions: [!Ref Alarms]
+
+  DbCpuHigh:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Database CPU above 80 percent for 15 minutes.
+      Namespace: AWS/RDS
+      MetricName: CPUUtilization
+      Dimensions: [{ Name: DBInstanceIdentifier, Value: !Ref Database }]
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 3
+      Threshold: 80
+      ComparisonOperator: GreaterThanThreshold
+      AlarmActions: [!Ref Alarms]
+
+Outputs:
+  HostAddress: { Description: Point the DNS A record here, Value: !Ref Address }
+  HostId: { Description: Target for aws ssm start-session, Value: !Ref Host }
+  DatabaseHost: { Value: !GetAtt Database.Endpoint.Address }
+  DatabaseSecret: { Description: Secrets Manager entry with the password, Value: !GetAtt Database.MasterUserSecret.SecretArn }
+  DocumentsBucket: { Value: !Ref Documents }
+  BackupsBucket: { Value: !Ref Backups }

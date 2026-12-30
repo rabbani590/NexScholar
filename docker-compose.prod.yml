@@ -1,0 +1,78 @@
+# Production stack for one host. PostgreSQL (RDS) and S3 live outside it.
+#   docker compose -f docker-compose.prod.yml --env-file /opt/nexscholar/.env up -d
+name: nexscholar
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "20m", max-file: "10" }
+
+x-backend: &backend
+  image: ${BACKEND_IMAGE:?set the backend image and tag}
+  env_file: [{ path: "${ENV_FILE:-/opt/nexscholar/.env}" }]
+  environment:
+    ENVIRONMENT: production
+    REDIS_URL: redis://redis:6379/0
+    ENGINE_PATH: /srv/engine
+    LOCAL_STORAGE_DIR: /data/storage
+  volumes: ["storage:/data/storage"]
+  restart: unless-stopped
+  read_only: true
+  tmpfs: ["/tmp:size=1g", "/home/nexscholar:uid=10001"]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: *logging
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "512mb", "--maxmemory-policy", "noeviction"]
+    volumes: ["redis:/data"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 10s, timeout: 3s, retries: 10 }
+    restart: unless-stopped
+    logging: *logging
+
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    healthcheck: { disable: true }
+
+  api:
+    <<: *backend
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    <<: *backend
+    command: ["celery", "-A", "app.celery_app:celery", "worker", "--loglevel", "INFO", "--concurrency", "2"]
+    # Documents are parsed here; the limit stops one bad file from taking the host.
+    mem_limit: 3g
+    healthcheck: { disable: true }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  web:
+    image: ${WEB_IMAGE:?set the web image and tag}
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+
+  proxy:
+    image: caddy:2-alpine
+    environment:
+      NEXSCHOLAR_SITE: ${NEXSCHOLAR_SITE:?set the public host name}
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    ports: ["80:80", "443:443"]
+    depends_on: [api, web]
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  redis:
+  storage:
+  caddy:

@@ -1,0 +1,48 @@
+# NEXSCHOLAR_SITE is a host name in production (Caddy then gets the TLS
+# certificate itself) and ":80" for a local run.
+{$NEXSCHOLAR_SITE::80} {
+	encode {
+		zstd
+		gzip
+		# Compression would hold back streamed answers.
+		match {
+			header Content-Type text/html*
+			header Content-Type text/css*
+			header Content-Type application/json*
+			header Content-Type *javascript*
+			header Content-Type image/svg+xml*
+		}
+	}
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+	@https protocol https
+	header @https Strict-Transport-Security "max-age=31536000; includeSubDomains"
+
+	request_body {
+		max_size {$MAX_UPLOAD:60MB}
+	}
+
+	handle /api/* {
+		reverse_proxy api:8000 {
+			flush_interval -1
+			transport http {
+				read_timeout 10m
+			}
+		}
+	}
+	handle /readyz {
+		reverse_proxy api:8000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+	log {
+		output stdout
+		format json
+	}
+}

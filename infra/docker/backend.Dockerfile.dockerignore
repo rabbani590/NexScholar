@@ -1,0 +1,13 @@
+*
+!engine
+!backend
+**/__pycache__
+**/.venv
+**/.pytest_cache
+**/.env
+**/.env.*
+backend/tests
+engine/tests
+engine/validation
+engine/evals
+engine/pilot

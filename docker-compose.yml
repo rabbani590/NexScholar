@@ -1,0 +1,102 @@
+# Local stack: docker compose up --build, then open http://localhost:8080
+# Mail sent by the app lands in Mailpit at http://localhost:8025, not in real inboxes.
+name: nexscholar
+
+x-backend: &backend
+  image: nexscholar-backend:local
+  build:
+    context: .
+    dockerfile: infra/docker/backend.Dockerfile
+  env_file:
+    - path: .env
+      required: false
+  environment: &backend-env
+    ENVIRONMENT: ${ENVIRONMENT:-development}
+    DATABASE_URL: postgresql+asyncpg://nexscholar:${POSTGRES_PASSWORD:-local-only}@db:5432/nexscholar
+    REDIS_URL: redis://redis:6379/0
+    ENGINE_PATH: /srv/engine
+    LOCAL_STORAGE_DIR: /data/storage
+    SMTP_HOST: ${SMTP_HOST:-mailpit}
+    SMTP_PORT: ${SMTP_PORT:-1025}
+    SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+    EMAIL_FROM: ${EMAIL_FROM:-NexScholar <no-reply@localhost>}
+    FRONTEND_URL: http://localhost:8080
+    API_URL: http://localhost:8080
+    COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  volumes:
+    - storage:/data/storage
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: nexscholar
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only}
+      POSTGRES_DB: nexscholar
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexscholar"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports: ["127.0.0.1:8025:8025"]
+
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    healthcheck: { disable: true }
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *backend
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    <<: *backend
+    command: ["celery", "-A", "app.celery_app:celery", "worker", "--loglevel", "INFO", "--concurrency", "2"]
+    healthcheck: { disable: true }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  web:
+    image: nexscholar-web:local
+    build:
+      context: .
+      dockerfile: infra/docker/frontend.Dockerfile
+    restart: unless-stopped
+
+  proxy:
+    image: caddy:2-alpine
+    environment:
+      NEXSCHOLAR_SITE: ":80"
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+    ports: ["127.0.0.1:8080:80"]
+    depends_on: [api, web]
+    restart: unless-stopped
+
+volumes:
+  db:
+  redis:
+  storage:
