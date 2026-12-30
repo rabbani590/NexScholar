@@ -29,6 +29,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--base-url", default="http://localhost:8080")
 ap.add_argument("--pay", default="http://localhost:9200", help="the payment stand-in")
 ap.add_argument("--mailpit", default="http://localhost:8025")
+ap.add_argument("--state", help="write what tests/e2e/pages.mjs needs to this file")
 args = ap.parse_args()
 RUN = uuid.uuid4().hex[:8]
 PASSWORD = "Correct-horse-" + RUN
@@ -137,7 +138,7 @@ def admin():
     c.ok("GET", "/admin/metrics", status=403)  # no admin pages before two-step sign-in
     secret = c.ok("POST", "/auth/mfa/setup")["secret"]
     c.ok("POST", "/auth/mfa/verify", json={"code": pyotp.TOTP(secret).now()})
-    S["admin"] = c
+    S["admin"], S["totp"] = c, secret
     return c
 
 
@@ -278,9 +279,8 @@ def _():
 @item(11, "Research report generation")
 def _():
     ann = S["ann"]
-    tests = ann.ok("GET", "/statistics/tests")["items"]
-    t = next(x for x in tests if "t_test" in json.dumps(x) or "ttest" in json.dumps(x))
-    run = ann.ok("POST", "/statistics/run", json={"test": t.get("id") or t.get("test") or t["name"],
+    assert "t_independent" in {t["id"] for t in ann.ok("GET", "/statistics/tests")["items"]}
+    run = ann.ok("POST", "/statistics/run", json={"test": "t_independent",
                                                   "document_id": S["data"], "project_id": S["project"],
                                                   "params": {"outcome": "score", "group": "group"}})
     report = ann.ok("POST", "/reports", json={"title": "Findings " + RUN, "project_id": S["project"],
@@ -288,6 +288,7 @@ def _():
     for fmt, magic in (("docx", b"PK"), ("pdf", b"%PDF")):
         r = ann.ok("GET", f"/reports/{report['id']}/download", params={"format": fmt})
         assert r.content.startswith(magic) and len(r.content) > 2000, r.content[:80]
+    S["run"], S["report"] = run["id"], report["id"]
     S["private_paths"] += [f"/reports/{report['id']}/download?format=pdf", f"/statistics/runs/{run['id']}"]
     return "Word and PDF, from a statistics run computed by the engine"
 
@@ -382,10 +383,24 @@ def _():
     return "overview, grant, refund, cancel and audit log, behind two-step sign-in"
 
 
+def save_state(path):
+    """What the browser test signs in with and opens."""
+    ends = (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()
+    ann = S["ann"].ok("GET", "/me")["id"]
+    admin().ok("POST", "/admin/subscriptions/grant", json={"user_id": ann, "ends_at": ends, "reason": "browser test"})
+    sup = login(register("sup", "supervisor"))
+    S["ann"].ok("POST", f"/projects/{S['project']}/supervisors", json={"email": sup.email})
+    with open(path, "w") as f:
+        json.dump({"password": PASSWORD, "ann": S["ann"].email, "sup": sup.email, "admin": S["admin"].email,
+                   **{k: S[k] for k in ("totp", "project", "chapter", "chat", "paper", "run", "report")}}, f)
+
+
 def finish():
     print(f"\n{'#':>2}  {'Result':6}  Item")
     for n, title, state, note in sorted(results):
         print(f"{n:>2}  {state:6}  {title}{': ' + note if note else ''}")
+    if args.state:
+        save_state(args.state)
     failed = sum(r[2] == "FAIL" for r in results)
     print(f"\n{len(results) - failed} of {len(results)} passed")
     sys.exit(bool(failed))
