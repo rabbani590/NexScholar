@@ -15,7 +15,7 @@ type Msg = {
   id: string; role: "user" | "assistant"; content: string; status: "complete" | "running" | "stopping" | "stopped" | "failed";
   route?: { skills: Named[]; disciplines: Named[]; reason?: string } | null; tools: Tool[];
   citations: { doi: string; status: string; url: string; title: string | null }[]; warnings: string[]; attachments: { document_id: string; name: string }[];
-  files: { id: string; path: string; size: number }[]; usage?: { cost_usd: number } | null; error?: { code: string; message: string } | null; finding_id?: string | null;
+  files: { id: string; path: string; size: number }[]; usage?: { cost_usd: number } | null; error?: { code: string; message: string } | null; finding_id?: string | null; demo?: boolean;
 };
 const blank = (id: string, role: Msg["role"], content = ""): Msg => ({ id, role, content, status: role === "user" ? "complete" : "running", tools: [], citations: [], warnings: [], attachments: [], files: [] });
 const errorOf = (e: { code: string; message: string }) => new ApiError(0, e.code, e.message);
@@ -25,11 +25,12 @@ const CITE: Record<string, { text: string; tone: "good" | "warn" | "bad" | "neut
   mismatch: { text: "Does not match", tone: "bad" }, not_found: { text: "Not in the registries", tone: "bad" }, retracted: { text: "Retracted", tone: "bad" }, unverified: { text: "Not checked", tone: "warn" },
 };
 
-function Bubble({ m, cid, project }: { m: Msg; cid: string | null; project: string }) {
+function Bubble({ m, cid, project, demoOn }: { m: Msg; cid: string | null; project: string; demoOn: boolean }) {
   const [copied, setCopied] = useState(false), [saved, setSaved] = useState(!!m.finding_id), [err, setErr] = useState<ApiError | null>(null);
   if (m.role === "user") return <div className="flex justify-end"><div className="max-w-[85%] rounded-xl rounded-br-sm bg-accent px-4 py-3 text-[15px] leading-relaxed break-words whitespace-pre-wrap text-accent-foreground">{m.content}{!!m.attachments.length && <span className="mt-2 flex flex-wrap gap-1.5 text-xs">{m.attachments.map((a) => <span key={a.document_id} className="flex items-center gap-1"><FileText className="size-3.5" aria-hidden />{a.name}</span>)}</span>}</div></div>;
   const live = m.status === "running" || m.status === "stopping";
   return <article aria-busy={live}>
+    {(m.demo || (live && demoOn)) && <p className="mb-3"><Badge tone="warn">Demo reply, not real research</Badge></p>}
     {m.route && <div className="mb-3 flex flex-wrap gap-1.5" title={m.route.reason}>{m.route.skills.map((s) => <Badge key={s.id} tone="info">{s.name}</Badge>)}{m.route.disciplines.map((s) => <Badge key={s.id}>{s.name}</Badge>)}</div>}
     {!!m.tools.length && <ul className="mb-4 space-y-1 text-sm text-muted-foreground">{m.tools.map((t, i) => <li key={t.id ?? i} className="flex items-start gap-2"><Wrench className="mt-1 size-3.5 shrink-0" aria-hidden /><span>{t.title}{t.summary && t.status !== "started" ? `: ${t.summary}` : ""}</span>{t.status === "started" ? <span className="animate-pulse">working</span> : /err|fail/.test(t.status) ? <span className="text-destructive-text">failed</span> : <Check className="mt-1 size-3.5 shrink-0 text-success-text" aria-label="done" />}</li>)}</ul>}
     {m.content ? <Markdown text={m.content} /> : live ? <p className="animate-pulse text-sm text-muted-foreground">Working on your question…</p> : null}
@@ -40,7 +41,7 @@ function Bubble({ m, cid, project }: { m: Msg; cid: string | null; project: stri
     {m.error && <div className="mt-3"><ErrorNote error={errorOf(m.error)} /></div>}
     {!live && m.content && <div className="mt-2 flex flex-wrap items-center gap-1">
       <IconButton label={copied ? "Copied" : "Copy"} icon={copied ? Check : Copy} onClick={async () => { await navigator.clipboard.writeText(m.content); setCopied(true); setTimeout(() => setCopied(false), 1500); }} />
-      {project && cid && <Button size="sm" variant="ghost" icon={saved ? Check : BookmarkPlus} disabled={saved} onClick={async () => { setErr(null); try { await api.post(`/conversations/${cid}/messages/${m.id}/save`); setSaved(true); } catch (e) { setErr(e as ApiError); } }}>{saved ? "Saved to findings" : "Save to findings"}</Button>}
+      {project && cid && !m.demo && <Button size="sm" variant="ghost" icon={saved ? Check : BookmarkPlus} disabled={saved} onClick={async () => { setErr(null); try { await api.post(`/conversations/${cid}/messages/${m.id}/save`); setSaved(true); } catch (e) { setErr(e as ApiError); } }}>{saved ? "Saved to findings" : "Save to findings"}</Button>}
       {m.usage && <span className="ml-auto text-xs text-muted-foreground">{money(m.usage.cost_usd)}</span>}
     </div>}
     {err && <ErrorNote error={err} />}
@@ -61,6 +62,8 @@ function Assistant() {
   const [picker, setPicker] = useState(false), [drawer, setDrawer] = useState(false), [rename, setRename] = useState<any>(null), [upErr, setUpErr] = useState<ApiError | null>(null), [uploading, setUploading] = useState(false);
   const abort = useRef<AbortController | null>(null), created = useRef<string | null>(null), end = useRef<HTMLDivElement>(null), stick = useRef(true);
   const [title, setTitle] = useState(""), [consent, setConsent] = useState(false), [online, setOnline] = useState(true);
+  const { reload: recheck } = ai;
+  useEffect(() => { addEventListener("focus", recheck); return () => removeEventListener("focus", recheck); }, [recheck]);
   const waiting = !busy && ["running", "stopping"].includes(msgs[msgs.length - 1]?.status);
   useEffect(() => { // an answer that was still being written when this page opened
     if (!waiting || !cid) return;
@@ -92,7 +95,7 @@ function Assistant() {
     if (attached.length && !consent) { setPicker(true); return; }
     const docIds = attached, ctl = new AbortController(); abort.current = ctl;
     const list0 = items(docs.data);
-    setBusy(true); setText(""); setAttached([]); stick.current = true;
+    setBusy(true); setUpErr(null); setText(""); setAttached([]); stick.current = true;
     const stamp = Date.now(), before = msgs;
     setMsgs((m) => [...m, { ...blank(`u${stamp}`, "user", q), attachments: docIds.map((d) => ({ document_id: d, name: list0.find((x) => x.id === d)?.filename ?? "Document" })) }, blank(`a${stamp}`, "assistant")]);
     let id = cid, begun = false, ended = false;
@@ -128,7 +131,7 @@ function Assistant() {
     catch (e) { setUpErr(e as ApiError); } finally { setUploading(false); }
   };
   const fresh = () => { setDrawer(false); setSkill(""); setConsent(false); abort.current?.abort(); router.push("/assistant"); if (!cid) setMsgs([]); };
-  const exportAll = () => { api.download(`/conversations/${cid}/export`, "conversation.md").catch(setUpErr); };
+  const exportAll = (format: string) => { setUpErr(null); api.download(`/conversations/${cid}/export?format=${format}`, `conversation.${format}`).catch(setUpErr); };
 
   const historyPane = <>
     <Button className="w-full" icon={Plus} onClick={fresh}>New chat</Button>
@@ -140,17 +143,17 @@ function Assistant() {
   return <div className="flex gap-8">
     <aside className="sticky top-24 hidden max-h-[calc(100dvh-8rem)] w-64 shrink-0 self-start overflow-y-auto xl:block">{historyPane}</aside>
     <div className="mx-auto flex min-h-[calc(100dvh-8rem)] w-full max-w-3xl min-w-0 flex-col">
-      <div className="mb-4 flex items-center gap-2"><h1 className="min-w-0 flex-1 truncate font-heading text-xl font-semibold">{title || "AI research assistant"}</h1><IconButton label="Conversations" icon={History} className="xl:hidden" onClick={() => setDrawer(true)} />{msgs.length > 0 && <IconButton label="Export conversation" icon={Download} onClick={exportAll} />}</div>
+      <div className="mb-4 flex items-center gap-2"><h1 className="min-w-0 flex-1 truncate font-heading text-xl font-semibold">{title || "AI research assistant"}</h1><IconButton label="Conversations" icon={History} className="xl:hidden" onClick={() => setDrawer(true)} />{msgs.length > 0 && cid && <Select aria-label="Export conversation" className="h-9 w-auto text-xs" placeholder="Export" value="" options={[{ value: "docx", label: "Word" }, { value: "pdf", label: "PDF" }, { value: "md", label: "Markdown" }]} onChange={(e) => e.target.value && exportAll(e.target.value)} />}</div>
       <div className="flex-1 space-y-8 pb-8" aria-live="off">
-        {ai.data && !ai.data.configured && <Notice tone="warn" title="The assistant is not switched on yet">{ai.data.message}</Notice>}
+        {ai.data?.demo ? <Notice tone="warn" title="Demo mode">Replies here are samples that show how the assistant works. They are not research and must not be used or cited. Real answers start once an administrator adds a Claude API key.</Notice> : ai.data && !ai.data.configured && <Notice tone="warn" title="The assistant is not switched on yet">{ai.data.message}</Notice>}
         {loading ? <Skeleton rows={5} /> : loadErr ? <ErrorNote error={loadErr} /> : !msgs.length ? <div className="py-10"><Sparkles className="mb-4 size-7 text-primary" strokeWidth={1.5} aria-hidden /><p className="font-heading text-2xl font-semibold">What are you working on?</p><p className="mt-2 max-w-xl text-muted-foreground">Ask in your own words. NexScholar picks the research skills that fit, or you can choose one below. Link a project so it knows your questions and methods.</p>{skill && <div className="mt-6 grid gap-2">{(items(skills.data).find((s) => s.id === skill)?.example_prompts ?? []).slice(0, 4).map((p: any, i: number) => <button key={i} type="button" onClick={() => setText(p)} className="rounded-lg border border-border bg-card px-4 py-3 text-left text-sm hover:border-primary">{p}</button>)}</div>}</div>
-          : msgs.map((m, i) => <Bubble key={i + m.status} m={m} cid={cid} project={project} />)}
+          : msgs.map((m, i) => <Bubble key={i + m.status} m={m} cid={cid} project={project} demoOn={!!ai.data?.demo} />)}
         <div ref={end} />
       </div>
       <div className="sticky bottom-0 bg-background pt-2 pb-4">
         <ErrorNote error={upErr} />
         <form onSubmit={(e) => { e.preventDefault(); send(); }} className="rounded-lg border border-border bg-card shadow-card p-3 shadow-sm focus-within:ring-2 focus-within:ring-ring">
-          {!!attached.length && <ul className="mb-2 flex flex-wrap gap-1.5">{attached.map((id) => <li key={id} className="flex items-center gap-1.5 rounded-md bg-muted py-1 pr-1 pl-2 text-xs"><FileText className="size-3.5" aria-hidden /><span className="max-w-44 truncate">{docList.find((d) => d.id === id)?.filename ?? docList.find((d) => d.id === id)?.title ?? "Document"}</span><button type="button" aria-label="Remove document" onClick={() => setAttached((a) => a.filter((x) => x !== id))} className="rounded p-0.5 hover:bg-background"><X className="size-3" /></button></li>)}</ul>}
+          {!!attached.length && <ul className="mb-2 flex flex-wrap gap-1.5">{attached.map((id) => <li key={id} className="flex items-center gap-1.5 rounded-md bg-muted py-1 pr-1 pl-2 text-xs"><FileText className="size-3.5" aria-hidden /><span className="max-w-44 truncate">{docList.find((d) => d.id === id)?.filename ?? "Document"}</span><button type="button" aria-label="Remove document" onClick={() => setAttached((a) => a.filter((x) => x !== id))} className="rounded p-0.5 hover:bg-background"><X className="size-3" /></button></li>)}</ul>}
           <textarea aria-label="Message" rows={3} value={text} placeholder="Ask about your research" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} className="max-h-60 w-full resize-none bg-transparent px-1 text-[15px] leading-relaxed outline-none placeholder:text-muted-foreground/70" />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <IconButton label="Attach documents" icon={Paperclip} onClick={() => setPicker(true)} />

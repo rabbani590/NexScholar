@@ -35,6 +35,9 @@ export function Markdown({ text }: { text: string }) {
     }
     const h = l.match(/^(#{1,6})\s+(.*)/);
     if (h) { const c = h[1].length <= 2 ? "mt-5 font-heading text-xl font-semibold" : "mt-4 font-semibold"; out.push(h[1].length <= 2 ? <h3 key={key} className={c}>{inline(h[2])}</h3> : <h4 key={key} className={c}>{inline(h[2])}</h4>); i++; continue; }
+    const im = l.match(/^\s*!\[([^\]]*)\]\((\/api\/v1\/projects\/[\w-]+\/images\/[\w-]+)\)\s*$/); // only pictures stored in the project; never an outside address
+    // eslint-disable-next-line @next/next/no-img-element -- private picture, needs the session cookie
+    if (im) { out.push(<figure key={key}><img src={im[2]} alt={im[1]} className="mx-auto max-h-[28rem] rounded-md" /><figcaption className="mt-2 text-center text-sm text-muted-foreground">{im[1]}</figcaption></figure>); i++; continue; }
     if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { out.push(<hr key={key} className="border-border" />); i++; continue; }
     if (l.includes("|") && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(L[i + 1] ?? "")) {
       const head = cells(l), rows: string[][] = []; i += 2;
