@@ -19,6 +19,9 @@ NAMING = {
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING)
     type_annotation_map = {datetime: DateTime(timezone=True), dict: JSONB, list: JSONB}
+    # Reads back server-side values such as updated_at with the UPDATE itself. Without it, the next
+    # access would need a query, which async sessions refuse.
+    __mapper_args__ = {"eager_defaults": True}
 
 
 class UUIDPk:

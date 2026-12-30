@@ -8,6 +8,3 @@
 **/.env.*
 backend/tests
 engine/tests
-engine/validation
-engine/evals
-engine/pilot
