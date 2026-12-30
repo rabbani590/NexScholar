@@ -1,0 +1,99 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+"use client";
+import { use, useCallback, useEffect, useRef, useState } from "react";
+import { Check as CheckIcon, Download, Eye, History, ListChecks, MessageSquare, Pencil, Plus, Quote, Sparkles, X } from "lucide-react";
+import { api, ApiError, items, useAction, useApi } from "@/components/app/client";
+import { Badge, Button, Card, Confirm, Empty, ErrorNote, Field, Input, Load, Modal, Notice, PageHeader, Select, Skeleton, Status, Textarea } from "@/components/app/kit";
+import { Markdown } from "@/components/app/markdown";
+import { Result } from "@/components/app/result";
+import { dateTime, label, num, citeKey } from "@/components/app/format";
+import { cn } from "@/lib/utils";
+
+const ACTIONS = [{ value: "outline", label: "Suggest an outline" }, { value: "draft", label: "Draft text" }, { value: "improve", label: "Improve clarity" }, { value: "shorten", label: "Shorten" }, { value: "expand", label: "Expand" }, { value: "proofread", label: "Proofread" }, { value: "critique", label: "Critique the argument" }];
+
+function Editor({ chapter, project, owner, onSaved, onNewer }: { chapter: any; project: any; owner: boolean; onSaved: () => void; onNewer: () => void }) {
+  const [text, setText] = useState<string>(chapter.content ?? ""), [rev, setRev] = useState<number>(chapter.revision ?? 1);
+  const [state, setState] = useState<"saved" | "dirty" | "saving" | "error" | "conflict">("saved"), [err, setErr] = useState<ApiError | null>(null);
+  const [preview, setPreview] = useState(!owner), [side, setSide] = useState<"assist" | "comments" | "versions">(owner ? "assist" : "comments");
+  const area = useRef<HTMLTextAreaElement>(null), latest = useRef(text), saving = useRef(false), revision = useRef(rev);
+  const [status, setStatus] = useState<string>(chapter.status);
+  const stateNow = useRef(state);
+  useEffect(() => { latest.current = text; stateNow.current = state; }, [text, state]);
+  const versions = useApi(side === "versions" ? `/chapters/${chapter.id}/versions?limit=50` : null), comments = useApi(`/chapters/${chapter.id}/comments?limit=100`), refs = useApi(owner ? `/projects/${project.id}/references?limit=100` : null);
+
+  const save = useCallback(async (autosave: boolean) => {
+    if (saving.current) return false; saving.current = true; const sent = latest.current; setState("saving"); setErr(null);
+    try { const c = await api.patch(`/chapters/${chapter.id}`, { content: sent, base_revision: revision.current, autosave }); revision.current = c.revision; setRev(c.revision); setState(latest.current === sent ? "saved" : "dirty"); if (!autosave) onSaved(); return true; }
+    catch (e) { setErr(e as ApiError); setState((e as ApiError).status === 409 ? "conflict" : "error"); return false; } finally { saving.current = false; }
+  }, [chapter.id, onSaved]);
+  /** Puts text the server has just stored on screen. */
+  const adopt = (c: { content: string; revision: number }) => { latest.current = c.content; revision.current = c.revision; setText(c.content); setRev(c.revision); setState("saved"); onSaved(); };
+  useEffect(() => { if (state !== "dirty" || !owner) return; const t = setTimeout(() => save(true), 2500); return () => clearTimeout(t); }, [text, state, owner, save]);
+  useEffect(() => { if (state === "saved") return; const f = (e: BeforeUnloadEvent) => e.preventDefault(); addEventListener("beforeunload", f); return () => removeEventListener("beforeunload", f); }, [state]);
+  useEffect(() => () => { if (stateNow.current === "dirty") void save(true); }, [save]);
+  const edit = (t: string) => { latest.current = t; setText(t); setState((s) => (s === "conflict" ? s : "dirty")); };
+  const insert = (t: string, replace = false) => { const el = area.current; const s = el?.selectionStart ?? text.length, e = replace ? el?.selectionEnd ?? s : s; edit(text.slice(0, s) + t + text.slice(e)); };
+
+  const [action, setAction] = useState("improve"), [note, setNote] = useState(""), [sug, setSug] = useState<any>(null);
+  const assist = useAction(async () => { if (stateNow.current === "dirty" && !(await save(true))) return; const el = area.current; setSug(await api.post(`/chapters/${chapter.id}/assist`, { action, instruction: note, selection: el ? text.slice(el.selectionStart, el.selectionEnd) : "" })); });
+  const decide = useAction(async (accept: boolean) => {
+    if (accept) { if (stateNow.current === "dirty" && !(await save(true))) return; const r = await api.post(`/chapters/${chapter.id}/suggestions/${sug.id}/accept`, { base_revision: revision.current }); adopt(r.chapter); }
+    else await api.post(`/chapters/${chapter.id}/suggestions/${sug.id}/reject`);
+    setSug(null);
+  });
+  const [body, setBody] = useState("");
+  const comment = useAction(async (kind: "comment" | "revision" | "approve") => {
+    const el = area.current;
+    if (kind === "revision") await api.post(`/supervisor/chapters/${chapter.id}/request-revision`, { body });
+    else if (kind === "approve") await api.post(`/supervisor/chapters/${chapter.id}/approve`, { body, revision: rev });
+    else await api.post(`/chapters/${chapter.id}/comments`, { body, quote: el ? text.slice(el.selectionStart, el.selectionEnd).slice(0, 5000) : "" });
+    setBody(""); comments.reload(); onSaved(); if (kind !== "comment") setStatus(kind === "approve" ? "approved" : "revision_requested");
+  });
+  const submit = useAction(async () => { if (stateNow.current === "dirty" && !(await save(false))) return; const c = await api.patch(`/chapters/${chapter.id}`, { status: status === "in_review" ? "draft" : "in_review" }); setStatus(c.status); onSaved(); });
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+
+  return <div className="grid gap-6 xl:grid-cols-[1fr_20rem]">
+    <Card>
+      <div className="mb-3 flex flex-wrap items-center gap-2"><h2 className="mr-auto font-heading text-xl font-semibold">{chapter.title}</h2><Status value={status} />
+        {owner && <Button size="sm" variant="outline" icon={preview ? Pencil : Eye} onClick={() => setPreview(!preview)}>{preview ? "Edit" : "Preview"}</Button>}
+        {owner && <Button size="sm" onClick={() => save(false)} disabled={state === "saving" || state === "conflict"}>Save version</Button>}
+        {owner && <Button size="sm" variant="outline" pending={submit.pending} onClick={() => submit.run()}>{status === "in_review" ? "Withdraw from review" : "Send for review"}</Button>}</div>
+      <ErrorNote error={submit.error} />
+      <ErrorNote error={state === "conflict" ? null : err} retry={() => save(true)} />
+      {state === "conflict" && <Notice tone="warn" title="This chapter changed somewhere else" action={<Button size="sm" variant="outline" onClick={onNewer}>Load the newer text</Button>}>Copy anything you want to keep from this window before you load the newer text.</Notice>}
+      {preview ? <div className="min-h-96 py-2">{text ? <Markdown text={text} /> : <p className="text-muted-foreground">Nothing written yet.</p>}</div> : <textarea ref={area} aria-label={`${chapter.title} text`} value={text} onChange={(e) => edit(e.target.value)} spellCheck placeholder="Write here. Markdown headings, lists and tables are kept when you export." className="min-h-[60dvh] w-full resize-y rounded-md border border-input bg-background p-5 font-document text-[18px] leading-8 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40" />}
+      <p className="mt-2 flex justify-between text-sm text-muted-foreground"><span>{num(words)} words</span><span role="status">{{ saved: "All changes saved", dirty: "Unsaved changes", saving: "Saving…", error: "Not saved", conflict: "Not saved" }[state]}</span></p>
+      {sug && <section className="mt-5 rounded-lg border border-primary/40 bg-primary/5 p-5"><div className="mb-3 flex items-center gap-2"><Badge tone="info">AI suggestion</Badge><span className="text-sm text-muted-foreground">Not part of your chapter until you accept it.</span></div><Markdown text={sug.text} />{sug.citation_check && <details className="mt-4 text-sm"><summary className="cursor-pointer font-medium">Citation check</summary><div className="mt-3"><Result data={sug.citation_check} /></div></details>}<ErrorNote error={decide.error} /><div className="mt-4 flex gap-2">{sug.action !== "critique" && <Button size="sm" icon={CheckIcon} pending={decide.pending} onClick={() => decide.run(true)}>{sug.selection ? "Replace selection" : "Add to chapter"}</Button>}<Button size="sm" variant="outline" icon={X} disabled={decide.pending} onClick={() => decide.run(false)}>Dismiss</Button></div></section>}
+    </Card>
+    <aside className="space-y-4">
+      <div className="flex rounded-md border border-border p-1">{([...(owner ? [["assist", "Assist", Sparkles]] : []), ["comments", "Comments", MessageSquare], ["versions", "Versions", History]] as any[]).map(([k, l, I]) => <button key={k} type="button" aria-pressed={side === k} onClick={() => setSide(k)} className={cn("flex flex-1 items-center justify-center gap-1.5 rounded-sm px-2 py-1.5 text-xs font-medium", side === k ? "bg-secondary text-secondary-foreground" : "text-muted-foreground")}><I className="size-3.5" aria-hidden />{l}</button>)}</div>
+      {side === "assist" && <><Card title="Writing help"><div className="space-y-3"><Select aria-label="What to do" options={ACTIONS} value={action} onChange={(e) => setAction(e.target.value)} /><Textarea aria-label="Instruction" rows={3} placeholder="Anything it should know (optional)" value={note} onChange={(e) => setNote(e.target.value)} /><p className="text-xs leading-relaxed text-muted-foreground">Select a passage to work on just that part. The text is sent to Anthropic&apos;s Claude.</p><ErrorNote error={assist.error} /><Button className="w-full" icon={Sparkles} pending={assist.pending} onClick={() => assist.run()}>Get a suggestion</Button></div></Card>
+        <Card title="Cite a reference"><Load q={refs} rows={2} empty={<p className="text-sm text-muted-foreground">Save references to this project to cite them here.</p>}>{(d) => <ul className="-mx-2 max-h-72 overflow-y-auto">{items(d).map((r) => <li key={r.id}><button type="button" disabled={preview} onClick={() => insert(citeKey(r.authors, r.year, r.title))} className="flex w-full gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-muted disabled:opacity-60"><Quote className="mt-0.5 size-3.5 shrink-0" aria-hidden /><span className="line-clamp-2">{citeKey(r.authors, r.year)} {r.title}</span></button></li>)}</ul>}</Load></Card></>}
+      {side === "comments" && <Card title="Comments"><div className="space-y-3"><Textarea aria-label="Comment" rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder={owner ? "Reply or leave a note" : "Your feedback on this chapter"} /><ErrorNote error={comment.error} /><div className="flex flex-wrap gap-2"><Button size="sm" disabled={!body.trim()} pending={comment.pending} onClick={() => comment.run("comment")}>Comment</Button>{!owner && <><Button size="sm" variant="outline" disabled={!body.trim() || comment.pending} onClick={() => comment.run("revision")}>Request revision</Button><Button size="sm" variant="outline" disabled={comment.pending} onClick={() => comment.run("approve")}>Approve</Button></>}</div>
+        <Load q={comments} rows={2}>{(d) => <ul className="divide-y divide-border">{items(d).map((c) => <li key={c.id} className={cn("py-3 text-sm", c.resolved && "opacity-60")}><p className="flex flex-wrap items-center gap-2"><strong>{c.author_name}</strong>{c.kind === "revision_request" && <Badge tone="warn">Revision</Badge>}{c.kind === "approval" && <Badge tone="good">Approved</Badge>}</p>{c.quote && <blockquote className="mt-1 rounded bg-muted px-2 py-1 text-muted-foreground">{c.quote}</blockquote>}<p className="mt-1 leading-relaxed whitespace-pre-wrap">{c.body}</p><p className="mt-1 flex items-center justify-between text-xs text-muted-foreground">{dateTime(c.created_at)}{owner && !c.resolved && <button type="button" className="text-link hover:underline" onClick={async () => { await api.patch(`/chapters/${chapter.id}/comments/${c.id}`, { resolved: true }).catch(() => undefined); comments.reload(); }}>Resolve</button>}</p></li>)}</ul>}</Load></div></Card>}
+      {side === "versions" && <Card title="Version history"><Load q={versions} empty={<p className="text-sm text-muted-foreground">Versions appear after your first save.</p>}>{(d) => <ul className="-my-3 divide-y divide-border">{items(d).map((v) => <li key={v.id} className="py-3 text-sm"><p className="flex items-center gap-2 font-medium">Version {v.number}{v.origin === "ai_assisted" && <Badge tone="info">AI assisted</Badge>}</p><p className="text-muted-foreground">{v.summary || (v.autosave ? "Autosave" : "")} {num(v.word_count)} words, {dateTime(v.created_at)}</p>{owner && <Confirm variant="outline" label="Restore" title={`Restore version ${v.number}?`} body="Your current text stays in the history, so you can come back to it." onConfirm={async () => { adopt(await api.post(`/chapters/${chapter.id}/versions/${v.number}/restore`, { base_revision: revision.current })); versions.reload(); }} />}</li>)}</ul>}</Load></Card>}
+    </aside>
+  </div>;
+}
+
+export default function ThesisEditor({ params }: { params: Promise<{ projectId: string }> }) {
+  const { projectId } = use(params);
+  const p = useApi(`/projects/${projectId}`), ch = useApi(`/projects/${projectId}/chapters?limit=100`);
+  const [cur, setCur] = useState<string | null>(null), [add, setAdd] = useState(false), [title, setTitle] = useState(""), [check, setCheck] = useState<any>(null);
+  const list = items(ch.data); const id = cur ?? list[0]?.id ?? null; const full = useApi(id ? `/chapters/${id}` : null);
+  const exp = useAction((format: string) => api.download(`/projects/${projectId}/thesis/export?format=${format}`, `thesis.${format}`));
+  const create = useAction(async () => { const c = await api.post(`/projects/${projectId}/chapters`, { title, kind: "custom" }); setAdd(false); setTitle(""); ch.reload(); setCur(c.id); });
+  const consistency = useAction(async () => setCheck(await api.get(`/projects/${projectId}/thesis/check`)));
+  const [nonce, setNonce] = useState(0); const { reload: refresh } = ch;
+  const newer = async () => { try { full.setData(await api.get(`/chapters/${id}`)); setNonce((n) => n + 1); } catch { full.reload(); } };
+  return <Load q={p}>{(proj) => { const owner = proj.access === "owner"; return <>
+    <PageHeader back={{ href: owner ? "/thesis" : `/supervisor/${projectId}`, label: owner ? "Thesis workspace" : "Student project" }} title={proj.title} actions={<><Button variant="outline" icon={ListChecks} pending={consistency.pending} onClick={() => consistency.run()}>Check consistency</Button><Button variant="outline" icon={Download} pending={exp.pending} onClick={() => exp.run("docx")}>Word</Button><Button variant="outline" icon={Download} pending={exp.pending} onClick={() => exp.run("pdf")}>PDF</Button></>} />
+    <div className="mb-4 space-y-2"><ErrorNote error={exp.error} /><ErrorNote error={consistency.error} /></div>
+    <Load q={ch} empty={<Card><Empty title="No chapters yet" action={owner && <Button icon={Plus} onClick={() => setAdd(true)}>Add a chapter</Button>} /></Card>}>{() => <>
+      <nav aria-label="Chapters" className="mb-5 flex flex-wrap gap-1.5">{list.map((c, i) => <button key={c.id} type="button" aria-current={c.id === id ? "true" : undefined} onClick={() => setCur(c.id)} className={cn("shrink-0 rounded-md border px-3 py-2 text-left text-sm", c.id === id ? "border-primary bg-primary/10 font-medium" : "border-border bg-card hover:bg-muted")}>{i + 1}. {c.title}<span className="block text-xs font-normal text-muted-foreground">{num(c.word_count)} words · {label(c.status)}</span></button>)}{owner && <Button variant="ghost" icon={Plus} onClick={() => setAdd(true)}>Add</Button>}</nav>
+      {full.error ? <ErrorNote error={full.error} retry={full.reload} /> : full.data && full.data.id === id ? <Editor key={`${id}-${nonce}`} chapter={full.data} project={proj} owner={owner} onSaved={refresh} onNewer={newer} /> : <Skeleton rows={6} />}
+    </>}</Load>
+    <Modal open={add} onClose={() => setAdd(false)} title="Add a chapter"><form className="space-y-4" onSubmit={(e) => { e.preventDefault(); create.run(); }}><Field label="Title"><Input autoFocus required value={title} onChange={(e) => setTitle(e.target.value)} /></Field><ErrorNote error={create.error} /><div className="flex justify-end"><Button type="submit" pending={create.pending}>Add chapter</Button></div></form></Modal>
+    <Modal wide open={!!check} onClose={() => setCheck(null)} title="Consistency check"><Result data={check} /></Modal>
+  </>; }}</Load>;
+}
