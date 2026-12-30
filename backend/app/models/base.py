@@ -18,6 +18,9 @@ NAMING = {
 
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING)
+    # Fetch server-made values (such as updated_at) with the write itself; a later lazy load would
+    # fail in async code.
+    __mapper_args__ = {"eager_defaults": True}
     type_annotation_map = {datetime: DateTime(timezone=True), dict: JSONB, list: JSONB}
 
 
