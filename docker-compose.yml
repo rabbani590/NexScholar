@@ -79,6 +79,15 @@ services:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
 
+  scheduler:
+    <<: *backend
+    # Exactly one scheduler may run; it starts the periodic clean-up jobs.
+    command: ["celery", "-A", "app.celery_app:celery", "beat", "--loglevel", "INFO", "--schedule", "/tmp/beat", "--pidfile="]
+    healthcheck: { disable: true }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
   web:
     image: nexscholar-web:local
     build:

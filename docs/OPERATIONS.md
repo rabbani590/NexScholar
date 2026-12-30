@@ -2,7 +2,14 @@
 
 ## First administrator
 
-_Filled in once the core module lands._
+Run this on the host. It asks for a password, creates the account, and records it in the audit log:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file /opt/nexscholar/.env run --rm api \
+  python -m app.cli create-admin --email you@your-domain.example --name "Your Name"
+```
+
+The administrator pages open only after two-step sign-in is set up under Account, and that session ends after 12 hours.
 
 ## Monitoring
 
