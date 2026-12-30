@@ -31,7 +31,6 @@ async def records(session):
 
 
 async def test_no_key_says_not_configured(make_client):
-    gateway.get_client.cache_clear()
     with pytest.raises(NotConfigured) as e:
         await gateway.complete(user_id=(await make_client()).user.id, messages=HI)
     assert (e.value.status, e.value.code) == (503, "ai_not_configured")

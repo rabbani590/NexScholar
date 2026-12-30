@@ -48,6 +48,7 @@ class Turn:
     earlier_sources: str = ""  # what earlier turns looked up, for the citation check
     model: str | None = None
     online: bool = True
+    demo: bool = False  # answered by demo.py, without Claude
 
 
 @dataclass
@@ -178,6 +179,21 @@ def _as_source(tool: str, text: str, written: set[str]) -> str:
     return low
 
 
+def route_event(r: Route) -> Event:
+    skills, fields = catalog.all_skills(), catalog.disciplines()
+    return Event(
+        "route",
+        {
+            "skills": [{"id": i, "name": skills[i].name} for i in r.skills],
+            "disciplines": [{"id": d, "name": fields[d]["name"]} for d in r.disciplines],
+            "mode": r.mode,
+            "reason": r.reason,
+            "tier": r.tier,
+            "literature": r.literature,
+        },
+    )
+
+
 async def run(turn: Turn) -> AsyncIterator[Event]:
     """Yields one route event, then tool and delta events, then one result. Raises AIError when the turn fails."""
     s, res = ai_settings(), Result()
@@ -193,18 +209,7 @@ async def run(turn: Turn) -> AsyncIterator[Event]:
         recent=[m["content"] for m in turn.history if m["role"] == "user"],
         files=[a.name for a in turn.attachments if a.new],
     )
-    everything = catalog.all_skills()
-    yield Event(
-        "route",
-        {
-            "skills": [{"id": i, "name": everything[i].name} for i in r.skills],
-            "disciplines": [{"id": d, "name": catalog.disciplines()[d]["name"]} for d in r.disciplines],
-            "mode": r.mode,
-            "reason": r.reason,
-            "tier": r.tier,
-            "literature": r.literature,
-        },
-    )
+    yield route_event(r)
 
     async with engine.EngineSession(online=turn.online) as eng:
         if not engine.tool_specs():

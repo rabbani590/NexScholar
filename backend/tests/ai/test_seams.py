@@ -7,6 +7,7 @@ from app.modules.registry import load
 from app.modules.usage import service as usage
 
 from .fake_claude import reply, text
+from .fixtures import _giving
 
 pytestmark = pytest.mark.skipif(load("admin", "router") is None, reason="the admin module is not present")
 
@@ -29,7 +30,7 @@ async def test_skill_model_and_budget_settings(make_client):
 async def test_budget_and_dashboard(make_client, session, monkeypatch, claude):
     admin, c = await make_client(role="admin"), await make_client()
     monkeypatch.undo()  # the real budget from billing
-    monkeypatch.setattr(gateway, "get_client", lambda: claude.client)
+    monkeypatch.setattr(gateway, "get_client", _giving(claude))
     r = await admin.put(f"/api/v1/admin/limits/users/{c.user.id}", json={"ai_budget_usd": 2, "reason": "test"})
     assert r.status_code == 200, r.text
     claude.script = [reply(text("ok"))]

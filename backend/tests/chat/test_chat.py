@@ -6,7 +6,6 @@ import pytest
 from sqlalchemy import select
 
 from app.models import Project
-from app.modules.ai import gateway
 from app.modules.ai.config import ai_settings
 from app.modules.chat import service
 from app.modules.chat.models import ConversationFile, Message
@@ -242,7 +241,6 @@ async def test_refusals_before_the_stream(claude, make_client, monkeypatch):
 
 
 async def test_without_a_key(make_client):
-    gateway.get_client.cache_clear()
     c = await make_client()
     r = await c.post(f"{API}/{await new(c)}/messages", json={"content": "x"})
     assert r.status_code == 503 and r.json()["error"]["code"] == "ai_not_configured"
@@ -379,7 +377,7 @@ async def test_turn_cut_off_by_a_restart_frees_the_conversation(claude, make_cli
     assert (await ask(c, cid))[1]["content"] == "fresh"
 
 
-async def test_export_to_word_and_pdf(claude, make_client):
+async def test_export_to_word_and_pdf(claude, make_client, monkeypatch):
     from io import BytesIO
 
     from docx import Document
@@ -402,6 +400,7 @@ async def test_export_to_word_and_pdf(claude, make_client):
     assert (await c.get(f"{API}/{cid}/export", params={"format": "exe"})).status_code == 422
     claude.script = [routed(), reply(text("अनुवाद"))]
     await ask(c, cid, "Translate")
+    monkeypatch.setattr("app.modules.thesis.export._has_font", lambda c: c.isascii())  # a server without Noto fonts
     r = await c.get(f"{API}/{cid}/export", params={"format": "pdf"})
     assert r.status_code == 422 and "conversation" in r.json()["error"]["message"]
     assert (await c.get(f"{API}/{cid}/export", params={"format": "docx"})).status_code == 200

@@ -11,13 +11,14 @@ from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.config import settings
 
 
 class AISettings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
 
     # Research answers, tool use and writing.
     ai_model_research: str = "claude-opus-5-6"
@@ -42,10 +43,14 @@ class AISettings(BaseSettings):
     chat_history_chars: int = 400_000
     chat_attachment_chars: int = 80_000
     chat_artifact_max_mb: int = 20
+    # Labelled stand-in answers while no key is saved. Never in staging or production.
+    ai_demo_mode: bool = False
 
-    @property
-    def configured(self) -> bool:
-        return bool(settings.anthropic_api_key.strip())
+    @model_validator(mode="after")
+    def _no_demo_in_production(self) -> AISettings:
+        if self.ai_demo_mode and settings.is_production:
+            raise ValueError("AI_DEMO_MODE must be off in staging and production")
+        return self
 
     @property
     def thresholds(self) -> list[int]:

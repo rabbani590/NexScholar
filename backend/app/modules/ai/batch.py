@@ -39,7 +39,7 @@ async def submit(
     """Send a batch. Returns its id, and the usage record of each key: keep both, `collect` needs them.
 
     The allowance is checked for every item before the batch is sent."""
-    client, s = gateway.get_client(), ai_settings()
+    client, s = await gateway.get_client(), ai_settings()
     records: dict[str, str] = {}
     try:
         async with session_scope() as session:
@@ -100,7 +100,7 @@ async def _release(record_ids, code: str) -> None:
 
 async def collect(batch_id: str, records: dict[str, str]) -> dict[str, dict[str, Any]] | None:
     """None while the batch runs. Then, for each key, {"ok", "text", "stop_reason"} or {"ok": False, "error"}. Settles the usage records; call it once."""
-    client = gateway.get_client()
+    client = await gateway.get_client()
     try:
         if (await client.messages.batches.retrieve(batch_id)).processing_status != "ended":
             return None
