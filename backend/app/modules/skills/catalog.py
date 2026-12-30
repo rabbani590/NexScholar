@@ -1,8 +1,10 @@
+# ruff: noqa: E501
 """The skills and discipline packs of the research engine, read from its own files.
 
 Nothing is copied: names, steps, inputs, outputs and example requests come from `skills/`, `disciplines/` and the
 request texts in `evals/`, so an update of the engine shows up here. Only the grouping below is ours.
 """
+
 from __future__ import annotations
 
 import re
@@ -25,14 +27,47 @@ CATEGORIES: list[tuple[str, str, tuple[int, ...]]] = [
 ]
 
 # Product names from the NexScholar specification.
-TITLES = dict(enumerate((
-    "Research Topic Discovery", "Literature Review Intelligence", "Research Paper Intelligence", "Research Methodology Designer", "Statistical and Data Analysis",
-    "Academic Research Writer", "Citation and Reference Intelligence", "Research Visualization", "Thesis Development Assistant", "Journal Publication Intelligence",
-    "PhD Viva Preparation", "Research Supervisor Assistant", "Research Knowledge Graph", "Systematic Review Automation", "Meta-analysis and Evidence Synthesis",
-    "Qualitative Research Intelligence", "Research Reproducibility Engine", "Grant and Funding Intelligence", "Laboratory and Experimental Research Manager",
-    "Academic Presentation Intelligence", "Research Ethics and Compliance", "Research Data Management", "Survey and Questionnaire Designer", "Academic Peer Review Simulator",
-    "Patent and IP Intelligence", "Research Software Engineering", "Simulation and Modelling", "Bibliometric Analysis", "GIS and Geospatial Research", "AI Model Evaluation",
-    "Academic Career Intelligence", "Research Impact Assessment", "Conference and Collaboration Intelligence", "Academic Translation"), 1))
+TITLES = dict(
+    enumerate(
+        (
+            "Research Topic Discovery",
+            "Literature Review Intelligence",
+            "Research Paper Intelligence",
+            "Research Methodology Designer",
+            "Statistical and Data Analysis",
+            "Academic Research Writer",
+            "Citation and Reference Intelligence",
+            "Research Visualization",
+            "Thesis Development Assistant",
+            "Journal Publication Intelligence",
+            "PhD Viva Preparation",
+            "Research Supervisor Assistant",
+            "Research Knowledge Graph",
+            "Systematic Review Automation",
+            "Meta-analysis and Evidence Synthesis",
+            "Qualitative Research Intelligence",
+            "Research Reproducibility Engine",
+            "Grant and Funding Intelligence",
+            "Laboratory and Experimental Research Manager",
+            "Academic Presentation Intelligence",
+            "Research Ethics and Compliance",
+            "Research Data Management",
+            "Survey and Questionnaire Designer",
+            "Academic Peer Review Simulator",
+            "Patent and IP Intelligence",
+            "Research Software Engineering",
+            "Simulation and Modelling",
+            "Bibliometric Analysis",
+            "GIS and Geospatial Research",
+            "AI Model Evaluation",
+            "Academic Career Intelligence",
+            "Research Impact Assessment",
+            "Conference and Collaboration Intelligence",
+            "Academic Translation",
+        ),
+        1,
+    )
+)
 
 
 @dataclass(frozen=True)
@@ -73,8 +108,10 @@ def _load(folder) -> Skill:
     meta = yaml.safe_load(head)
     title = re.search(r"^# +(.+)$", body, re.M)
     sec = _sections(body)
-    summary = _plain(body[title.end():].split("\n## ", 1)[0]) if title else ""
-    steps = [_plain(re.sub(r"^\w+\.\s*", "", h)) for h in re.findall(r"^### +(.+)$", sec.get("Workflow", ""), re.M)]
+    summary = _plain(body[title.end() :].split("\n## ", 1)[0]) if title else ""
+    steps = [
+        _plain(re.sub(r"^\w+\.\s*", "", h)) for h in re.findall(r"^### +(.+)$", sec.get("Workflow", ""), re.M)
+    ]
     out = sec.get("Outputs", "")
     main = re.search(r"\*\*Main result:\*\*\s*(.+)", out)
     first = main.group(1) if main else ""
@@ -84,23 +121,43 @@ def _load(folder) -> Skill:
     if prompt.is_file():
         prompts.append(_plain(prompt.read_text(encoding="utf-8").split("---", 2)[-1]))
     for ex in sorted((folder / "examples").glob("*.md")):
-        prompts += [_plain(q).strip('"') for q in re.findall(r'\*\*Request[^*]*\*\*\s*("[^"\n]+")', ex.read_text(encoding="utf-8"))]
+        prompts += [
+            _plain(q).strip('"')
+            for q in re.findall(r'\*\*Request[^*]*\*\*\s*("[^"\n]+")', ex.read_text(encoding="utf-8"))
+        ]
     number = int(folder.name[:2])
     return Skill(
-        id=folder.name, number=number, name=TITLES.get(number) or (_plain(title.group(1)) if title else folder.name), summary=summary, description=meta["description"],
+        id=folder.name,
+        number=number,
+        name=TITLES.get(number) or (_plain(title.group(1)) if title else folder.name),
+        summary=summary,
+        description=meta["description"],
         category=next((c for c, _, ns in CATEGORIES if number in ns), "start"),
         capabilities=tuple(re.sub(r"\s*\(researcher gate\)", " (you decide)", s) for s in steps),
-        inputs=_items(sec.get("First questions", ""), r"\d+\."), main_output=_plain(re.sub(r"Give this first\..*", "", first)), outputs=_plain(rest),
-        limits=_items(sec.get("Boundaries", ""), "-"), example_prompts=tuple(dict.fromkeys(p for p in prompts if p)),
-        templates=tuple({"id": f.name, "name": f.stem.replace("-", " ").capitalize(), "path": f"skills/{folder.name}/templates/{f.name}"}
-                        for f in sorted((folder / "templates").glob("*")) if f.is_file()),
-        instructions=body.strip())
+        inputs=_items(sec.get("First questions", ""), r"\d+\."),
+        main_output=_plain(re.sub(r"Give this first\..*", "", first)),
+        outputs=_plain(rest),
+        limits=_items(sec.get("Boundaries", ""), "-"),
+        example_prompts=tuple(dict.fromkeys(p for p in prompts if p)),
+        templates=tuple(
+            {
+                "id": f.name,
+                "name": f.stem.replace("-", " ").capitalize(),
+                "path": f"skills/{folder.name}/templates/{f.name}",
+            }
+            for f in sorted((folder / "templates").glob("*"))
+            if f.is_file()
+        ),
+        instructions=body.strip(),
+    )
 
 
 @lru_cache
 def all_skills() -> dict[str, Skill]:
     """The 34 skills in the engine's order, and the entry skill under its own id."""
-    return {f.name: _load(f) for f in sorted((engine_root() / "skills").iterdir()) if (f / "SKILL.md").is_file()}
+    return {
+        f.name: _load(f) for f in sorted((engine_root() / "skills").iterdir()) if (f / "SKILL.md").is_file()
+    }
 
 
 def skills() -> list[Skill]:
@@ -119,7 +176,11 @@ def discipline_text(discipline: str, skill_numbers: list[int]) -> str:
     """The guide of a field, its methods and conventions, and its settings for the chosen skills."""
     pack = disciplines()[discipline]
     guide = (engine_root() / "disciplines" / discipline / "guide.md").read_text(encoding="utf-8")
-    settings = {k: v for k, v in (pack.get("skill_settings") or {}).items() if k[:2].isdigit() and int(k[:2]) in skill_numbers}
+    settings = {
+        k: v
+        for k, v in (pack.get("skill_settings") or {}).items()
+        if k[:2].isdigit() and int(k[:2]) in skill_numbers
+    }
     brief = {k: v for k, v in pack.items() if k not in ("terminology", "skill_settings", "subfields")}
     if settings:
         brief["skill_settings"] = settings

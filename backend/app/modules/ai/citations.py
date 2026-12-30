@@ -1,4 +1,6 @@
+# ruff: noqa: E501
 """Checks what an answer cites against what was really looked up."""
+
 from __future__ import annotations
 
 import asyncio
@@ -13,8 +15,49 @@ DOI = re.compile(r"\b10\.\d{4,9}/[^\s\"'<>\]}|,;*`]+", re.I)
 _NAME = r"[A-Z\u00C0-\u00DE][\w\u00C0-\u024F'’\-]+"
 # (Smith, 2020), (Smith & Lee, 2020; Khan et al., 2019) and Smith et al. (2020)
 _CITED = re.compile(rf"({_NAME})(?:\s+(?:et al\.?|(?:&|and)\s+{_NAME}))?,?\s+\(?((?:19|20)\d\d)[a-z]?\)?")
-_NOT_NAMES = {"january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december", "since", "until", "from", "in", "by", "after", "before", "during",
-              "between", "version", "early", "late", "mid", "around", "spring", "summer", "autumn", "winter", "year", "and", "the", "apa", "iso", "prisma", "consort", "strobe", "openalex", "pubmed", "crossref"}
+_NOT_NAMES = {
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december",
+    "since",
+    "until",
+    "from",
+    "in",
+    "by",
+    "after",
+    "before",
+    "during",
+    "between",
+    "version",
+    "early",
+    "late",
+    "mid",
+    "around",
+    "spring",
+    "summer",
+    "autumn",
+    "winter",
+    "year",
+    "and",
+    "the",
+    "apa",
+    "iso",
+    "prisma",
+    "consort",
+    "strobe",
+    "openalex",
+    "pubmed",
+    "crossref",
+}
 MAX_LOOKUPS = 15
 
 
@@ -50,9 +93,18 @@ async def check(answer: str, sources: str, engine: EngineSession) -> tuple[list[
     `verified`, `resolved` (exists), `mismatch`, `not_found`, `retracted`, or `unverified` when it could not be checked.
     """
     known = set(dois(sources))
-    items = [{"doi": d, "status": "sourced" if d in known else "unverified", "url": f"https://doi.org/{d}", "title": None} for d in dois(answer)]
+    items = [
+        {
+            "doi": d,
+            "status": "sourced" if d in known else "unverified",
+            "url": f"https://doi.org/{d}",
+            "title": None,
+        }
+        for d in dois(answer)
+    ]
     todo = [i for i in items if i["status"] != "sourced"]
     if engine.online:
+
         async def look(item: dict[str, Any]) -> None:
             text, ok = await engine.call("verify_doi", {"doi": item["doi"]})
             try:
@@ -66,15 +118,22 @@ async def check(answer: str, sources: str, engine: EngineSession) -> tuple[list[
             await engine.start()
             await asyncio.gather(*(look(i) for i in todo[:MAX_LOOKUPS]))
     warnings = []
-    pick = lambda *states: [i["doi"] for i in items if i["status"] in states]
+
+    def pick(*states: str) -> list[str]:
+        return [i["doi"] for i in items if i["status"] in states]
+
     if bad := pick("not_found"):
         warnings.append(f"These DOIs do not exist in the registries. Do not use them: {', '.join(bad)}.")
     if bad := pick("retracted"):
         warnings.append(f"These works are marked as retracted: {', '.join(bad)}.")
     if bad := pick("resolved", "mismatch"):
-        warnings.append(f"These DOIs exist, but nothing in this conversation shows that they belong to the works cited. Compare the titles: {', '.join(bad)}.")
+        warnings.append(
+            f"These DOIs exist, but nothing in this conversation shows that they belong to the works cited. Compare the titles: {', '.join(bad)}."
+        )
     if bad := pick("unverified"):
         warnings.append(f"These DOIs could not be checked: {', '.join(bad)}.")
     if names := untraced_names(answer, sources):
-        warnings.append(f"These citations were not found in a search or file of this conversation, so check them before use: {'; '.join(names[:12])}.")
+        warnings.append(
+            f"These citations were not found in a search or file of this conversation, so check them before use: {'; '.join(names[:12])}."
+        )
     return items, warnings

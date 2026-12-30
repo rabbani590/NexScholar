@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 from __future__ import annotations
 
 import uuid
@@ -32,10 +33,16 @@ class ConversationUpdate(_In):
 
 class MessageCreate(_In):
     content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100_000)]
-    skill_ids: SkillIds | None = Field(None, description="For this message only. Leave out to use the conversation's choice, or automatic routing.")
+    skill_ids: SkillIds | None = Field(
+        None,
+        description="For this message only. Leave out to use the conversation's choice, or automatic routing.",
+    )
     discipline: str | None = Field(None, max_length=64)
     document_ids: Annotated[list[uuid.UUID], Field(max_length=10)] = []
-    document_consent: bool = Field(False, description="The researcher agrees that attached files are sent to Anthropic's Claude API. Needed once for each conversation.")
+    document_consent: bool = Field(
+        False,
+        description="The researcher agrees that attached files are sent to Anthropic's Claude API. Needed once for each conversation.",
+    )
     external_lookups: bool | None = None
     model: str | None = Field(None, max_length=64)
 

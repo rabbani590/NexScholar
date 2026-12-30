@@ -1,4 +1,5 @@
 """Failures the caller can show to a user."""
+
 from __future__ import annotations
 
 from typing import Any

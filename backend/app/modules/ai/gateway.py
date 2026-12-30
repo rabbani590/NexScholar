@@ -1,8 +1,10 @@
+# ruff: noqa: E501
 """The only code that calls Claude.
 
 Every request is paid for in advance: the most it can cost is set aside from the user's monthly allowance, the
 request is sent, and the reservation is replaced by the real cost, also when the request fails or is cut off.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -17,6 +19,7 @@ from typing import Any, Literal
 
 import anthropic
 
+from app.config import settings
 from app.modules.usage import service as usage
 from app.modules.usage.pricing import Tokens, price
 
@@ -56,8 +59,12 @@ class Completion:
 def get_client() -> anthropic.AsyncAnthropic:
     s = ai_settings()
     if not s.configured:
-        raise NotConfigured("The AI service is not configured. An administrator has to set ANTHROPIC_API_KEY.")
-    return anthropic.AsyncAnthropic(api_key=s.anthropic_api_key.get_secret_value(), timeout=s.ai_request_timeout_seconds)
+        raise NotConfigured(
+            "The AI service is not configured. An administrator has to set ANTHROPIC_API_KEY."
+        )
+    return anthropic.AsyncAnthropic(
+        api_key=settings.anthropic_api_key.strip(), timeout=s.ai_request_timeout_seconds
+    )
 
 
 async def _admin_models(session) -> dict:
@@ -68,7 +75,9 @@ async def _admin_models(session) -> dict:
     return await model_config(session) or {}
 
 
-async def choose_model(session, tier: Tier = "research", skill_id: str | None = None, requested: str | None = None) -> str:
+async def choose_model(
+    session, tier: Tier = "research", skill_id: str | None = None, requested: str | None = None
+) -> str:
     """The model for a request: what the caller asked for, the administrator's choice for the skill, the
     administrator's default, then the setting of the tier."""
     cfg, s = await _admin_models(session), ai_settings()
@@ -89,7 +98,10 @@ async def choose_model(session, tier: Tier = "research", skill_id: str | None = 
 
 def _size(value: Any) -> int:
     """Upper estimate of the tokens in a request: three characters each. It only has to be safe for the budget check."""
-    dump = lambda o: o.model_dump(mode="json") if hasattr(o, "model_dump") else str(o)
+
+    def dump(o: Any) -> Any:
+        return o.model_dump(mode="json") if hasattr(o, "model_dump") else str(o)
+
     return len(json.dumps(value, default=dump, ensure_ascii=False)) // 3 + 50
 
 
@@ -97,34 +109,70 @@ def _failure(exc: Exception) -> AIError:
     if isinstance(exc, AIError):
         return exc
     if isinstance(exc, (anthropic.AuthenticationError, anthropic.PermissionDeniedError)):
-        return NotConfigured("The AI service rejected its credentials. An administrator has to check ANTHROPIC_API_KEY.")
+        return NotConfigured(
+            "The AI service rejected its credentials. An administrator has to check ANTHROPIC_API_KEY."
+        )
     if isinstance(exc, anthropic.NotFoundError):
         return AIError("The configured AI model is not available.", code="ai_model_unavailable")
     if isinstance(exc, anthropic.RateLimitError):
         return RateLimited("The AI service is busy. Please try again in a minute.", {"source": "provider"})
     if isinstance(exc, anthropic.APIStatusError):
-        return AIError("The AI service could not process this request." if 400 <= exc.status_code < 500 else "The AI service had an error. Please try again.",
-                       {"provider_status": exc.status_code}, code="ai_provider_error")
+        return AIError(
+            "The AI service could not process this request."
+            if 400 <= exc.status_code < 500
+            else "The AI service had an error. Please try again.",
+            {"provider_status": exc.status_code},
+            code="ai_provider_error",
+        )
     if isinstance(exc, anthropic.APIConnectionError):
         return AIError("The AI service could not be reached. Please try again.", code="ai_unreachable")
     return AIError("The AI request failed unexpectedly.", code="ai_error")
 
 
-async def _settle(record_id: uuid.UUID, requested: str, message: Any, status: str, request_id: str | None, error: AIError | None) -> tuple[Tokens, Decimal]:
+async def _settle(
+    record_id: uuid.UUID,
+    requested: str,
+    message: Any,
+    status: str,
+    request_id: str | None,
+    error: AIError | None,
+) -> tuple[Tokens, Decimal]:
     tokens, spent, served = Tokens(), Decimal(0), requested
     if message is not None:
         served = message.model or requested
         tokens, spent = price(requested, served, message.usage)
     async with session_scope() as session:
-        await usage.settle(session, record_id, model=served, tokens=tokens, cost_usd=spent, status=status, request_id=request_id,
-                           error_code=error.code if error else None, detail={"requested_model": requested} if served != requested else None)
+        await usage.settle(
+            session,
+            record_id,
+            model=served,
+            tokens=tokens,
+            cost_usd=spent,
+            status=status,
+            request_id=request_id,
+            error_code=error.code if error else None,
+            detail={"requested_model": requested} if served != requested else None,
+        )
     return tokens, spent
 
 
-async def stream(*, user_id: uuid.UUID, messages: list[dict], system: str | list[dict] | None = None, project_id: uuid.UUID | None = None,
-                 skill_id: str | None = None, tier: Tier = "research", model: str | None = None, effort: str | None = None, max_tokens: int | None = None,
-                 tools: list[dict] | None = None, tool_choice: dict | None = None, output_schema: dict | None = None, cache: bool = True,
-                 purpose: str = "chat") -> AsyncIterator[str | Completion]:
+async def stream(
+    *,
+    user_id: uuid.UUID,
+    messages: list[dict],
+    system: str | list[dict] | None = None,
+    project_id: uuid.UUID | None = None,
+    skill_id: str | None = None,
+    tier: Tier = "research",
+    model: str | None = None,
+    effort: str | None = None,
+    max_tokens: int | None = None,
+    tools: list[dict] | None = None,
+    tool_choice: dict | None = None,
+    output_schema: dict | None = None,
+    cache: bool = True,
+    purpose: str = "chat",
+) -> AsyncIterator[str | Completion]:
     """Yield text as it is written, then one Completion.
 
     Raises AIError before anything is sent (no key, no allowance, too many requests) or when the request fails.
@@ -137,13 +185,27 @@ async def stream(*, user_id: uuid.UUID, messages: list[dict], system: str | list
         size = _size([system, tools, messages])
         in_rate, out_rate, _ = info.rates(size)
         record_id, limit = await usage.reserve(
-            session, user_id=user_id, project_id=project_id, skill_id=skill_id, model=chosen, purpose=purpose, input_cost=size * in_rate * Decimal("1.25") / 1_000_000,
-            output_rate=out_rate / 1_000_000, max_tokens=max_tokens or s.ai_max_output_tokens, min_tokens=min(MIN_OUTPUT[tier], max_tokens or 10**9))
+            session,
+            user_id=user_id,
+            project_id=project_id,
+            skill_id=skill_id,
+            model=chosen,
+            purpose=purpose,
+            input_cost=size * in_rate * Decimal("1.25") / 1_000_000,
+            output_rate=out_rate / 1_000_000,
+            max_tokens=max_tokens or s.ai_max_output_tokens,
+            min_tokens=min(MIN_OUTPUT[tier], max_tokens or 10**9),
+        )
 
     config: dict[str, Any] = {"effort": effort or getattr(s, f"ai_effort_{tier}")}
     if output_schema:
         config["format"] = {"type": "json_schema", "schema": output_schema}
-    params: dict[str, Any] = {"model": chosen, "max_tokens": limit, "messages": messages, "output_config": config}
+    params: dict[str, Any] = {
+        "model": chosen,
+        "max_tokens": limit,
+        "messages": messages,
+        "output_config": config,
+    }
     if system:
         params["system"] = system
     if tools:
@@ -171,15 +233,26 @@ async def stream(*, user_id: uuid.UUID, messages: list[dict], system: str | list
         if message.stop_reason == "refusal":
             status = "refused"
             details = getattr(message, "stop_details", None)
-            raise Refused("The AI service declined this request for safety reasons. Try rewording it, or describe the academic purpose.",
-                          {"category": getattr(details, "category", None)})
+            raise Refused(
+                "The AI service declined this request for safety reasons. Try rewording it, or describe the academic purpose.",
+                {"category": getattr(details, "category", None)},
+            )
         if message.stop_reason == "schema_enforcement_failed":
-            raise AIError("The AI service returned an answer in the wrong shape. Please try again.", code="ai_bad_output")
+            raise AIError(
+                "The AI service returned an answer in the wrong shape. Please try again.",
+                code="ai_bad_output",
+            )
         status = "ok"
     except Exception as exc:
         error = _failure(exc)
         if error is not exc:
-            log.warning("claude request failed: %s request_id=%s error=%s", error.code, request_id, type(exc).__name__, exc_info=not isinstance(exc, anthropic.APIError))
+            log.warning(
+                "claude request failed: %s request_id=%s error=%s",
+                error.code,
+                request_id,
+                type(exc).__name__,
+                exc_info=not isinstance(exc, anthropic.APIError),
+            )
         raise error from exc
     finally:  # also when the caller stops listening
         done = asyncio.ensure_future(_settle(record_id, chosen, message, status, request_id, error))
@@ -191,9 +264,20 @@ async def stream(*, user_id: uuid.UUID, messages: list[dict], system: str | list
         try:
             data = json.loads(text)
         except ValueError as exc:
-            raise AIError("The AI service returned an answer in the wrong shape. Please try again.", code="ai_bad_output") from exc
-    yield Completion(text=text, stop_reason=message.stop_reason, model=message.model, tokens=tokens, cost_usd=spent, request_id=request_id,
-                     content=list(message.content), data=data)
+            raise AIError(
+                "The AI service returned an answer in the wrong shape. Please try again.",
+                code="ai_bad_output",
+            ) from exc
+    yield Completion(
+        text=text,
+        stop_reason=message.stop_reason,
+        model=message.model,
+        tokens=tokens,
+        cost_usd=spent,
+        request_id=request_id,
+        content=list(message.content),
+        data=data,
+    )
 
 
 async def complete(**kwargs: Any) -> Completion:
