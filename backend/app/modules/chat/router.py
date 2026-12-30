@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 from __future__ import annotations
 
 import re
@@ -15,13 +16,27 @@ from app.security import audit
 
 from . import service
 from .models import Conversation, ConversationFile, Message
-from .schemas import ConversationCreate, ConversationList, ConversationOut, ConversationUpdate, MessageCreate, MessageList, Saved
+from .schemas import (
+    ConversationCreate,
+    ConversationList,
+    ConversationOut,
+    ConversationUpdate,
+    MessageCreate,
+    MessageList,
+    Saved,
+)
 
 router = APIRouter(prefix="/conversations", tags=["chat"])
 
 
 @router.get("", response_model=ConversationList)
-async def list_conversations(user: CurrentUser, session: SessionDep, page: PageDep, q: str | None = Query(None, max_length=200), project_id: uuid.UUID | None = None):
+async def list_conversations(
+    user: CurrentUser,
+    session: SessionDep,
+    page: PageDep,
+    q: str | None = Query(None, max_length=200),
+    project_id: uuid.UUID | None = None,
+):
     """Newest first. `q` looks in titles and messages."""
     items, total = await service.search(session, user, q, project_id, page.limit, page.offset)
     return {"items": items, "total": total}
@@ -32,7 +47,13 @@ async def create_conversation(body: ConversationCreate, user: PremiumUser, sessi
     await service.check_choice(session, body.skill_ids, body.discipline)
     if body.project_id:
         await get_project_for(user, body.project_id, session)
-    c = Conversation(id=uuid.uuid4(), user_id=user.id, last_message_at=service.now(), **body.model_dump(exclude={"title"}), title=body.title or "New conversation")
+    c = Conversation(
+        id=uuid.uuid4(),
+        user_id=user.id,
+        last_message_at=service.now(),
+        **body.model_dump(exclude={"title"}),
+        title=body.title or "New conversation",
+    )
     session.add(c)
     await session.commit()
     await session.refresh(c)
@@ -45,7 +66,9 @@ async def get_conversation(conversation_id: uuid.UUID, user: CurrentUser, sessio
 
 
 @router.patch("/{conversation_id}", response_model=ConversationOut)
-async def update_conversation(conversation_id: uuid.UUID, body: ConversationUpdate, user: CurrentUser, session: SessionDep):
+async def update_conversation(
+    conversation_id: uuid.UUID, body: ConversationUpdate, user: CurrentUser, session: SessionDep
+):
     """Rename, move to a project (null takes it out), or change the settings for later messages."""
     c = await service.owned(session, user, conversation_id)
     given = body.model_dump(exclude_unset=True)
@@ -72,22 +95,49 @@ async def delete_conversation(conversation_id: uuid.UUID, user: CurrentUser, ses
 
 
 @router.get("/{conversation_id}/messages", response_model=MessageList)
-async def list_messages(conversation_id: uuid.UUID, user: CurrentUser, session: SessionDep, limit: int = Query(200, ge=1, le=500), offset: int = Query(0, ge=0)):
+async def list_messages(
+    conversation_id: uuid.UUID,
+    user: CurrentUser,
+    session: SessionDep,
+    limit: int = Query(200, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+):
     """Oldest first."""
     await service.owned(session, user, conversation_id)
     where = Message.conversation_id == conversation_id
-    rows = list(await session.scalars(select(Message).where(where).order_by(Message.position).limit(limit).offset(offset)))
-    return {"items": await service.messages_out(session, rows), "total": await session.scalar(select(func.count()).select_from(Message).where(where))}
+    rows = list(
+        await session.scalars(
+            select(Message).where(where).order_by(Message.position).limit(limit).offset(offset)
+        )
+    )
+    return {
+        "items": await service.messages_out(session, rows),
+        "total": await session.scalar(select(func.count()).select_from(Message).where(where)),
+    }
 
 
-@router.post("/{conversation_id}/messages", responses={200: {"content": {"text/event-stream": {}}, "description": "Events: start, route, tool, delta, then done or error"}})
-async def send_message(conversation_id: uuid.UUID, body: MessageCreate, user: PremiumUser, session: SessionDep):
+@router.post(
+    "/{conversation_id}/messages",
+    responses={
+        200: {
+            "content": {"text/event-stream": {}},
+            "description": "Events: start, route, tool, delta, then done or error",
+        }
+    },
+)
+async def send_message(
+    conversation_id: uuid.UUID, body: MessageCreate, user: PremiumUser, session: SessionDep
+):
     """Ask the assistant. The answer comes as server-sent events and is stored even when the connection is closed.
 
     What can be refused beforehand (no key, no allowance, a running answer, missing consent) is an ordinary JSON error."""
     question_id, answer_id, turn = await service.begin(session, user, conversation_id, body)
     queue = service.start(user, answer_id, turn)
-    return StreamingResponse(service.follow(question_id, answer_id, queue), media_type="text/event-stream", headers={"X-Accel-Buffering": "no", "Cache-Control": "no-cache, no-transform"})
+    return StreamingResponse(
+        service.follow(question_id, answer_id, queue),
+        media_type="text/event-stream",
+        headers={"X-Accel-Buffering": "no", "Cache-Control": "no-cache, no-transform"},
+    )
 
 
 @router.post("/{conversation_id}/stop")
@@ -98,10 +148,16 @@ async def stop_answer(conversation_id: uuid.UUID, user: CurrentUser, session: Se
 
 
 @router.post("/{conversation_id}/messages/{message_id}/save", response_model=Saved)
-async def save_answer(conversation_id: uuid.UUID, message_id: uuid.UUID, user: CurrentUser, session: SessionDep):
+async def save_answer(
+    conversation_id: uuid.UUID, message_id: uuid.UUID, user: CurrentUser, session: SessionDep
+):
     """Save an answer among the findings of the conversation's project."""
     c = await service.owned(session, user, conversation_id)
-    m = await session.scalar(select(Message).where(Message.id == message_id, Message.conversation_id == c.id, Message.role == "assistant"))
+    m = await session.scalar(
+        select(Message).where(
+            Message.id == message_id, Message.conversation_id == c.id, Message.role == "assistant"
+        )
+    )
     if m is None:
         raise NotFound("Message")
     if m.status not in ("complete", "stopped") or not m.content:
@@ -115,13 +171,23 @@ async def save_answer(conversation_id: uuid.UUID, message_id: uuid.UUID, user: C
 
 def _download(data: bytes, name: str, media: str) -> Response:
     plain = re.sub(r"[^\w.\- ]", "_", name, flags=re.ASCII)
-    return Response(data, media_type=media, headers={"Content-Disposition": f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name)}"})
+    return Response(
+        data,
+        media_type=media,
+        headers={"Content-Disposition": f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name)}"},
+    )
 
 
 @router.get("/{conversation_id}/files/{file_id}")
-async def download_file(conversation_id: uuid.UUID, file_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> Response:
+async def download_file(
+    conversation_id: uuid.UUID, file_id: uuid.UUID, user: CurrentUser, session: SessionDep
+) -> Response:
     await service.owned(session, user, conversation_id)
-    f = await session.scalar(select(ConversationFile).where(ConversationFile.id == file_id, ConversationFile.conversation_id == conversation_id).options(undefer(ConversationFile.data)))
+    f = await session.scalar(
+        select(ConversationFile)
+        .where(ConversationFile.id == file_id, ConversationFile.conversation_id == conversation_id)
+        .options(undefer(ConversationFile.data))
+    )
     if f is None:
         raise NotFound("File")
     return _download(f.data, f.path.rsplit("/", 1)[-1], "application/octet-stream")
@@ -131,5 +197,13 @@ async def download_file(conversation_id: uuid.UUID, file_id: uuid.UUID, user: Cu
 async def export_conversation(conversation_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> Response:
     """The whole conversation as Markdown, with the state of each reference."""
     c = await service.owned(session, user, conversation_id)
-    rows = list(await session.scalars(select(Message).where(Message.conversation_id == c.id).order_by(Message.position)))
-    return _download(service.export_markdown(c, await service.messages_out(session, rows)).encode(), f"{c.title[:80]}.md", "text/markdown; charset=utf-8")
+    rows = list(
+        await session.scalars(
+            select(Message).where(Message.conversation_id == c.id).order_by(Message.position)
+        )
+    )
+    return _download(
+        service.export_markdown(c, await service.messages_out(session, rows)).encode(),
+        f"{c.title[:80]}.md",
+        "text/markdown; charset=utf-8",
+    )

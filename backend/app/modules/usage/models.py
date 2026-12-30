@@ -15,7 +15,10 @@ class UsageRecord(UUIDPk, Timestamps, Base):
     """One request to Claude. Written before the call (reserved) and settled after it."""
 
     __tablename__ = "usage_records"
-    __table_args__ = (Index("ix_usage_user_created", "user_id", "created_at"), Index("ix_usage_created", "created_at"))
+    __table_args__ = (
+        Index("ix_usage_user_created", "user_id", "created_at"),
+        Index("ix_usage_created", "created_at"),
+    )
 
     # Kept without its owner when an account is deleted, so that the accounts still add up.
     user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"))

@@ -1,3 +1,4 @@
+# ruff: noqa: E501
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends
@@ -29,6 +30,15 @@ class AIStatus(BaseModel):
 async def status(user: CurrentUser, session: AsyncSession = Depends(get_session)):
     """Whether the assistant can be used, and which models answer. The key itself is never shown or tested here."""
     on = ai_settings().configured
-    name = lambda m: {"id": m, "name": model_info(m).name}
-    return {"configured": on, "message": "The AI service is configured." if on else "The AI service is not configured yet. An administrator has to add a Claude API key.",
-            "research_model": name(await choose_model(session, "research")), "standard_model": name(await choose_model(session, "standard"))}
+
+    def name(model: str) -> dict[str, str]:
+        return {"id": model, "name": model_info(model).name}
+
+    return {
+        "configured": on,
+        "message": "The AI service is configured."
+        if on
+        else "The AI service is not configured yet. An administrator has to add a Claude API key.",
+        "research_model": name(await choose_model(session, "research")),
+        "standard_model": name(await choose_model(session, "standard")),
+    }

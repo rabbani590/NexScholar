@@ -1,4 +1,6 @@
+# ruff: noqa: E501
 """One turn of research work: route, gather context, let Claude work with the engine's tools, check, and return the result."""
+
 from __future__ import annotations
 
 import asyncio
@@ -74,7 +76,10 @@ class Event:
 @lru_cache
 def system_prompt() -> str:
     """The same for every user and turn, so it is read from the prompt cache. Nothing personal and no date goes in here."""
-    core = "\n\n".join((engine_root() / "core" / f"{n}.md").read_text(encoding="utf-8").strip() for n in ("principles", "academic-integrity", "output-standards"))
+    core = "\n\n".join(
+        (engine_root() / "core" / f"{n}.md").read_text(encoding="utf-8").strip()
+        for n in ("principles", "academic-integrity", "output-standards")
+    )
     return f"""You are the research assistant of NexScholar, a workspace for doctoral researchers, supervisors and research groups. You work with the PhD Research Intelligence engine: its skills say how a kind of research work is done, its discipline packs say what counts as good work in a field, and its tools compute, search and check.
 
 How to work here:
@@ -127,18 +132,24 @@ def _user_content(turn: Turn, names: dict[int, str]) -> str:
 def _brief(r: Route, turn: Turn) -> str:
     """Operator instructions for this turn: the skills and the field."""
     skills = [catalog.all_skills()[s] for s in r.skills]
-    out = [f"Today is {dt.datetime.now(dt.timezone.utc):%d %B %Y}."]
+    out = [f"Today is {dt.datetime.now(dt.UTC):%d %B %Y}."]
     if skills:
         out.append("Skills for this request, in working order: " + ", ".join(s.id for s in skills) + ".")
         out += [f'<skill id="{s.id}">\n{s.instructions}\n</skill>' for s in skills]
     else:
-        out.append("No skill was needed for this request. Answer briefly. If it does call for research work, say which kind and offer to start it.")
+        out.append(
+            "No skill was needed for this request. Answer briefly. If it does call for research work, say which kind and offer to start it."
+        )
     for d in r.disciplines:
-        out.append(f'<discipline id="{d}">\n{catalog.discipline_text(d, [s.number for s in skills])}\n</discipline>')
+        out.append(
+            f'<discipline id="{d}">\n{catalog.discipline_text(d, [s.number for s in skills])}\n</discipline>'
+        )
     if len(r.disciplines) > 1:
         out.append("The work crosses two fields. Say which one sets the standard of proof.")
     if not turn.online:
-        out.append("The researcher has turned off look-ups in outside services for this request. Searches and DOI checks will fail. Say so where it matters; do not try them.")
+        out.append(
+            "The researcher has turned off look-ups in outside services for this request. Searches and DOI checks will fail. Say so where it matters; do not try them."
+        )
     return "\n\n".join(out)
 
 
@@ -159,7 +170,9 @@ def _as_source(tool: str, text: str, written: set[str]) -> str:
     """What a tool result adds to the material an answer may cite."""
     if tool in ("read_engine_file", "write_workspace_file"):
         return ""
-    if tool in ("search_academic_papers", "get_paper_metadata") or (tool == "verify_doi" and '"status":"verified"' in text.replace(" ", "")):
+    if tool in ("search_academic_papers", "get_paper_metadata") or (
+        tool == "verify_doi" and '"status":"verified"' in text.replace(" ", "")
+    ):
         return text
     low = text.casefold()
     for d in written:
@@ -170,15 +183,34 @@ def _as_source(tool: str, text: str, written: set[str]) -> str:
 async def run(turn: Turn) -> AsyncIterator[Event]:
     """Yields one route event, then tool and delta events, then one result. Raises AIError when the turn fails."""
     s, res = ai_settings(), Result()
-    res.route = r = await route(turn.text, user_id=turn.user_id, project_id=turn.project_id, chosen=turn.skill_ids, disabled=turn.disabled, discipline=turn.discipline,
-                                project_domain=(turn.project or {}).get("domain", ""), previous=turn.previous, recent=[m["content"] for m in turn.history if m["role"] == "user"],
-                                files=[a.name for a in turn.attachments if a.new])
+    res.route = r = await route(
+        turn.text,
+        user_id=turn.user_id,
+        project_id=turn.project_id,
+        chosen=turn.skill_ids,
+        disabled=turn.disabled,
+        discipline=turn.discipline,
+        project_domain=(turn.project or {}).get("domain", ""),
+        previous=turn.previous,
+        recent=[m["content"] for m in turn.history if m["role"] == "user"],
+        files=[a.name for a in turn.attachments if a.new],
+    )
     everything = catalog.all_skills()
-    yield Event("route", {"skills": [{"id": i, "name": everything[i].name} for i in r.skills], "disciplines": [{"id": d, "name": catalog.disciplines()[d]["name"]} for d in r.disciplines],
-                          "mode": r.mode, "reason": r.reason, "tier": r.tier, "literature": r.literature})
+    yield Event(
+        "route",
+        {
+            "skills": [{"id": i, "name": everything[i].name} for i in r.skills],
+            "disciplines": [{"id": d, "name": catalog.disciplines()[d]["name"]} for d in r.disciplines],
+            "mode": r.mode,
+            "reason": r.reason,
+            "tier": r.tier,
+            "literature": r.literature,
+        },
+    )
 
     async with engine.EngineSession(online=turn.online) as eng:
-        await eng.start()
+        if not engine.tool_specs():
+            await eng.start()
         for path, data in turn.files:
             eng.restore(path, data)
         names = {}
@@ -195,8 +227,14 @@ async def run(turn: Turn) -> AsyncIterator[Event]:
         # The skills follow the user's message as a system message: they carry the application's authority, and the cached start of the prompt stays the same.
         history = [dict(m) for m in turn.history]
         if history:  # the next turn starts with the same history and reads it from the cache
-            history[-1]["content"] = [{"type": "text", "text": history[-1]["content"], "cache_control": {"type": "ephemeral"}}]
-        messages: list[dict] = [*history, {"role": "user", "content": user}, {"role": "system", "content": _brief(r, turn)}]
+            history[-1]["content"] = [
+                {"type": "text", "text": history[-1]["content"], "cache_control": {"type": "ephemeral"}}
+            ]
+        messages: list[dict] = [
+            *history,
+            {"role": "user", "content": user},
+            {"role": "system", "content": _brief(r, turn)},
+        ]
         seen = [turn.earlier_sources, user, *(m["content"] for m in turn.history if m["role"] == "user")]
         skill, rounds = (r.skills[0] if r.skills else None), 0
 
@@ -205,8 +243,17 @@ async def run(turn: Turn) -> AsyncIterator[Event]:
             final = rounds >= s.ai_max_tool_rounds
             reply = None
             started = False
-            async for item in gateway.stream(user_id=turn.user_id, project_id=turn.project_id, skill_id=skill, tier=r.tier, model=turn.model, system=system, messages=messages, tools=tools,
-                                             tool_choice={"type": "none"} if final else None):
+            async for item in gateway.stream(
+                user_id=turn.user_id,
+                project_id=turn.project_id,
+                skill_id=skill,
+                tier=r.tier,
+                model=turn.model,
+                system=system,
+                messages=messages,
+                tools=tools,
+                tool_choice={"type": "none"} if final else None,
+            ):
                 if isinstance(item, gateway.Completion):
                     reply = item
                     continue
@@ -225,25 +272,49 @@ async def run(turn: Turn) -> AsyncIterator[Event]:
             rounds += 1
             messages.append({"role": "assistant", "content": reply.content})
             for t in reply.tool_uses:
-                yield Event("tool", {"id": t.id, "name": t.name, "title": engine.tool_title(t.name), "status": "started", "summary": ""})
+                yield Event(
+                    "tool",
+                    {
+                        "id": t.id,
+                        "name": t.name,
+                        "title": engine.tool_title(t.name),
+                        "status": "started",
+                        "summary": "",
+                    },
+                )
 
             async def work(t):
                 return t, *await eng.call(t.name, dict(t.input))
 
+            if not all(engine.is_local(t.name) for t in reply.tool_uses):
+                await eng.start()
             written.update(citations.dois(json.dumps([dict(t.input) for t in reply.tool_uses])))
             blocks, tasks = {}, [asyncio.ensure_future(work(t)) for t in reply.tool_uses]
             for next_done in asyncio.as_completed(tasks):
                 t, text, ok = await next_done
-                blocks[t.id] = {"type": "tool_result", "tool_use_id": t.id, "content": text, **({} if ok else {"is_error": True})}
+                blocks[t.id] = {
+                    "type": "tool_result",
+                    "tool_use_id": t.id,
+                    "content": text,
+                    **({} if ok else {"is_error": True}),
+                }
                 if ok:
                     seen.append(_as_source(t.name, text, written))
-                info = {"id": t.id, "name": t.name, "title": engine.tool_title(t.name), "status": "completed" if ok else "failed", "summary": _summary(t.name, dict(t.input), text, ok)}
+                info = {
+                    "id": t.id,
+                    "name": t.name,
+                    "title": engine.tool_title(t.name),
+                    "status": "completed" if ok else "failed",
+                    "summary": _summary(t.name, dict(t.input), text, ok),
+                }
                 res.tools.append(info)
                 yield Event("tool", info)
             messages.append({"role": "user", "content": [blocks[t.id] for t in reply.tool_uses]})
 
         if not res.text.strip():
-            raise AIError("The assistant finished without an answer. Please try again.", code="ai_empty_answer")
+            raise AIError(
+                "The assistant finished without an answer. Please try again.", code="ai_empty_answer"
+            )
         res.sources = "\n".join(seen)
         try:
             res.citations, res.warnings = await citations.check(res.text, res.sources, eng)

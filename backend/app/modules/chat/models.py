@@ -16,9 +16,13 @@ class Conversation(UUIDPk, Timestamps, Base):
     __table_args__ = (Index(None, "user_id", "last_message_at"),)
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    project_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"), index=True)
+    project_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("projects.id", ondelete="SET NULL"), index=True
+    )
     title: Mapped[str] = mapped_column(String(200), default="New conversation")
-    skill_ids: Mapped[list] = mapped_column(default=list, server_default="[]")  # empty: chosen for each message
+    skill_ids: Mapped[list] = mapped_column(
+        default=list, server_default="[]"
+    )  # empty: chosen for each message
     discipline: Mapped[str | None] = mapped_column(String(64))
     external_lookups: Mapped[bool] = mapped_column(default=True, server_default="true")
     documents_consent_at: Mapped[datetime | None]  # when the owner agreed that attached files go to Claude
@@ -27,9 +31,11 @@ class Conversation(UUIDPk, Timestamps, Base):
 
 class Message(UUIDPk, Timestamps, Base):
     __tablename__ = "messages"
-    __table_args__ = (CheckConstraint("role in ('user','assistant')", name="role"),
-                      CheckConstraint("status in ('complete','running','stopping','stopped','failed')", name="status"),
-                      Index(None, "conversation_id", "position"))
+    __table_args__ = (
+        CheckConstraint("role in ('user','assistant')", name="role"),
+        CheckConstraint("status in ('complete','running','stopping','stopped','failed')", name="status"),
+        Index(None, "conversation_id", "position"),
+    )
 
     conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"))
     position: Mapped[int]
@@ -45,7 +51,9 @@ class Message(UUIDPk, Timestamps, Base):
     model: Mapped[str | None] = mapped_column(String(64))
     error: Mapped[dict | None]
     finding_id: Mapped[uuid.UUID | None]  # where the answer was saved in the project
-    sources: Mapped[str] = mapped_column(Text, default="", deferred=True)  # what was looked up, for later citation checks
+    sources: Mapped[str] = mapped_column(
+        Text, default="", deferred=True
+    )  # what was looked up, for later citation checks
 
 
 class ConversationFile(UUIDPk, Timestamps, Base):
@@ -53,7 +61,9 @@ class ConversationFile(UUIDPk, Timestamps, Base):
 
     __tablename__ = "conversation_files"
 
-    conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), index=True)
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("conversations.id", ondelete="CASCADE"), index=True
+    )
     message_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("messages.id", ondelete="CASCADE"), index=True)
     path: Mapped[str] = mapped_column(String(300))
     size: Mapped[int]

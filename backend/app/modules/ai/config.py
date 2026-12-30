@@ -1,8 +1,9 @@
+# ruff: noqa: E501
 """Settings of the AI modules, and the table of models with their prices.
 
-Read from the environment, apart from the core settings, so these modules can be
-configured (and tested) on their own.
+The key itself, the default budget and the engine's path are core settings (`app.config`).
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -10,7 +11,6 @@ from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.config import settings
@@ -19,7 +19,6 @@ from app.config import settings
 class AISettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    anthropic_api_key: SecretStr | None = None
     # Research answers, tool use and writing.
     ai_model_research: str = "claude-opus-5-6"
     # Turns the router judges simple (a definition, a short rewording). Set it to the research model to turn routing off.
@@ -33,7 +32,7 @@ class AISettings(BaseSettings):
     ai_request_timeout_seconds: float = 600
     ai_max_tool_rounds: int = 16
 
-    ai_monthly_budget_usd: Decimal = Decimal("30")
+    ai_monthly_budget_usd: Decimal = Decimal(str(settings.ai_monthly_budget_usd))
     ai_alert_thresholds: str = "50,80,100"
     ai_calls_per_minute: int = 60
     ai_concurrent_turns: int = 3
@@ -46,7 +45,7 @@ class AISettings(BaseSettings):
 
     @property
     def configured(self) -> bool:
-        return bool(self.anthropic_api_key and self.anthropic_api_key.get_secret_value().strip())
+        return bool(settings.anthropic_api_key.strip())
 
     @property
     def thresholds(self) -> list[int]:
@@ -80,20 +79,39 @@ class ModelInfo:
 
 
 _D = Decimal
-MODELS: dict[str, ModelInfo] = {m.id: m for m in (
-    ModelInfo("claude-fable-5-2", "Claude Fable 5.2", _D("8"), _D("40"), _D("0.20")),
-    ModelInfo("claude-opus-5-6", "Claude Opus 5.6", _D("4"), _D("20"), _D("0.20")),
-    ModelInfo("claude-opus-5-5", "Claude Opus 5.5", _D("4"), _D("20"), _D("0.20")),
-    ModelInfo("claude-opus-5", "Claude Opus 5", _D("5"), _D("25"), _D("0.50")),
-    ModelInfo("claude-opus-4-8", "Claude Opus 4.8", _D("5"), _D("25"), _D("0.50")),
-    ModelInfo("claude-sonnet-5-6", "Claude Sonnet 5.6", _D("2"), _D("10"), _D("0.10")),
-    ModelInfo("claude-sonnet-5-5", "Claude Sonnet 5.5", _D("2"), _D("10"), _D("0.10")),
-    ModelInfo("claude-sonnet-5", "Claude Sonnet 5", _D("2"), _D("10"), _D("0.20")),
-    ModelInfo("claude-haiku-5-5", "Claude Haiku 5.5", _D("0.10"), _D("0.50"), _D("0.01"), fallbacks=False,
-              long_from=100_000, long_input=_D("0.50"), long_output=_D("2.50")),
-)}
+MODELS: dict[str, ModelInfo] = {
+    m.id: m
+    for m in (
+        ModelInfo("claude-fable-5-2", "Claude Fable 5.2", _D("8"), _D("40"), _D("0.20")),
+        ModelInfo("claude-opus-5-6", "Claude Opus 5.6", _D("4"), _D("20"), _D("0.20")),
+        ModelInfo("claude-opus-5-5", "Claude Opus 5.5", _D("4"), _D("20"), _D("0.20")),
+        ModelInfo("claude-opus-5", "Claude Opus 5", _D("5"), _D("25"), _D("0.50")),
+        ModelInfo("claude-opus-4-8", "Claude Opus 4.8", _D("5"), _D("25"), _D("0.50")),
+        ModelInfo("claude-sonnet-5-6", "Claude Sonnet 5.6", _D("2"), _D("10"), _D("0.10")),
+        ModelInfo("claude-sonnet-5-5", "Claude Sonnet 5.5", _D("2"), _D("10"), _D("0.10")),
+        ModelInfo("claude-sonnet-5", "Claude Sonnet 5", _D("2"), _D("10"), _D("0.20")),
+        ModelInfo(
+            "claude-haiku-5-5",
+            "Claude Haiku 5.5",
+            _D("0.10"),
+            _D("0.50"),
+            _D("0.01"),
+            fallbacks=False,
+            long_from=100_000,
+            long_input=_D("0.50"),
+            long_output=_D("2.50"),
+        ),
+    )
+}
 # Models this application may be configured to call. The rest are priced because a fallback may answer with them.
-SELECTABLE = ("claude-fable-5-2", "claude-opus-5-6", "claude-opus-5-5", "claude-sonnet-5-6", "claude-sonnet-5-5", "claude-haiku-5-5")
+SELECTABLE = (
+    "claude-fable-5-2",
+    "claude-opus-5-6",
+    "claude-opus-5-5",
+    "claude-sonnet-5-6",
+    "claude-sonnet-5-5",
+    "claude-haiku-5-5",
+)
 
 
 def model_info(model: str) -> ModelInfo:
@@ -107,4 +125,6 @@ def engine_root() -> Path:
     place = Path(settings.engine_path)
     if (place / "skills").is_dir() and (place / "disciplines").is_dir():
         return place.resolve()
-    raise RuntimeError(f"The research engine was not found in '{place}'. Set ENGINE_PATH to the folder that holds skills/ and disciplines/.")
+    raise RuntimeError(
+        f"The research engine was not found in '{place}'. Set ENGINE_PATH to the folder that holds skills/ and disciplines/."
+    )

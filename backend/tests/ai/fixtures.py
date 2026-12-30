@@ -1,0 +1,25 @@
+import pytest
+
+from app.modules.ai import gateway
+
+from .fake_claude import FakeClaude
+
+
+@pytest.fixture
+def claude(monkeypatch):
+    fake = FakeClaude()
+    monkeypatch.setattr(gateway, "get_client", lambda: fake.client)
+    # Other modules may be present in the integrated build; these tests use this area's own defaults.
+    monkeypatch.setattr(gateway, "_admin_models", _no_models)
+    monkeypatch.setattr("app.modules.usage.service.budget_for", _default_budget)
+    return fake
+
+
+async def _no_models(session):
+    return {}
+
+
+async def _default_budget(session, user_id):
+    from app.modules.ai.config import ai_settings
+
+    return ai_settings().ai_monthly_budget_usd
