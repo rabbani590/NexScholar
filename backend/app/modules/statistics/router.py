@@ -267,9 +267,7 @@ async def create_qualitative(body: QualitativeIn, user: PremiumUser, session: Se
     if body.project_id:
         await get_project_for(user, body.project_id, session, write=True)
     r = (
-        await run_engine(
-            "qualitative", {"action": "init", "args": {"title": body.title, "approach": body.approach}}
-        )
+        await run_engine("qualitative", {"action": "init", "args": {"title": body.title, "approach": body.approach}})
     ).result
     row = QualitativeProject(
         owner_id=user.id,
@@ -285,14 +283,10 @@ async def create_qualitative(body: QualitativeIn, user: PremiumUser, session: Se
 
 
 @router.get("/qualitative")
-async def list_qualitative(
-    user: CurrentUser, session: SessionDep, page: PageDep, project_id: uuid.UUID | None = None
-):
+async def list_qualitative(user: CurrentUser, session: SessionDep, page: PageDep, project_id: uuid.UUID | None = None):
     if project_id:
         await get_project_for(user, project_id, session)
-    where = (
-        QualitativeProject.project_id == project_id if project_id else QualitativeProject.owner_id == user.id
-    )
+    where = QualitativeProject.project_id == project_id if project_id else QualitativeProject.owner_id == user.id
     rows = await session.scalars(
         select(QualitativeProject)
         .where(where)
@@ -326,7 +320,7 @@ async def delete_qualitative(item_id: uuid.UUID, user: CurrentUser, session: Ses
 
 @router.post("/qualitative/{item_id}/transcripts", status_code=201, dependencies=[heavy])
 async def add_transcripts(item_id: uuid.UUID, body: TranscriptsIn, user: PremiumUser, session: SessionDep):
-    """Add uploaded transcripts. Possible names and contact details are counted so that they can be replaced first."""  # noqa: E501
+    """Add uploaded transcripts. Possible names and contact details are counted so that they can be replaced first."""
     await _qual(session, user, item_id, write=True)
     named = documents.named_files(await documents.get_documents(session, user, body.document_ids))
     files = {n: await documents.get_bytes(d) for n, d in named.items()}
@@ -353,9 +347,7 @@ async def show_transcript(
 @router.post("/qualitative/{item_id}/codes", status_code=201, dependencies=[heavy])
 async def set_code(item_id: uuid.UUID, body: CodeIn, user: PremiumUser, session: SessionDep):
     data = body.model_dump(exclude_none=True, exclude={"reason"})
-    return await _change(
-        session, user, item_id, "codebook_set", {"data": data, "by": user.name, "reason": body.reason}
-    )
+    return await _change(session, user, item_id, "codebook_set", {"data": data, "by": user.name, "reason": body.reason})
 
 
 @router.post(
@@ -369,9 +361,7 @@ async def add_coding(item_id: uuid.UUID, body: CodingIn, user: PremiumUser, sess
 
 
 @router.post("/qualitative/{item_id}/codings/{coding}/review")
-async def review_coding(
-    item_id: uuid.UUID, coding: str, body: ReviewIn, user: PremiumUser, session: SessionDep
-):
+async def review_coding(item_id: uuid.UUID, coding: str, body: ReviewIn, user: PremiumUser, session: SessionDep):
     return await _change(
         session,
         user,
@@ -383,14 +373,10 @@ async def review_coding(
 
 @router.post("/qualitative/{item_id}/themes", status_code=201, dependencies=[heavy])
 async def set_theme(item_id: uuid.UUID, body: ThemeIn, user: PremiumUser, session: SessionDep):
-    return await _change(
-        session, user, item_id, "theme", {"data": body.model_dump(exclude_none=True), "by": user.name}
-    )
+    return await _change(session, user, item_id, "theme", {"data": body.model_dump(exclude_none=True), "by": user.name})
 
 
 @router.post("/qualitative/{item_id}/content-analysis", dependencies=[heavy])
 async def content_analysis(item_id: uuid.UUID, body: ContentIn, user: PremiumUser, session: SessionDep):
     """Count words from a dictionary, codes, and codes that occur together."""
-    return await service.qualitative_step(
-        session, await _qual(session, user, item_id), "content", body.model_dump()
-    )
+    return await service.qualitative_step(session, await _qual(session, user, item_id), "content", body.model_dump())

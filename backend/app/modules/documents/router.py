@@ -76,9 +76,7 @@ class DocumentPatch(BaseModel):
 class AnalyseIn(BaseModel):
     kind: Literal["auto", "paper", "dataset", "summary"] = "auto"
     sheet: str | None = Field(None, max_length=100)
-    ai_consent: bool = Field(
-        False, description="Needed for kind=summary: the text is sent to Anthropic's Claude API."
-    )
+    ai_consent: bool = Field(False, description="Needed for kind=summary: the text is sent to Anthropic's Claude API.")
 
 
 class ReprocessIn(BaseModel):
@@ -90,7 +88,7 @@ class CompareIn(BaseModel):
     document_ids: list[uuid.UUID] = Field(min_length=2, max_length=20)
     mode: Literal["papers", "text"] = Field(
         "papers",
-        description="papers: designs, samples, results side by side. text: what changed between two versions.",  # noqa: E501
+        description="papers: designs, samples, results side by side. text: what changed between two versions.",
     )
 
 
@@ -101,7 +99,7 @@ class BatchIn(BaseModel):
 def attachment(name: str) -> dict:
     ascii_name = name.encode("ascii", "ignore").decode().replace('"', "").replace("\\", "") or "file"
     return {
-        "Content-Disposition": f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name, safe='')}",  # noqa: E501
+        "Content-Disposition": f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name, safe='')}",
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "private, no-store",
     }
@@ -130,7 +128,7 @@ async def upload(
     ocr: Annotated[Ocr, Form()] = "auto",
     language: Annotated[Language, Form()] = "eng",
 ):
-    """Store a file and read it in the background. Poll GET /documents/{id} until status is ready or failed."""  # noqa: E501
+    """Store a file and read it in the background. Poll GET /documents/{id} until status is ready or failed."""
     doc = await service.create(session, user, file.filename, await _read(file), project_id)
     await session.commit()
     await session.refresh(doc)
@@ -183,9 +181,7 @@ async def list_documents(
     else:
         where = [Document.owner_id == user.id]
     if q:
-        where.append(
-            or_(Document.filename.icontains(q, autoescape=True), Document.title.icontains(q, autoescape=True))
-        )
+        where.append(or_(Document.filename.icontains(q, autoescape=True), Document.title.icontains(q, autoescape=True)))
     if status:
         where.append(Document.status == status)
     if ext:

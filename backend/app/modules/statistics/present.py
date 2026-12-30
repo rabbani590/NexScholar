@@ -157,13 +157,7 @@ def tables(res: dict) -> list[dict]:
 
 
 def _p(p) -> str:
-    return (
-        "p could not be computed"
-        if p is None
-        else "p < .001"
-        if p < 0.001
-        else "p = " + f"{p:.3f}".lstrip("0")
-    )
+    return "p could not be computed" if p is None else "p < .001" if p < 0.001 else "p = " + f"{p:.3f}".lstrip("0")
 
 
 def _n(v) -> str:
@@ -180,7 +174,7 @@ def _verdict(p, alpha, yes: str, no: str) -> str:
     return (
         f"{yes} ({_p(p)}, below the chosen level of {alpha:g})."
         if p < alpha
-        else f"{no} ({_p(p)}, not below the chosen level of {alpha:g}). This is not evidence that there is no effect."  # noqa: E501
+        else f"{no} ({_p(p)}, not below the chosen level of {alpha:g}). This is not evidence that there is no effect."
     )
 
 
@@ -193,14 +187,17 @@ def interpretation(test: str, res: dict, params: dict) -> list[str]:
         ]
     if test == "correlation_matrix":
         hit = [x for x in res["pairs"] if x["p_holm"] is not None and x["p_holm"] < a]
-        return [
-            f"{len(hit)} of {len(res['pairs'])} pairs are related after correction for the number of pairs, at the level {a:g}."  # noqa: E501
-        ] + [f"{x['x']} and {x['y']}: r = {_n(x['r'])}, corrected {_p(x['p_holm'])}." for x in hit[:10]]
+        return (
+            [
+                f"{len(hit)} of {len(res['pairs'])} pairs are related after correction for the number of pairs, at the level {a:g}."  # noqa: E501
+            ]
+            + [f"{x['x']} and {x['y']}: r = {_n(x['r'])}, corrected {_p(x['p_holm'])}." for x in hit[:10]]
+        )
     if test == "meta_analysis":
         q = res["pooled"]
         back = q.get("back_transformed") or {"estimate": q["estimate"], "ci": q["ci"]}
         out.append(
-            f"Across {res['k']} studies the pooled estimate is {_n(back['estimate'])} ({_ci(back['ci'], level)})."  # noqa: E501
+            f"Across {res['k']} studies the pooled estimate is {_n(back['estimate'])} ({_ci(back['ci'], level)})."
         )
         out.append(
             _verdict(
@@ -273,7 +270,7 @@ def interpretation(test: str, res: dict, params: dict) -> list[str]:
     for k, v in (res.get("effect_size") or {}).items():
         if isinstance(v, int | float):
             out.append(
-                f"Effect size, {label(k).lower()}: {_n(v)}. Judge its importance against earlier work in your field."  # noqa: E501
+                f"Effect size, {label(k).lower()}: {_n(v)}. Judge its importance against earlier work in your field."
             )
             break
     if (m := res.get("model")) and isinstance(m, dict) and "p" in m:
@@ -305,7 +302,7 @@ def interpretation(test: str, res: dict, params: dict) -> list[str]:
             else ("B", c.get("b"), c.get("ci"))
         )
         out.append(
-            f"{c['term']}: {kind} = {_n(est)} ({_ci(ci, level)}), {_p(c['p'])}, holding the other terms constant."  # noqa: E501
+            f"{c['term']}: {kind} = {_n(est)} ({_ci(ci, level)}), {_p(c['p'])}, holding the other terms constant."
         )
     for i in res.get("indirect") or []:
         lo, hi = i["ci"]
@@ -325,8 +322,7 @@ def interpretation(test: str, res: dict, params: dict) -> list[str]:
         ]
     if test == "kaplan_meier":
         out += [
-            f"{g}: median survival "
-            + (f"{_n(c['median'])}." if c["median"] is not None else "was not reached.")
+            f"{g}: median survival " + (f"{_n(c['median'])}." if c["median"] is not None else "was not reached.")
             for g, c in res["curves"].items()
         ]
     return out or ["See the tables. This analysis gives estimates and no single test."]

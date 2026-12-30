@@ -41,9 +41,7 @@ async def run(
     if spec is None:
         raise ResearchError("unknown_test", f"Unknown analysis '{test}'.", {"available": list(BY_ID)})
     if (document_id is None) == (data is None):
-        raise ResearchError(
-            "no_data", "Give either a dataset document or inline data. Results are never invented."
-        )
+        raise ResearchError("no_data", "Give either a dataset document or inline data. Results are never invented.")
     params = {k: v for k, v in params.items() if v not in (None, "", [])}
     _check_params(spec, params)
     name, files, args = None, {}, {"data": data}
@@ -173,9 +171,7 @@ async def _purge_user(session, user_id):
         session,
         [
             k
-            for f in await session.scalars(
-                select(StatisticsRun.figures).where(StatisticsRun.owner_id == user_id)
-            )
+            for f in await session.scalars(select(StatisticsRun.figures).where(StatisticsRun.owner_id == user_id))
             for k in _keys(f)
         ],
     )
@@ -183,9 +179,7 @@ async def _purge_user(session, user_id):
 
 @on_project_delete
 async def _purge_project(session, project_id):
-    for row in list(
-        await session.scalars(select(StatisticsRun).where(StatisticsRun.project_id == project_id))
-    ):
+    for row in list(await session.scalars(select(StatisticsRun).where(StatisticsRun.project_id == project_id))):
         await delete_run(session, row)
 
 

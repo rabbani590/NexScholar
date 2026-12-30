@@ -73,12 +73,8 @@ class ReportIn(BaseModel):
     sections: list[SectionIn] = Field(default=[], max_length=100)
     claims: list[ClaimIn] = Field(default=[], max_length=1000)
     run_ids: list[uuid.UUID] = Field(default=[], max_length=30, description="Statistical analyses to include")
-    document_ids: list[uuid.UUID] = Field(
-        default=[], max_length=50, description="Papers to list in a draft matrix"
-    )
-    paper_ids: list[uuid.UUID] = Field(
-        default=[], max_length=500, description="Saved papers for the reference list"
-    )
+    document_ids: list[uuid.UUID] = Field(default=[], max_length=50, description="Papers to list in a draft matrix")
+    paper_ids: list[uuid.UUID] = Field(default=[], max_length=500, description="Saved papers for the reference list")
     reference_style: Literal["apa", "ieee", "harvard", "mla", "chicago", "vancouver"] = "apa"
 
 
@@ -102,14 +98,10 @@ class ReportOut(ReportSummary):
 
 
 def _out(r: Report) -> ReportOut:
-    return ReportOut(
-        **{k: getattr(r, k) for k in ReportOut.model_fields if k != "formats"}, formats=sorted(r.files)
-    )
+    return ReportOut(**{k: getattr(r, k) for k in ReportOut.model_fields if k != "formats"}, formats=sorted(r.files))
 
 
-@router.post(
-    "", status_code=201, response_model=ReportOut, dependencies=[Depends(rate_limit("reports", 20, 60))]
-)
+@router.post("", status_code=201, response_model=ReportOut, dependencies=[Depends(rate_limit("reports", 20, 60))])
 async def create(body: ReportIn, user: PremiumUser, session: SessionDep):
     """A numeric result in a paragraph without a source is refused. Put it into claims with its source."""
     if len({c.id for c in body.claims}) < len(body.claims):
@@ -135,18 +127,12 @@ async def create(body: ReportIn, user: PremiumUser, session: SessionDep):
 
 
 @router.get("")
-async def list_reports(
-    user: CurrentUser, session: SessionDep, page: PageDep, project_id: uuid.UUID | None = None
-):
+async def list_reports(user: CurrentUser, session: SessionDep, page: PageDep, project_id: uuid.UUID | None = None):
     if project_id:
         await get_project_for(user, project_id, session)
     where = Report.project_id == project_id if project_id else Report.owner_id == user.id
     rows = await session.scalars(
-        select(Report)
-        .where(where)
-        .order_by(Report.created_at.desc(), Report.id)
-        .limit(page.limit)
-        .offset(page.offset)
+        select(Report).where(where).order_by(Report.created_at.desc(), Report.id).limit(page.limit).offset(page.offset)
     )
     return {
         "items": [ReportSummary.model_validate(r) for r in rows],

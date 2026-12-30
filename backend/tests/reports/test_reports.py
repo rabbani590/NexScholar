@@ -2,9 +2,10 @@ import io
 
 import docx
 import pypdfium2
-from documents import samples as s
 
+from app.errors import AppError
 from app.modules.reports import service
+from tests.documents import samples as s
 
 URL = "/api/v1/reports"
 DATA = {"g": ["a", "b"] * 15, "y": [i * 0.37 % 5 for i in range(30)]}
@@ -72,10 +73,7 @@ async def test_report_from_analysis_papers_and_references(make_client, session):
             and "Provenance" in whole
         )
     assert (
-        len(d.inline_shapes) == 1
-        and "/tmp" not in d.element.xml
-        and "/tmp" not in text
-        and "/tmp" not in j["markdown"]
+        len(d.inline_shapes) == 1 and "/tmp" not in d.element.xml and "/tmp" not in text and "/tmp" not in j["markdown"]
     )
 
 
@@ -97,9 +95,7 @@ async def test_number_without_a_source_is_refused(make_client):
     assert r.json()["error"]["code"] == "unsourced_evidence"
     j, files = await make(
         c,
-        sections=[
-            {"heading": "Results", "claims": ["C1"], "table": {"columns": ["a", "b"], "rows": [[1, None]]}}
-        ],
+        sections=[{"heading": "Results", "claims": ["C1"], "table": {"columns": ["a", "b"], "rows": [[1, None]]}}],
         claims=[
             {
                 "id": "C1",
@@ -127,8 +123,16 @@ async def test_ai_text_is_labelled(make_client):
     assert "AI-generated" not in pdf_text(files["pdf"])
 
 
-async def test_letters_without_a_pdf_font_are_reported(make_client):
+async def test_scripts_the_plain_pdf_cannot_print(make_client, monkeypatch):
     c = await make_client()
+    monkeypatch.setattr(service.thesis, "to_pdf", lambda t: b"%PDF shaped " + str(len(t.images)).encode())
+    _, files = await make(c, markdown="తెలుగు పరిశోధన")
+    assert files["pdf"].startswith(b"%PDF shaped") and files["docx"]
+
+    def no_font(_):
+        raise AppError(422, "pdf_characters_unsupported", "No font.")
+
+    monkeypatch.setattr(service.thesis, "to_pdf", no_font)
     r = (await c.post(URL, json={"title": "x", "markdown": "తెలుగు పరిశోధన"})).json()
     assert r["formats"] == ["docx"] and "Word" in r["pdf_problem"]
     assert (await c.get(f"{URL}/{r['id']}/download", params={"format": "pdf"})).status_code == 422

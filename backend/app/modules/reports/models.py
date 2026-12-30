@@ -13,13 +13,9 @@ class Report(UUIDPk, Timestamps, Base):
     __table_args__ = (Index(None, "owner_id", "created_at"),)
 
     owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    project_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("projects.id", ondelete="SET NULL"), index=True
-    )
+    project_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"), index=True)
     title: Mapped[str] = mapped_column(String(300))
-    kind: Mapped[str] = mapped_column(
-        String(20)
-    )  # evidence: claims checked for a source; document: text as given
+    kind: Mapped[str] = mapped_column(String(20))  # evidence: claims checked for a source; document: text as given
     origin: Mapped[str] = mapped_column(String(20))  # computation, researcher or ai
     markdown: Mapped[str] = mapped_column(Text)
     sources: Mapped[dict]  # ids of the runs, documents and papers it was built from

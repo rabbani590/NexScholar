@@ -1,7 +1,8 @@
-"""Reports as Word and PDF. Results go in with their source, and the engine refuses a numeric result that has none."""  # noqa: E501
+"""Reports as Word and PDF. Results go in with their source, and the engine refuses a numeric result that has none."""
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from typing import Literal
 
@@ -9,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import get_project_for
+from app.errors import AppError
 from app.lifecycle import on_project_delete, on_user_delete
 from app.modules.documents import service as documents
 from app.modules.documents.errors import ResearchError
@@ -16,6 +18,7 @@ from app.modules.documents.sandbox import EngineResult, run_engine
 from app.modules.documents.storage import new_key, storage
 from app.modules.literature import service as literature
 from app.modules.statistics import service as statistics
+from app.modules.thesis import export as thesis
 
 from .models import Report
 
@@ -26,6 +29,8 @@ async def render_markdown(title: str, markdown: str, fmt: Literal["docx", "pdf"]
     """Any Markdown text as a Word or PDF file. For other modules, such as the thesis export."""
     made = await run_engine("document", {"markdown": markdown, "title": title, "formats": [fmt]})
     if fmt == "pdf" and made.result["pdf_problem"]:
+        if data := await _other_scripts(title, markdown, {}):
+            return data
         raise ResearchError("pdf_not_possible", made.result["pdf_problem"])
     return made.files[f"report.{fmt}"]
 
@@ -51,9 +56,7 @@ async def _run_sections(run, n: int, files: dict) -> tuple[list[dict], list[dict
         }
         for i, a in enumerate(bad, 1)
     ]
-    claims += [
-        {"id": f"R{n}.L{i}", "type": "suggestion", "text": t} for i, t in enumerate(out["limitations"], 1)
-    ]
+    claims += [{"id": f"R{n}.L{i}", "type": "suggestion", "text": t} for i, t in enumerate(out["limitations"], 1)]
     sections = [{"heading": run.title, "claims": [c["id"] for c in claims]}]
     if run.figures:
         name = f"figure-{n}.png"
@@ -66,11 +69,7 @@ async def _run_sections(run, n: int, files: dict) -> tuple[list[dict], list[dict
                 "heading": f"{run.title}: {t['caption'][:1].lower()}{t['caption'][1:]}",
                 "table": {
                     "caption": t["caption"]
-                    + (
-                        f" (first {len(rows)} of {t['rows_total']} rows)"
-                        if t["rows_total"] > len(rows)
-                        else ""
-                    ),
+                    + (f" (first {len(rows)} of {t['rows_total']} rows)" if t["rows_total"] > len(rows) else ""),
                     "columns": t["columns"],
                     "rows": rows,
                 },
@@ -100,9 +99,7 @@ async def create(
     files: dict[str, bytes] = {}
     if markdown is not None:
         if sections or claims or run_ids or document_ids or paper_ids:
-            raise ResearchError(
-                "invalid_input", "Give either a finished text or the parts of an evidence report."
-            )
+            raise ResearchError("invalid_input", "Give either a finished text or the parts of an evidence report.")
         body = (AI_NOTE if origin == "ai" else "") + markdown
         if not markdown.lstrip().startswith("# "):
             body = f"# {title}\n\n{body}"
@@ -111,9 +108,7 @@ async def create(
             "document",
             [],
         )
-        warnings = [
-            {"problem": "A gap is left to complete", "excerpt": g} for g in made.result["to_complete"]
-        ]
+        warnings = [{"problem": "A gap is left to complete", "excerpt": g} for g in made.result["to_complete"]]
     else:
         kind, origin = "evidence", "computation" if run_ids and not sections else "researcher"
         spec = {"title": title, "sections": [dict(s) for s in sections], "not_checked": []}
@@ -157,16 +152,13 @@ async def create(
                 )
             spec["not_checked"] += [f"{f['file']} could not be read: {f['message']}" for f in failures]
         if paper_ids:
-            refs = [
-                literature.as_reference(p)
-                for p in await literature.collection(session, user, paper_ids, None)
-            ]
+            refs = [literature.as_reference(p) for p in await literature.collection(session, user, paper_ids, None)]
             spec["references"] = [
                 ("" if style not in ("ieee", "vancouver") else f"[{n}] ") + x["text"]
                 for n, x in enumerate(
-                    (
-                        await run_engine("references", {"action": "format", "items": refs, "style": style})
-                    ).result["items"],
+                    (await run_engine("references", {"action": "format", "items": refs, "style": style})).result[
+                        "items"
+                    ],
                     1,
                 )
             ]
@@ -183,9 +175,12 @@ async def create(
             spec["ledger"] = {"claims": ledger}
         made = await run_engine("report", {"spec": spec}, files)
         warnings = made.result["warnings"] + [
-            {"claim": c, "problem": "This claim is not used in the report"}
-            for c in made.result["unused_claims"]
+            {"claim": c, "problem": "This claim is not used in the report"} for c in made.result["unused_claims"]
         ]
+    if made.result.get("pdf_problem") and (
+        data := await _other_scripts(title, made.files["report.md"].decode(), files)
+    ):
+        made.files["report.pdf"], made.result["pdf_problem"] = data, None
     return await _save(
         session,
         user,
@@ -201,6 +196,21 @@ async def create(
             "papers": [str(i) for i in paper_ids],
         },
     )
+
+
+async def _other_scripts(title: str, markdown: str, images: dict[str, bytes]) -> bytes | None:
+    """A PDF from the thesis exporter, which can shape scripts such as Telugu or Arabic when the server has
+    their fonts. None if it cannot."""
+
+    def work() -> bytes | None:
+        body = markdown.removeprefix(f"# {title}\n")
+        doc = thesis.Thesis(title, "", "", "", [thesis.Section(title, thesis.parse(body))], images)
+        try:
+            return thesis.to_pdf(doc)
+        except AppError:  # no font for it
+            return None
+
+    return await asyncio.to_thread(work)
 
 
 async def _save(session, user, made: EngineResult, **fields) -> Report:
@@ -239,11 +249,7 @@ async def delete_report(session: AsyncSession, row: Report) -> None:
 async def _purge_user(session, user_id):
     documents.delete_files_after_commit(
         session,
-        [
-            k
-            for f in await session.scalars(select(Report.files).where(Report.owner_id == user_id))
-            for k in f.values()
-        ],
+        [k for f in await session.scalars(select(Report.files).where(Report.owner_id == user_id)) for k in f.values()],
     )
 
 

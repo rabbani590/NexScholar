@@ -1,4 +1,4 @@
-"""Documents: storing, reading, analysing and deleting. Other modules use get_text, get_file and storage_totals."""  # noqa: E501
+"""Documents: storing, reading, analysing and deleting. Other modules use get_text, get_file and storage_totals."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from .errors import ResearchError
 from .models import Document, DocumentAnalysis, DocumentContent
 from .sandbox import run_engine
 from .storage import new_key, storage
-from .validation import DATASETS, IMAGES, check  # noqa: F401 - DATASETS is used by other modules
+from .validation import DATASETS, IMAGES, check
 
 log = logging.getLogger("nexscholar.documents")
 STALE = timedelta(minutes=30)
@@ -61,9 +61,7 @@ async def get_content(session: AsyncSession, doc: Document) -> DocumentContent:
     if content is None:
         raise ResearchError(
             "not_ready",
-            "The document is still being read."
-            if doc.status == "processing"
-            else "The document could not be read.",
+            "The document is still being read." if doc.status == "processing" else "The document could not be read.",
             doc.error,
         )
     return content
@@ -98,16 +96,12 @@ async def create(
     """Check and store one upload. The caller commits, then schedules process()."""
     cfg = research_settings()
     if len(data) > cfg.max_upload_bytes:
-        raise ResearchError(
-            "file_too_large", f"The limit is {cfg.max_upload_bytes // 1024**2} MB for one file."
-        )
+        raise ResearchError("file_too_large", f"The limit is {cfg.max_upload_bytes // 1024**2} MB for one file.")
     if project_id:
         await get_project_for(user, project_id, session, write=True)
     name, ext = await asyncio.to_thread(check, filename, data)
     if (await storage_totals(session, user.id))["bytes"] + len(data) > cfg.storage_quota_mb * 1024**2:
-        raise ResearchError(
-            "quota_exceeded", "Your storage is full. Delete documents that you no longer need."
-        )
+        raise ResearchError("quota_exceeded", "Your storage is full. Delete documents that you no longer need.")
     key = new_key("documents", user.id, ext)
     await storage().put(key, data)
     doc = Document(
@@ -255,7 +249,7 @@ async def analyse(
     sheet: str | None = None,
     ai_consent: bool = False,
 ) -> DocumentAnalysis:
-    """Structured analysis by the research engine, or a summary by Claude when the user agreed to send the text."""  # noqa: E501
+    """Structured analysis by the research engine, or a summary by Claude when the user agreed to send the text."""
     if kind == "auto":
         kind = "dataset" if doc.ext in DATASETS else "paper"
     if kind == "dataset" and doc.ext not in DATASETS:
@@ -290,7 +284,7 @@ async def analyse(
 
 
 async def paper_records(session: AsyncSession, user, docs: list[Document]) -> tuple[list[dict], list[dict]]:
-    """The latest paper analysis of each document, made now where there is none. One bad file does not stop the rest."""  # noqa: E501
+    """The latest paper analysis of each document, made now where there is none. One bad file does not stop the rest."""
     records, failures = [], []
     for d in docs:
         row = await session.scalar(
@@ -303,9 +297,7 @@ async def paper_records(session: AsyncSession, user, docs: list[Document]) -> tu
             result = row.result if row else (await analyse(session, user, d, "paper")).result
             records.append({**result, "document_id": str(d.id)})
         except AppError as exc:
-            failures.append(
-                {"document_id": str(d.id), "file": d.filename, "code": exc.code, "message": exc.message}
-            )
+            failures.append({"document_id": str(d.id), "file": d.filename, "code": exc.code, "message": exc.message})
     return records, failures
 
 

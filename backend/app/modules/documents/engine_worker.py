@@ -270,9 +270,7 @@ def _figures(test, p, res, df, source):
             }
         ]
     if test in ("chi_square", "fisher"):
-        return [
-            {"kind": "bar", "x": p["x"], "group": p["y"], "title": f"Counts of {p['y']} by {p['x']}", **d}
-        ]
+        return [{"kind": "bar", "x": p["x"], "group": p["y"], "title": f"Counts of {p['y']} by {p['x']}", **d}]
     if test in ("t_one_sample", "shapiro"):
         return [{"kind": "histogram", "x": p["outcome"], "title": f"Distribution of {p['outcome']}", **d}]
     if test in ("linear_regression", "logistic_regression", "cox", "mixed", "moderation"):
@@ -288,9 +286,7 @@ def _figures(test, p, res, df, source):
                     **d,
                 }
             ]
-            if test == "linear_regression"
-            and len(p["predictors"]) == 1
-            and df[p["predictors"][0]].dtype.kind in "if"
+            if test == "linear_regression" and len(p["predictors"]) == 1 and df[p["predictors"][0]].dtype.kind in "if"
             else []
         )
         return one + ([f] if f else [])
@@ -360,9 +356,7 @@ def _matrix_of_correlations(df, columns, method, alpha):
     pairs = []
     for i, a in enumerate(columns):
         for b in columns[i + 1 :]:
-            r = stats.run(
-                method, {"x": a, "y": b}, data=df[[a, b]] if a in df and b in df else df, alpha=alpha
-            )
+            r = stats.run(method, {"x": a, "y": b}, data=df[[a, b]] if a in df and b in df else df, alpha=alpha)
             pairs.append(
                 {
                     "x": a,
@@ -452,7 +446,7 @@ def statistics(test, params, file=None, data=None, sheet=None, alpha=0.05, chart
         if part.isna().any().any():
             res["missingness"] = datasets.missing(df=part)
         code = {
-            "python": f"import pandas as pd\nd = pd.read_csv({name!r})\nprint(d[{cols!r}].describe(include='all'))",  # noqa: E501
+            "python": f"import pandas as pd\nd = pd.read_csv({name!r})\nprint(d[{cols!r}].describe(include='all'))",
             "r": f"d <- read.csv({json.dumps(name)}, check.names = FALSE)\nsummary(d)",
         }
     elif test == "correlation_matrix":
@@ -480,9 +474,7 @@ def statistics(test, params, file=None, data=None, sheet=None, alpha=0.05, chart
     if charts:
         from phdri import viz
 
-        source = (
-            str(path) if path else data if isinstance(data, dict) else {c: df[c].tolist() for c in df.columns}
-        )
+        source = str(path) if path else data if isinstance(data, dict) else {c: df[c].tolist() for c in df.columns}
         try:
             specs = _figures(test, params, res, df, source)
         except Exception as exc:
@@ -559,9 +551,7 @@ def qualitative(action, state=None, args=None, files=None):
 def _pdf(markdown, title, images=None):
     import importlib.util
 
-    spec = importlib.util.spec_from_file_location(
-        "nx_pdf", Path(__file__).resolve().parents[1] / "reports" / "pdf.py"
-    )
+    spec = importlib.util.spec_from_file_location("nx_pdf", Path(__file__).resolve().parents[1] / "reports" / "pdf.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     mod.render(markdown, title, OUT / "report.pdf", images or IN)

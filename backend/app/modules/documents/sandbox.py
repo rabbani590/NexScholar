@@ -82,9 +82,7 @@ async def run_engine(
                 "cpu_s": timeout,
             }
             env = {
-                k: v
-                for k, v in os.environ.items()
-                if k in ("PATH", "LANG", "LC_ALL", "TESSDATA_PREFIX", "SYSTEMROOT")
+                k: v for k, v in os.environ.items() if k in ("PATH", "LANG", "LC_ALL", "TESSDATA_PREFIX", "SYSTEMROOT")
             }
             env |= {
                 "HOME": tmp,
@@ -125,7 +123,7 @@ async def run_engine(
             if not reply.exists():
                 raise ResearchError(
                     "engine_failed",
-                    "The research engine stopped before it finished. The file may be damaged or need too much memory.",  # noqa: E501
+                    "The research engine stopped before it finished. The file may be damaged or need too much memory.",
                     {
                         "exit_code": proc.returncode,
                         "kind": (err.decode(errors="replace").strip().splitlines() or [""])[-1][:120],

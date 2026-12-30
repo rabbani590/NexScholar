@@ -34,9 +34,7 @@ def pdf(text=PAPER, title="Remote Work and Burnout in Software Teams") -> bytes:
     flow += [
         PageBreak(),
         Paragraph("Table 1. Example", st["Normal"]),
-        Table(
-            [["Group", "Mean"], ["A", "3.1"], ["B", "2.7"]], style=[("GRID", (0, 0), (-1, -1), 1, "black")]
-        ),
+        Table([["Group", "Mean"], ["A", "3.1"], ["B", "2.7"]], style=[("GRID", (0, 0), (-1, -1), 1, "black")]),
     ]
     SimpleDocTemplate(buf, title=title).build(flow)
     return buf.getvalue()

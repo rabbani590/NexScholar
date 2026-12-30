@@ -3,9 +3,9 @@
 import json
 
 import pytest
-from documents import samples as s
 
 from app.modules.documents.engine_bridge import load_engine
+from tests.documents import samples as s
 
 URL = "/api/v1/literature"
 CR = {
@@ -177,17 +177,12 @@ async def test_import_and_export_round_trip(make_client):
     assert "@article{Doe2021study," in bib and "pages = {1--5}" in bib
     again = (await c.post(f"{URL}/export", json={"bibtex": bib, "format": "apa"})).json()
     assert again["text"].startswith("Doe, J., & Roe, R. (2021). A study of teams. *Work*, *3*, 1–5.")
-    assert (
-        "TI  - A study of teams" in await out("ris")
-        and json.loads(await out("csl"))[0]["DOI"] == "10.1000/xyz"
-    )
+    assert "TI  - A study of teams" in await out("ris") and json.loads(await out("csl"))[0]["DOI"] == "10.1000/xyz"
     amp = (await c.post(f"{URL}/export", json={"references": [PAPER], "format": "bibtex"})).json()["text"]
     assert r"Attention \& memory" in amp
     r = await c.post(f"{URL}/export", json={"paper_ids": ids, "format": "ris", "download": True})
     assert "references.ris" in r.headers["content-disposition"]
-    r = (
-        await c.post(f"{URL}/export", json={"references": [{"title": "No details"}], "format": "apa"})
-    ).json()
+    r = (await c.post(f"{URL}/export", json={"references": [{"title": "No details"}], "format": "apa"})).json()
     assert r["items"][0]["missing"]
 
 
@@ -199,9 +194,7 @@ async def test_citation_check(make_client):
             json={"bibtex": BIB, "text": "Teams matter (Doe & Roe, 2021). Others disagree (Khan, 2019)."},
         )
     ).json()
-    assert [x["citation"] for x in r["check"]["missing_from_list"]] == ["Khan, 2019"] and r["check"][
-        "not_cited"
-    ] == []
+    assert [x["citation"] for x in r["check"]["missing_from_list"]] == ["Khan, 2019"] and r["check"]["not_cited"] == []
 
 
 async def test_matrix_and_gaps(make_client, session):
@@ -212,11 +205,7 @@ async def test_matrix_and_gaps(make_client, session):
         await s.upload(c, "b.docx", s.docx(s.PAPER.replace("214", "300"))),
     ]
     r = (await c.post(f"{URL}/matrix", json={"document_ids": ids})).json()
-    assert (
-        r["total"] == 2
-        and r["items"][0]["Checked by reader"] == "no"
-        and r["items"][0]["document_id"] == ids[0]
-    )
+    assert r["total"] == 2 and r["items"][0]["Checked by reader"] == "no" and r["items"][0]["document_id"] == ids[0]
     for f in ("xlsx", "csv", "docx"):
         r = await c.post(f"{URL}/matrix", json={"document_ids": ids, "format": f})
         assert r.status_code == 200 and len(r.content) > 200
@@ -239,9 +228,7 @@ async def test_matrix_and_gaps(make_client, session):
 async def test_other_tenants_and_subscription(make_client, session, premium_ids):
     a, b, sup = await make_client(), await make_client(), await make_client(role="supervisor")
     p = await s.project(session, a.user, sup.user)
-    i = (await a.post(f"{URL}/papers", json={"project_id": str(p.id), "papers": [PAPER]})).json()["items"][0][
-        "id"
-    ]
+    i = (await a.post(f"{URL}/papers", json={"project_id": str(p.id), "papers": [PAPER]})).json()["items"][0]["id"]
     d = [await s.upload(a, "a.txt", s.PAPER.encode()), await s.upload(a, "b.txt", s.PAPER.encode())]
     pid = str(p.id)
     calls = [

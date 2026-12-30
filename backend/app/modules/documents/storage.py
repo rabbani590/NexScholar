@@ -69,9 +69,7 @@ class S3Storage:
         )
         kms = research_settings().s3_kms_key_id
         self.extra = (
-            {"ServerSideEncryption": "aws:kms", "SSEKMSKeyId": kms}
-            if kms
-            else {"ServerSideEncryption": "AES256"}
+            {"ServerSideEncryption": "aws:kms", "SSEKMSKeyId": kms} if kms else {"ServerSideEncryption": "AES256"}
         )
 
     async def put(self, key, data):

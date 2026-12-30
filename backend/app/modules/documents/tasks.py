@@ -17,13 +17,9 @@ from .service import process
 @celery.task(name="documents.process")
 def process_document(document_id: str, ocr: str = "auto", language: str = "eng") -> None:
     async def run():
-        engine = create_async_engine(
-            settings.database_url, poolclass=NullPool
-        )  # each task has its own event loop
+        engine = create_async_engine(settings.database_url, poolclass=NullPool)  # each task has its own event loop
         try:
-            await process(
-                uuid.UUID(document_id), ocr, language, async_sessionmaker(engine, expire_on_commit=False)
-            )
+            await process(uuid.UUID(document_id), ocr, language, async_sessionmaker(engine, expire_on_commit=False))
         finally:
             await engine.dispose()
 
