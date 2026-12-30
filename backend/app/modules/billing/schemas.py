@@ -1,0 +1,98 @@
+import uuid
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Out(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PlanOut(Out):
+    id: uuid.UUID
+    code: str
+    name: str
+    description: str
+    kind: str
+    amount_minor: int | None
+    currency: str
+    interval: str
+    features: list[str]
+    ai_budget_usd: float
+
+
+class ProviderOut(BaseModel):
+    name: str
+    configured: bool
+
+
+class PlansOut(BaseModel):
+    items: list[PlanOut]
+    total: int
+    providers: list[ProviderOut]
+
+
+class CheckoutIn(BaseModel):
+    plan_code: str = "premium_researcher"
+    provider: Literal["razorpay", "stripe"] | None = None
+    institution_id: uuid.UUID | None = None
+    seats: int = Field(default=1, ge=1, le=10000)
+
+
+class CheckoutOut(BaseModel):
+    subscription_id: uuid.UUID
+    provider: str
+    # Razorpay: options for Razorpay Checkout. Stripe: {"redirect_url": ...}.
+    checkout: dict[str, Any]
+
+
+class VerifyIn(BaseModel):
+    subscription_id: uuid.UUID = Field(description="The id returned by /billing/checkout")
+    razorpay_payment_id: str | None = Field(default=None, max_length=128, pattern=r"^pay_[A-Za-z0-9]+$")
+    razorpay_signature: str | None = Field(default=None, max_length=256)
+    session_id: str | None = Field(default=None, max_length=255, description="Stripe Checkout session id")
+
+
+class SubscriptionOut(Out):
+    id: uuid.UUID
+    plan_id: uuid.UUID
+    provider: str
+    status: str
+    seats: int
+    unit_amount_minor: int
+    currency: str
+    interval: str
+    current_period_start: datetime | None
+    current_period_end: datetime | None
+    cancel_at_period_end: bool
+    cancelled_at: datetime | None
+    institution_id: uuid.UUID | None
+
+
+class SubscriptionState(BaseModel):
+    premium: bool
+    source: Literal["personal", "institution"] | None
+    subscription: SubscriptionOut | None
+    plan: PlanOut | None
+    ai_budget_usd: float
+
+
+class PaymentOut(Out):
+    id: uuid.UUID
+    subscription_id: uuid.UUID | None
+    provider: str
+    amount_minor: int
+    currency: str
+    status: str
+    paid_at: datetime | None
+    created_at: datetime
+
+
+class PaymentList(BaseModel):
+    items: list[PaymentOut]
+    total: int
+
+
+class CancelIn(BaseModel):
+    subscription_id: uuid.UUID | None = None
