@@ -2,6 +2,7 @@ import asyncio
 import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 
@@ -211,17 +212,13 @@ async def test_models_and_skills(admin, session, monkeypatch):
     assert (await admin.put(f"{A}/models", json={**config, "default": "claude-c"})).status_code == 422
     assert (await admin.put(f"{A}/models", json={"default": "gpt-x"})).status_code == 422
 
-    class Skills:
-        @staticmethod
-        def list_skills():
-            return [
-                {"id": "01-topic-discovery", "name": "Topic"},
-                {"id": "02-literature-review", "name": "Review"},
-            ]
-
+    found = [
+        SimpleNamespace(id="01-topic-discovery", name="Topic"),
+        SimpleNamespace(id="02-literature-review", name="Review"),
+    ]
     from app.modules.admin import router
 
-    monkeypatch.setattr(router, "load", lambda *_: Skills)
+    monkeypatch.setattr(router, "load", lambda *_: SimpleNamespace(skills=lambda: found))
     assert (await admin.get(f"{A}/skills")).json()["total"] == 2
     r = await admin.patch(f"{A}/skills/01-topic-discovery", json={"enabled": False})
     assert r.json() == {"id": "01-topic-discovery", "name": "Topic", "enabled": False}

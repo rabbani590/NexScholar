@@ -23,6 +23,7 @@ from app.modules.admin.schemas import (
     ContractPatch,
     ContractPaymentIn,
     GrantIn,
+    InstitutionAdminIn,
     InstitutionAdminList,
     InstitutionAdminRow,
     InstitutionStatusIn,
@@ -57,7 +58,7 @@ from app.modules.billing import service as billing
 from app.modules.billing.models import BudgetOverride, Payment, Plan, Refund, Subscription
 from app.modules.institutions import service as institutions
 from app.modules.institutions.models import Institution
-from app.modules.institutions.schemas import InstitutionIn, InstitutionOut
+from app.modules.institutions.schemas import InstitutionIn, InstitutionOut, MemberOut
 from app.modules.registry import load
 from app.security import audit
 
@@ -357,14 +358,8 @@ async def set_models(data: ModelsConfig, admin: AdminUser, session: SessionDep):
 
 async def _skill_rows(session: AsyncSession) -> list[SkillRow]:
     disabled = await service.disabled_skills(session)
-    catalogue: list[Any] = []
-    module = load("skills", "service")
-    if module is not None and hasattr(module, "list_skills"):
-        catalogue = module.list_skills()
-    names = {
-        (s["id"] if isinstance(s, dict) else s.id): (s["name"] if isinstance(s, dict) else s.name)
-        for s in catalogue
-    }
+    catalogue = load("skills", "catalog")
+    names = {s.id: s.name for s in catalogue.skills()} if catalogue is not None else {}
     return [
         SkillRow(id=i, name=names.get(i), enabled=i not in disabled) for i in sorted(names.keys() | disabled)
     ]
@@ -446,6 +441,16 @@ async def set_institution_status(
     await session.commit()
     await session.refresh(institution)
     return await _institution_row(session, institution)
+
+
+@router.post("/institutions/{institution_id}/admins", response_model=MemberOut, status_code=201)
+async def invite_institution_admin(
+    institution_id: uuid.UUID, data: InstitutionAdminIn, admin: AdminUser, session: SessionDep
+):
+    """Invite another administrator, for example after the only one closed their account."""
+    return await institutions.invite(
+        session, admin.id, institution_id, email=data.email, role="admin", department_id=None, seat=False
+    )
 
 
 @router.get("/institutions/{institution_id}/report")

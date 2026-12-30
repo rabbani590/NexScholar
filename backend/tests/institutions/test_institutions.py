@@ -247,3 +247,15 @@ async def test_online_institution_checkout(admin, make_client, fake, session):
     stranger = await make_client()
     assert (await stranger.post("/api/v1/billing/cancel", json={"subscription_id": ours})).status_code == 404
     assert (await head.post("/api/v1/billing/cancel", json={"subscription_id": ours})).status_code == 200
+
+
+async def test_staff_can_replace_a_lost_administrator(admin, make_client):
+    uid, head, _ = await make_university(admin, make_client)
+    r = await head.request("DELETE", "/api/v1/me", json={"confirm": "DELETE"})
+    if r.status_code != 200:  # accounts module asks for a password or is absent
+        await admin.patch(f"{A}/users/{head.user.id}", json={"is_active": False})
+    successor = await make_client()
+    r = await admin.post(f"{A}/institutions/{uid}/admins", json={"email": successor.user.email})
+    assert r.status_code == 201, r.text
+    await accept(successor)
+    assert (await successor.get(f"{I}/{uid}/members")).status_code == 200
