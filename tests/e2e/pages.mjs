@@ -49,7 +49,8 @@ async function signIn(email, code) {
 async function open(page, path) {
   page.problems.length = 0;
   await page.setViewportSize({ width: 1280, height: 860 });
-  await page.goto(base + path, { waitUntil: "networkidle" });
+  await page.goto(base + path, { waitUntil: "load" });
+  await page.waitForTimeout(1200);
   if (shots) await page.screenshot({ path: `${shots}/${path.replace(/[^a-z0-9]+/gi, "_").slice(0, 40)}.png` });
   await page.setViewportSize({ width: 375, height: 800 });
   await page.waitForTimeout(150);

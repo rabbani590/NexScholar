@@ -22,3 +22,4 @@ test-results/
 *.key
 *.dump
 .DS_Store
+*.rdb

@@ -32,7 +32,7 @@ Create an administrator:
 docker compose run --rm api python -m app.cli create-admin --super --email you@example.org --name "Your Name"
 ```
 
-Without payment keys nobody can subscribe. An administrator can give an account time-limited Premium access through `POST /api/v1/admin/subscriptions/grant`. Without an Anthropic key the assistant says that it is not configured.
+Without payment keys nobody can subscribe. An administrator can give an account time-limited Premium access through `POST /api/v1/admin/subscriptions/grant`. Without an Anthropic key the local stack shows clearly marked sample answers (`AI_DEMO_MODE`). Production refuses that setting, and there the assistant says that it is not configured. A super administrator can save the key in the admin area.
 
 ## Test it
 

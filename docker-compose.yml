@@ -16,6 +16,8 @@ x-backend: &backend
     REDIS_URL: redis://redis:6379/0
     ENGINE_PATH: /srv/engine
     STORAGE_DIR: /data/storage
+    # Without an Anthropic key the assistant shows clearly marked sample answers. Production refuses this.
+    AI_DEMO_MODE: ${AI_DEMO_MODE:-true}
     SMTP_HOST: ${SMTP_HOST:-mailpit}
     SMTP_PORT: ${SMTP_PORT:-1025}
     SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
