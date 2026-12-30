@@ -1,5 +1,6 @@
 [extend]
 useDefault = true
 [allowlist]
-description = "Engine test fixtures, vendored unchanged from a public repository"
+description = "Engine test fixtures, vendored unchanged from a public repository, and one made-up test value"
 paths = ['''^engine/tests/''']
+regexes = ['''a-test-secret-that-is-long-enough-000''']

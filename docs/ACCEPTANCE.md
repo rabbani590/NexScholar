@@ -28,7 +28,7 @@ The backend also has its own tests for every module, run against PostgreSQL, and
 
 - A run with real keys: Claude (including the quality of answers and what they cost), Razorpay or Stripe, Google, mail, S3.
 - Literature search against the live services (Crossref, OpenAlex, PubMed, Semantic Scholar, Zotero). The build machine could not reach them.
-- The AWS template passed a syntax check and has never been deployed. The backup scripts have not run against S3.
+- The AWS template passed a syntax check and has never been deployed. A backup was restored into an empty database here, but the scripts have not run against S3.
 - Load with many users at once.
 - Tax invoices.
 - An independent security review. The privacy policy and terms are drafts that need your company details and a lawyer.
