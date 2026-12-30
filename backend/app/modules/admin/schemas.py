@@ -3,7 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, EmailStr, Field, StringConstraints, model_validator
 
 from app.modules.billing.schemas import PaymentOut, PlanOut
 from app.modules.institutions.schemas import InstitutionOut
@@ -190,6 +190,10 @@ class InstitutionAdminRow(InstitutionOut):
 class InstitutionAdminList(BaseModel):
     items: list[InstitutionAdminRow]
     total: int
+
+
+class InstitutionAdminIn(BaseModel):
+    email: EmailStr
 
 
 class InstitutionStatusIn(BaseModel):
