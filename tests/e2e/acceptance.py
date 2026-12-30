@@ -9,17 +9,23 @@ A pass on items 3, 4 and 7 shows that our side works, not that your own keys do.
 """
 
 import argparse
+import hashlib
+import hmac
 import json
 import re
+import subprocess
 import sys
 import time
 import traceback
 import uuid
+from datetime import datetime, timedelta, timezone
 
 import httpx
+import pyotp
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--base-url", default="http://localhost:8080")
+ap.add_argument("--pay", default="http://localhost:9200", help="the payment stand-in")
 ap.add_argument("--mailpit", default="http://localhost:8025")
 args = ap.parse_args()
 RUN = uuid.uuid4().hex[:8]
@@ -43,7 +49,7 @@ class Client(httpx.Client):
         r = self.request(method, path, **kw)
         want = status if isinstance(status, tuple) else (status,)
         assert r.status_code in want, f"{method} {path}: {r.status_code} (wanted {want}) {r.text[:400]}"
-        return r.json() if "json" in r.headers.get("content-type", "") else r
+        return r.json() if r.content and "json" in r.headers.get("content-type", "") else r
 
 
 def item(number, title):
@@ -112,6 +118,73 @@ def _():
     assert Client().get("/me").status_code == 401
     login(S["bob"])
     return "wrong password refused, HttpOnly cookie, CSRF enforced"
+
+
+COMPOSE = ["docker", "compose", "-f", "docker-compose.yml", "-f", "tests/e2e/compose.e2e.yml"]
+
+
+def admin():
+    """An administrator with two-step sign-in, created the documented way."""
+    if "admin" in S:
+        return S["admin"]
+    c = Client()
+    c.email = f"admin-{RUN}@example.com"
+    subprocess.run([*COMPOSE, "exec", "-T", "-e", f"ADMIN_PASSWORD={PASSWORD}", "api", "python", "-m", "app.cli",
+                    "create-admin", "--email", c.email, "--name", "Admin"], check=True, capture_output=True)
+    login(c)
+    c.ok("GET", "/admin/metrics", status=403)  # no admin pages before two-step sign-in
+    secret = c.ok("POST", "/auth/mfa/setup")["secret"]
+    c.ok("POST", "/auth/mfa/verify", json={"code": pyotp.TOTP(secret).now()})
+    S["admin"] = c
+    return c
+
+
+def buy(c):
+    out = c.ok("POST", "/billing/checkout", json={"provider": "razorpay"})
+    ref = out["checkout"]["subscription_id"]
+    return out["subscription_id"], ref, httpx.post(f"{args.pay}/_customer_pays/{ref}").json()
+
+
+@item(3, "Premium subscription purchase")
+def _():
+    plans = admin().ok("GET", "/admin/plans")["items"]
+    premium = next(p for p in plans if p["code"] == "premium_researcher")
+    assert (premium["amount_minor"], premium["currency"], premium["interval"]) == (15000, "USD", "month"), premium
+    admin().ok("POST", f"/admin/plans/{premium['id']}/publish", json={"provider": "razorpay"})
+    r = S["ann"].post("/projects", json={"title": "before paying"})
+    S["refused_unpaid"] = r.status_code
+    S["order"] = buy(S["ann"])
+    return "USD 150 a month, against a stand-in for Razorpay; needs your keys for a real purchase"
+
+
+@item(4, "Server-side payment verification")
+def _():
+    ann, (sub, ref, proof) = S["ann"], S["order"]
+    forged = {**proof, "razorpay_signature": "0" * 64}
+    r = ann.post("/billing/verify", json={"subscription_id": sub, **forged})
+    assert 400 <= r.status_code < 500, f"a forged signature gave {r.status_code}"
+    assert not ann.ok("GET", "/billing/subscription")["premium"], "premium after a forged payment"
+    assert ann.ok("POST", "/billing/verify", json={"subscription_id": sub, **proof})["premium"]
+    body = json.dumps({"event": "subscription.charged", "payload": {"subscription": {"entity": {"id": ref}}}})
+    hook = "/billing/webhooks/razorpay"
+    bad = httpx.post(f"{args.base_url}/api/v1{hook}", content=body, headers={"X-Razorpay-Signature": "0" * 64})
+    assert 400 <= bad.status_code < 500, f"an unsigned webhook gave {bad.status_code}"
+    sign = hmac.new(b"e2e-webhook-secret", body.encode(), hashlib.sha256).hexdigest()
+    for _ in range(2):  # providers deliver more than once
+        good = httpx.post(f"{args.base_url}/api/v1{hook}", content=body, headers={"X-Razorpay-Signature": sign})
+        assert good.status_code == 200, good.text
+    assert ann.ok("GET", "/billing/payments")["total"] == 1
+    return "forged signature and unsigned webhook refused; repeated webhook counted once"
+
+
+@item(5, "Subscription-based access")
+def _():
+    assert S["refused_unpaid"] == 402, f"unpaid user got {S['refused_unpaid']}"
+    bob = S["bob"]
+    bob.ok("POST", "/conversations", status=402, json={})
+    bob.ok("POST", "/projects", status=402, json={"title": "x"})
+    S["ann"].ok("GET", "/projects")
+    return "unpaid users get 402, a subscriber gets in"
 
 
 def ask(c, conversation, text, **extra):
@@ -206,6 +279,9 @@ def _():
 @item(15, "Secure multi-user operation")
 def _():
     bob, p = S["bob"], S["project"]
+    ends = (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()  # paid access must not open doors either
+    admin().ok("POST", "/admin/subscriptions/grant",
+               json={"user_id": bob.ok("GET", "/me")["id"], "ends_at": ends, "reason": "acceptance test"})
     paths = [f"/projects/{p}", f"/projects/{p}/notes", f"/projects/{p}/chapters", f"/chapters/{S['chapter']}",
              f"/projects/{p}/thesis/export?format=docx", f"/conversations/{S['chat']}",
              f"/conversations/{S['chat']}/messages", *S.get("private_paths", [])]
@@ -214,9 +290,10 @@ def _():
     bob.ok("PATCH", f"/projects/{p}", status=404, json={"title": "taken"})
     bob.ok("DELETE", f"/projects/{p}", status=404)
     assert bob.ok("GET", "/projects")["total"] == 0
+    admin().ok("GET", f"/projects/{p}", status=404)  # administrators cannot read research either
     for path in ("/admin/metrics", "/admin/users", "/admin/audit"):
         bob.ok("GET", path, status=403)
-    return f"another signed-in user got 404 on {len(paths) + 2} private addresses and 403 on admin pages"
+    return f"another subscriber got 404 on {len(paths) + 2} private addresses and 403 on admin pages"
 
 
 @item(13, "Account management")
@@ -233,6 +310,23 @@ def _():
     fresh.ok("DELETE", "/me", json={"password": new, "confirm": "DELETE"})
     Client().ok("POST", "/auth/login", status=401, json={"email": c.email, "password": new})
     return "profile, password reset by mail, account deletion"
+
+
+@item(14, "Admin subscription management")
+def _():
+    a, ann = admin(), S["ann"]
+    rows = a.ok("GET", "/admin/subscriptions")["items"]
+    mine = next(r for r in rows if r["user_email"] == ann.email)
+    metrics = a.ok("GET", "/admin/metrics")
+    print(json.dumps(metrics)[:900])
+    assert metrics["mrr"], metrics
+    assert S["bob"].ok("GET", "/billing/subscription")["premium"], "granted access is missing"
+    paid = a.ok("GET", "/admin/payments")["items"][0]
+    a.ok("POST", "/admin/refunds", json={"payment_id": paid["id"], "reason": "acceptance test"})
+    a.ok("POST", f"/admin/subscriptions/{mine['id']}/cancel", json={"at_period_end": False})
+    assert not ann.ok("GET", "/billing/subscription")["premium"], "still premium after cancelling at once"
+    a.ok("GET", "/admin/audit")
+    return "overview, grant, refund, cancel and audit log, behind two-step sign-in"
 
 
 def finish():

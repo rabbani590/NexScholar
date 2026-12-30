@@ -9,14 +9,16 @@ services:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9100/", "-o", "/dev/null", "http://127.0.0.1:9200/"]
       interval: 3s
       retries: 10
+    ports: ["127.0.0.1:9200:9200"]
   api:
+    command: ["python", "/e2e/run_api.py"]
+    volumes: ["./tests/e2e:/e2e:ro"]
     environment: &fake
       ANTHROPIC_API_KEY: test-key-for-the-fake
       ANTHROPIC_BASE_URL: http://fakes:9100
       RAZORPAY_KEY_ID: rzp_test_fake
       RAZORPAY_KEY_SECRET: e2e-key-secret
       RAZORPAY_WEBHOOK_SECRET: e2e-webhook-secret
-      RAZORPAY_API_URL: http://fakes:9200
     depends_on:
       fakes: { condition: service_healthy }
   worker:
