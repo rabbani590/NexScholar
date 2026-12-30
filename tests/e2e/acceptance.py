@@ -9,8 +9,8 @@ A pass on items 3, 4 and 7 shows that our side works, not that your own keys do.
 """
 
 import argparse
+import json
 import re
-import subprocess
 import sys
 import time
 import traceback
@@ -53,7 +53,7 @@ def item(number, title):
             results.append((number, title, "PASS", note))
         except Exception as exc:  # each item reports its own failure
             traceback.print_exc(limit=-2)
-            results.append((number, title, "FAIL", str(exc)[:300]))
+            results.append((number, title, "FAIL", f"{type(exc).__name__}: {exc}"[:300]))
         print(*results[-1], sep=" | ", flush=True)
     return run
 
@@ -112,6 +112,127 @@ def _():
     assert Client().get("/me").status_code == 401
     login(S["bob"])
     return "wrong password refused, HttpOnly cookie, CSRF enforced"
+
+
+def ask(c, conversation, text, **extra):
+    """Send a message and collect the server-sent events."""
+    events, headers = [], {"X-CSRF-Token": c.cookies["nx_csrf"]}
+    with c.stream("POST", f"/conversations/{conversation}/messages", json={"content": text, **extra},
+                  headers=headers) as r:
+        assert r.status_code == 200, f"{r.status_code} {r.read()[:400]}"
+        kind = None
+        for line in r.iter_lines():
+            if line.startswith("event: "):
+                kind = line[7:]
+            elif line.startswith("data: "):
+                events.append((kind, json.loads(line[6:])))
+    kinds = [k for k, _ in events]
+    assert "error" not in kinds and kinds[-1] == "done", events[-3:]
+    return events
+
+
+@item(6, "Access to all 34 skills")
+def _():
+    out = S["ann"].ok("GET", "/skills")
+    assert out["total"] == 34 and len({s["id"] for s in out["items"]}) == 34, out["total"]
+    assert all(s["available"] for s in out["items"])
+    for skill in out["items"]:
+        d = S["ann"].ok("GET", f"/skills/{skill['id']}")
+        for key in ("description", "capabilities", "inputs", "outputs", "example_prompts", "templates"):
+            assert d[key], f"{skill['id']} has no {key}"
+    packs = S["ann"].ok("GET", "/disciplines")
+    assert packs["total"] == 8, packs["total"]
+    S["skills"] = [s["id"] for s in out["items"]]
+    return "34 skills with inputs, outputs, prompts and templates; 8 disciplines"
+
+
+@item(8, "Research project creation")
+def _():
+    ann = S["ann"]
+    p = ann.ok("POST", "/projects", json={"title": "Predictive maintenance " + RUN, "domain": "Computer science",
+                                          "questions": ["Which gaps remain?"]})
+    S["project"] = p["id"]
+    ann.ok("PATCH", f"/projects/{p['id']}", json={"abstract": "Edited"})
+    assert ann.ok("GET", f"/projects/{p['id']}")["abstract"] == "Edited"
+    for kind, body in (("notes", {"title": "n"}), ("milestones", {"title": "m"}), ("findings", {"title": "f"}),
+                       ("references", {"title": "r"})):
+        ann.ok("POST", f"/projects/{p['id']}/{kind}", json=body)
+        assert ann.ok("GET", f"/projects/{p['id']}/{kind}")["total"] == 1
+    assert ann.ok("GET", "/projects", params={"q": RUN})["total"] == 1
+    chapters = ann.ok("GET", f"/projects/{p['id']}/chapters")["items"]
+    assert len(chapters) == 8, [c["title"] for c in chapters]
+    S["chapter"] = chapters[0]["id"]
+    ann.ok("PATCH", f"/chapters/{S['chapter']}", json={"content": "# Introduction\n\nMy own words."})
+    return "with notes, milestones, findings, references and the 8 thesis chapters"
+
+
+@item(7, "Claude API interaction")
+def _():
+    ann = S["ann"]
+    c = ann.ok("POST", "/conversations", json={"project_id": S["project"]})
+    S["chat"] = c["id"]
+    events = ask(ann, c["id"], "Help me identify research gaps in AI-based predictive maintenance.",
+                 skill_ids=S["skills"][:2])
+    text = "".join(d.get("text", "") for k, d in events if k == "delta")
+    assert "test double" in text, events
+    assert any(k == "route" for k, _ in events), "no route event"
+    ask(ann, c["id"], "And now without choosing a skill.")
+    return "streamed through the gateway, against a stand-in for the Claude API"
+
+
+@item(10, "Saved AI conversations")
+def _():
+    ann, path = S["ann"], f"/conversations/{S['chat']}"
+    messages = ann.ok("GET", path + "/messages")
+    assert messages["total"] == 4, messages["total"]
+    ann.ok("PATCH", path, json={"title": "Renamed " + RUN})
+    found = ann.ok("GET", "/conversations", params={"q": RUN})["items"]
+    assert [x["id"] for x in found] == [S["chat"]]
+    spare = ann.ok("POST", "/conversations", json={"title": "spare"})["id"]
+    ann.ok("DELETE", f"/conversations/{spare}")
+    ann.ok("GET", f"/conversations/{spare}", status=404)
+    return "history, search, rename and delete"
+
+
+@item(12, "Usage and cost monitoring")
+def _():
+    usage = S["ann"].ok("GET", "/usage/me")
+    print(json.dumps(usage)[:600])
+    assert float(usage["spent_usd"]) > 0, usage
+    assert float(S["bob"].ok("GET", "/usage/me")["spent_usd"]) == 0
+    return "tokens and cost per user, model and skill"
+
+
+@item(15, "Secure multi-user operation")
+def _():
+    bob, p = S["bob"], S["project"]
+    paths = [f"/projects/{p}", f"/projects/{p}/notes", f"/projects/{p}/chapters", f"/chapters/{S['chapter']}",
+             f"/projects/{p}/thesis/export?format=docx", f"/conversations/{S['chat']}",
+             f"/conversations/{S['chat']}/messages", *S.get("private_paths", [])]
+    for path in paths:
+        bob.ok("GET", path, status=404)
+    bob.ok("PATCH", f"/projects/{p}", status=404, json={"title": "taken"})
+    bob.ok("DELETE", f"/projects/{p}", status=404)
+    assert bob.ok("GET", "/projects")["total"] == 0
+    for path in ("/admin/metrics", "/admin/users", "/admin/audit"):
+        bob.ok("GET", path, status=403)
+    return f"another signed-in user got 404 on {len(paths) + 2} private addresses and 403 on admin pages"
+
+
+@item(13, "Account management")
+def _():
+    c = login(register("carl"))
+    c.ok("PATCH", "/me", json={"name": "Carl Q"})
+    assert c.ok("GET", "/me")["name"] == "Carl Q"
+    c.ok("POST", "/auth/forgot-password", json={"email": c.email})
+    new = PASSWORD + "-new"
+    c.ok("POST", "/auth/reset-password", json={"token": mail_link(c.email, "/reset-password"), "password": new})
+    fresh = Client()
+    fresh.ok("POST", "/auth/login", status=401, json={"email": c.email, "password": PASSWORD})
+    fresh.ok("POST", "/auth/login", json={"email": c.email, "password": new})
+    fresh.ok("DELETE", "/me", json={"password": new, "confirm": "DELETE"})
+    Client().ok("POST", "/auth/login", status=401, json={"email": c.email, "password": new})
+    return "profile, password reset by mail, account deletion"
 
 
 def finish():
