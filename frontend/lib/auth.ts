@@ -14,6 +14,10 @@ export const auth = {
     api.post<EmailResult>("/auth/register", body),
   resendVerification: (email: string) => api.post<EmailResult>("/auth/resend-verification", { email }),
   verifyEmail: (token: string) => api.post<{ message: string }>("/auth/verify-email", { token }),
+  /** The server sends a link to the new address. The old one stays in use until that link is opened. */
+  changeEmail: (new_email: string, password: string | null) => api.post<EmailResult>("/auth/change-email", { new_email, password }),
+  /** Ends every session, so the person has to sign in again. */
+  confirmEmailChange: (token: string) => api.post<{ message: string }>("/auth/confirm-email-change", { token }),
   login: (body: { email: string; password: string }) => api.post<LoginResult>("/auth/login", body),
   /** Second step of a sign-in, or the end of two-step setup. Recovery codes come back after setup only. */
   verifyMfa: (code: string) => api.post<{ user: User; recovery_codes?: string[] }>("/auth/mfa/verify", { code }),

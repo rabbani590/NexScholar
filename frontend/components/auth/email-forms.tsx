@@ -107,3 +107,33 @@ export function VerifyEmailForm({ token }: { token: string | null }) {
     </>
   );
 }
+
+export function ConfirmEmailChangeForm({ token }: { token: string | null }) {
+  const [done, setDone] = React.useState(false);
+  const { busy, error, code, run } = useSubmit();
+  if (done) {
+    return (
+      <>
+        <AuthHeading title="Your email address is changed">All devices are signed out. Sign in with the new address.</AuthHeading>
+        <Button asChild size="lg"><Link href="/login">Sign in</Link></Button>
+      </>
+    );
+  }
+  if (!token || code === "invalid_token") {
+    return (
+      <>
+        <AuthHeading title="This link does not work">It is incomplete, has expired or was used before. Your account keeps its present address. Ask for a new link in your account settings.</AuthHeading>
+        <Button asChild size="lg"><Link href="/account">Open account settings</Link></Button>
+      </>
+    );
+  }
+  return (
+    <>
+      <AuthHeading title="Confirm your new email">This makes it the address you sign in with. All devices will be signed out.</AuthHeading>
+      <div className="grid gap-5">
+        <FormError message={error} />
+        <Button size="lg" loading={busy} onClick={async () => { if (await run(() => auth.confirmEmailChange(token))) setDone(true); }}>Confirm new email</Button>
+      </div>
+    </>
+  );
+}
