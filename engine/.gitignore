@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+dist/
+.phd-research/
+.DS_Store
+.env
+*.log
+evals/results/
+validation/results/
+pilot/record/
+.coverage
