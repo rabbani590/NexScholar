@@ -377,3 +377,31 @@ async def test_turn_cut_off_by_a_restart_frees_the_conversation(claude, make_cli
     assert m["status"] == "failed" and m["error"]["code"] == "interrupted"
     claude.script = [routed(), reply(text("fresh"))]
     assert (await ask(c, cid))[1]["content"] == "fresh"
+
+
+async def test_export_to_word_and_pdf(claude, make_client):
+    from io import BytesIO
+
+    from docx import Document
+    from pypdf import PdfReader
+
+    c = await make_client()
+    cid = await new(c, title="Heat: a review")
+    claude.script = [routed(), reply(text("## Result\n\n| Group | Mean |\n|---|---|\n| a | 2.0 |\n\n10.1000/unknown"))]
+    await ask(c, cid, "Show the table")
+    for kind in ("docx", "pdf"):
+        r = await c.get(f"{API}/{cid}/export", params={"format": kind})
+        assert r.status_code == 200, r.text
+        if kind == "docx":
+            doc = Document(BytesIO(r.content))
+            body = "\n".join(p.text for p in doc.paragraphs)
+            assert doc.tables[0].cell(1, 1).text == "2.0"
+        else:
+            body = "\n".join(p.extract_text() for p in PdfReader(BytesIO(r.content)).pages)
+        assert "Heat: a review" in body and "Show the table" in body and "10.1000/unknown" in body
+    assert (await c.get(f"{API}/{cid}/export", params={"format": "exe"})).status_code == 422
+    claude.script = [routed(), reply(text("अनुवाद"))]
+    await ask(c, cid, "Translate")
+    r = await c.get(f"{API}/{cid}/export", params={"format": "pdf"})
+    assert r.status_code == 422 and "conversation" in r.json()["error"]["message"]
+    assert (await c.get(f"{API}/{cid}/export", params={"format": "docx"})).status_code == 200

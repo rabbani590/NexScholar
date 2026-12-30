@@ -120,9 +120,7 @@ _LOCAL = [
         "File paths are relative to the workspace; put JSON in a file first.",
         "input_schema": {
             "type": "object",
-            "properties": {
-                "args": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 60}
-            },
+            "properties": {"args": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 60}},
             "required": ["args"],
             "additionalProperties": False,
         },
@@ -236,8 +234,7 @@ class EngineSession:
             listed = sorted((await client.list_tools()).tools, key=lambda t: t.name)
             _titles.update({t.name: t.title or tool_title(t.name) for t in listed})
             _specs = [
-                {"name": t.name, "description": t.description or t.name, "input_schema": t.input_schema}
-                for t in listed
+                {"name": t.name, "description": t.description or t.name, "input_schema": t.input_schema} for t in listed
             ] + _LOCAL
 
     # ---- files
@@ -263,9 +260,7 @@ class EngineSession:
         return sorted(
             p
             for p in self.root.rglob("*")
-            if p.is_file()
-            and not p.is_symlink()
-            and not any(x.startswith(".") for x in p.relative_to(self.root).parts)
+            if p.is_file() and not p.is_symlink() and not any(x.startswith(".") for x in p.relative_to(self.root).parts)
         )
 
     def mark(self) -> None:
@@ -282,9 +277,7 @@ class EngineSession:
     def _path(self, path: str) -> Path:
         p = (self.root / path).resolve()
         if p != self.root and self.root not in p.parents:
-            raise ToolFailure(
-                "That path is outside the workspace. Use a file name from list_workspace_files."
-            )
+            raise ToolFailure("That path is outside the workspace. Use a file name from list_workspace_files.")
         return p
 
     # ---- tools
@@ -354,9 +347,7 @@ class EngineSession:
                 f"Only files under {', '.join(READABLE)} can be read, for example skills/02-literature-review/references/."
             )
         if p.is_dir():
-            return "\n".join(
-                sorted(f.relative_to(root).as_posix() + ("/" if f.is_dir() else "") for f in p.iterdir())
-            )
+            return "\n".join(sorted(f.relative_to(root).as_posix() + ("/" if f.is_dir() else "") for f in p.iterdir()))
         if not p.is_file():
             raise ToolFailure(
                 f"No file '{rel}'. Ask for its folder to see what is there. Paths in a skill such as references/… start at skills/<skill id>/."
@@ -365,10 +356,7 @@ class EngineSession:
 
     async def _list_workspace_files(self) -> dict:
         return {
-            "files": [
-                {"path": p.relative_to(self.root).as_posix(), "bytes": p.stat().st_size}
-                for p in self._files()
-            ]
+            "files": [{"path": p.relative_to(self.root).as_posix(), "bytes": p.stat().st_size} for p in self._files()]
         }
 
     async def _write_workspace_file(self, path: str, content: str) -> dict:
@@ -392,9 +380,7 @@ class EngineSession:
             if not got.get("ok"):
                 return got
             pages = got["result"].get("pages", [])
-            text = "\n\n".join(
-                f"[page {pg.get('page', i)}]\n{pg.get('text', '')}" for i, pg in enumerate(pages, 1)
-            )
+            text = "\n\n".join(f"[page {pg.get('page', i)}]\n{pg.get('text', '')}" for i, pg in enumerate(pages, 1))
         else:
             text = (await asyncio.to_thread(p.read_bytes)).decode("utf-8-sig", "replace")
         return {

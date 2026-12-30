@@ -24,8 +24,7 @@ async def test_the_workspace_is_closed(monkeypatch):
     monkeypatch.setenv("SECRET_KEY", "s")
     async with EngineSession(online=False) as e:
         assert (
-            not {"ANTHROPIC_API_KEY", "SECRET_KEY", "DATABASE_URL"} & set(e._env())
-            and e._env()["PHDRI_OFFLINE"] == "1"
+            not {"ANTHROPIC_API_KEY", "SECRET_KEY", "DATABASE_URL"} & set(e._env()) and e._env()["PHDRI_OFFLINE"] == "1"
         )
         await e.start()
         assert len(tool_specs()) >= 40

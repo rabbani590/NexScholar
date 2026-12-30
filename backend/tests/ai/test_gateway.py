@@ -50,9 +50,7 @@ async def test_answer_is_recorded_with_its_real_cost(claude, make_client, sessio
             },
         )
     ]
-    r = await gateway.complete(
-        user_id=user.id, skill_id="06-academic-writing", messages=HI, system="Be brief."
-    )
+    r = await gateway.complete(user_id=user.id, skill_id="06-academic-writing", messages=HI, system="Be brief.")
     # Opus 5.6: 1000*4 + 500*20 + 10000*0.20 + 2000*5 per million
     assert (r.text, r.cost_usd) == ("Hello there", Decimal("0.026"))
     [rec] = await records(session)
@@ -80,10 +78,7 @@ async def test_request_uses_only_parameters_the_models_accept(claude, make_clien
     research, router = claude.requests
     for r in claude.requests:
         assert not {"temperature", "top_p", "top_k", "thinking"} & set(r)
-    assert (
-        research["fallbacks"] == "default"
-        and "server-side-fallback" in research["_headers"]["anthropic-beta"]
-    )
+    assert research["fallbacks"] == "default" and "server-side-fallback" in research["_headers"]["anthropic-beta"]
     assert (
         "fallbacks" not in router
         and router["model"] == "claude-haiku-5-5"
@@ -113,9 +108,7 @@ async def test_output_limit_shrinks_to_what_is_left(claude, make_client, session
 
 async def test_parallel_requests_cannot_overspend(claude, make_client, session, monkeypatch):
     user = (await make_client()).user
-    monkeypatch.setattr(
-        ai_settings(), "ai_monthly_budget_usd", Decimal("1")
-    )  # one full reservation is about $0.64
+    monkeypatch.setattr(ai_settings(), "ai_monthly_budget_usd", Decimal("1"))  # one full reservation is about $0.64
     claude.script = [reply(text("ok")) for _ in range(6)]
     claude.pause = asyncio.Event()
     tasks = [asyncio.create_task(gateway.complete(user_id=user.id, messages=HI)) for _ in range(6)]

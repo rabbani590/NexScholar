@@ -105,8 +105,7 @@ def _get(skill_id: str) -> catalog.Skill:
 @router.get("/skills", response_model=SkillList)
 async def list_skills(
     q: str | None = Query(None, max_length=200),
-    category: Literal["discovery", "design", "analysis", "development", "publication", "additional"]
-    | None = None,
+    category: Literal["discovery", "design", "analysis", "development", "publication", "additional"] | None = None,
     session: AsyncSession = Depends(get_session),
 ) -> Any:
     off, found = await catalog.disabled_skills(session), catalog.skills()
@@ -117,9 +116,7 @@ async def list_skills(
         found = [
             s
             for s in found
-            if all(
-                w in f"{s.name} {s.summary} {s.description} {_NAMES[s.category]}".casefold() for w in words
-            )
+            if all(w in f"{s.name} {s.summary} {s.description} {_NAMES[s.category]}".casefold() for w in words)
         ]
     by_number = {s.number: s.id for s in catalog.skills()}
     return {

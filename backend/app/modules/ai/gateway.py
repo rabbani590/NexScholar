@@ -59,12 +59,8 @@ class Completion:
 def get_client() -> anthropic.AsyncAnthropic:
     s = ai_settings()
     if not s.configured:
-        raise NotConfigured(
-            "The AI service is not configured. An administrator has to set ANTHROPIC_API_KEY."
-        )
-    return anthropic.AsyncAnthropic(
-        api_key=settings.anthropic_api_key.strip(), timeout=s.ai_request_timeout_seconds
-    )
+        raise NotConfigured("The AI service is not configured. An administrator has to set ANTHROPIC_API_KEY.")
+    return anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key.strip(), timeout=s.ai_request_timeout_seconds)
 
 
 async def _admin_models(session) -> dict:

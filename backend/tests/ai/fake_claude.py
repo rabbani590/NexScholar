@@ -104,14 +104,10 @@ class FakeClaude:
             if block["type"] == "text":
                 yield ev("content_block_start", index=i, content_block={"type": "text", "text": ""})
                 half = len(block["text"]) // 2
-                yield ev(
-                    "content_block_delta", index=i, delta={"type": "text_delta", "text": block["text"][:half]}
-                )
+                yield ev("content_block_delta", index=i, delta={"type": "text_delta", "text": block["text"][:half]})
                 if self.pause and "format" not in body["output_config"]:
                     await self.pause.wait()
-                yield ev(
-                    "content_block_delta", index=i, delta={"type": "text_delta", "text": block["text"][half:]}
-                )
+                yield ev("content_block_delta", index=i, delta={"type": "text_delta", "text": block["text"][half:]})
             elif block["type"] == "tool_use":
                 yield ev("content_block_start", index=i, content_block={**block, "input": {}})
                 yield ev(

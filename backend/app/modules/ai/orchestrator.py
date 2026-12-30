@@ -141,9 +141,7 @@ def _brief(r: Route, turn: Turn) -> str:
             "No skill was needed for this request. Answer briefly. If it does call for research work, say which kind and offer to start it."
         )
     for d in r.disciplines:
-        out.append(
-            f'<discipline id="{d}">\n{catalog.discipline_text(d, [s.number for s in skills])}\n</discipline>'
-        )
+        out.append(f'<discipline id="{d}">\n{catalog.discipline_text(d, [s.number for s in skills])}\n</discipline>')
     if len(r.disciplines) > 1:
         out.append("The work crosses two fields. Say which one sets the standard of proof.")
     if not turn.online:
@@ -312,9 +310,7 @@ async def run(turn: Turn) -> AsyncIterator[Event]:
             messages.append({"role": "user", "content": [blocks[t.id] for t in reply.tool_uses]})
 
         if not res.text.strip():
-            raise AIError(
-                "The assistant finished without an answer. Please try again.", code="ai_empty_answer"
-            )
+            raise AIError("The assistant finished without an answer. Please try again.", code="ai_empty_answer")
         res.sources = "\n".join(seen)
         try:
             res.citations, res.warnings = await citations.check(res.text, res.sources, eng)
