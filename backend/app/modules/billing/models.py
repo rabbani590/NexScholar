@@ -35,9 +35,7 @@ class Subscription(UUIDPk, Timestamps, Base):
     )
 
     user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
-    institution_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("institutions.id", ondelete="SET NULL")
-    )
+    institution_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("institutions.id", ondelete="SET NULL"))
     plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("billing_plans.id", ondelete="RESTRICT"))
     provider: Mapped[str] = mapped_column(String(16))  # razorpay | stripe | contract
     provider_subscription_id: Mapped[str | None] = mapped_column(String(128))
@@ -57,6 +55,8 @@ class Subscription(UUIDPk, Timestamps, Base):
     cancel_at_period_end: Mapped[bool] = mapped_column(default=False)
     cancelled_at: Mapped[datetime | None]
     checkout_payload: Mapped[dict | None]
+    # A requested plan or seat change that is not in force yet; see changes.py for its fields.
+    pending_change: Mapped[dict | None]
     checkout_expires_at: Mapped[datetime | None]
     contract_reference: Mapped[str | None] = mapped_column(String(120))
 
@@ -69,14 +69,10 @@ class Payment(UUIDPk, Timestamps, Base):
         ForeignKey("billing_subscriptions.id", ondelete="SET NULL"), index=True
     )
     user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
-    institution_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("institutions.id", ondelete="SET NULL")
-    )
+    institution_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("institutions.id", ondelete="SET NULL"))
     provider: Mapped[str] = mapped_column(String(16))
     provider_payment_id: Mapped[str] = mapped_column(String(128))  # Razorpay payment id, Stripe invoice id
-    refund_ref: Mapped[str | None] = mapped_column(
-        String(128)
-    )  # Razorpay payment id, Stripe payment intent id
+    refund_ref: Mapped[str | None] = mapped_column(String(128))  # Razorpay payment id, Stripe payment intent id
     amount_minor: Mapped[int] = mapped_column(BigInteger)
     currency: Mapped[str] = mapped_column(String(3))
     status: Mapped[str] = mapped_column(String(16))  # paid | failed
@@ -90,9 +86,7 @@ class Refund(UUIDPk, Timestamps, Base):
         CheckConstraint("amount_minor > 0", name="amount"),
     )
 
-    payment_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("billing_payments.id", ondelete="RESTRICT"), index=True
-    )
+    payment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("billing_payments.id", ondelete="RESTRICT"), index=True)
     provider: Mapped[str] = mapped_column(String(16))
     provider_refund_id: Mapped[str | None] = mapped_column(String(128))
     amount_minor: Mapped[int] = mapped_column(BigInteger)

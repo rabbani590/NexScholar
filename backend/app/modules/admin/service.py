@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors import AppError, NotFound
 from app.models import User, UserSession
+from app.modules.admin.integrations import get_provider_secret as get_provider_secret  # for other modules
 from app.modules.admin.models import AdminSetting
 from app.modules.admin.usage_source import month_start, usage_rows, usage_total
 from app.modules.billing import service as billing
@@ -73,9 +74,7 @@ def _monthly_minor(s: Subscription) -> Decimal:
 
 async def _by_currency(session: AsyncSession, column, *where) -> list[dict[str, Any]]:
     table = column.class_
-    rows = await session.execute(
-        select(table.currency, func.sum(column)).where(*where).group_by(table.currency)
-    )
+    rows = await session.execute(select(table.currency, func.sum(column)).where(*where).group_by(table.currency))
     return [{"currency": c, "amount_minor": int(a)} for c, a in rows]
 
 
@@ -141,8 +140,7 @@ async def metrics(session: AsyncSession) -> dict[str, Any]:
             ),
         },
         "mrr": [
-            {"currency": c, "amount_minor": int(a.quantize(Decimal(1), ROUND_HALF_UP))}
-            for c, a in sorted(mrr.items())
+            {"currency": c, "amount_minor": int(a.quantize(Decimal(1), ROUND_HALF_UP))} for c, a in sorted(mrr.items())
         ],
         "payments": {
             "received_this_month": await _by_currency(
@@ -151,9 +149,7 @@ async def metrics(session: AsyncSession) -> dict[str, Any]:
             "refunded_this_month": await _by_currency(
                 session, Refund.amount_minor, Refund.status == "succeeded", Refund.created_at >= since
             ),
-            "failed_this_month": await tally(
-                Payment, Payment.status == "failed", Payment.created_at >= since
-            ),
+            "failed_this_month": await tally(Payment, Payment.status == "failed", Payment.created_at >= since),
             "refunds_needing_attention": await tally(Refund, Refund.status.in_(("unknown", "requested"))),
             "unmatched_webhooks": await tally(
                 WebhookEvent,
@@ -161,8 +157,7 @@ async def metrics(session: AsyncSession) -> dict[str, Any]:
                 WebhookEvent.created_at >= since,
             ),
             "providers": {
-                n: {"payments": p.configured, "webhooks": p.webhook_configured}
-                for n, p in billing.PROVIDERS.items()
+                n: {"payments": p.configured, "webhooks": p.webhook_configured} for n, p in billing.PROVIDERS.items()
             },
         },
         "ai": ai,
@@ -204,9 +199,11 @@ async def cost_alerts(session: AsyncSession, spenders: list[dict[str, Any]]) -> 
 # ---------------------------------------------------------------- users
 
 
-async def update_user(
-    session: AsyncSession, actor: User, user_id: uuid.UUID, changes: dict[str, Any]
-) -> User:
+def is_super(user: User) -> bool:
+    return user.role == "admin" and user.is_super_admin
+
+
+async def update_user(session: AsyncSession, actor: User, user_id: uuid.UUID, changes: dict[str, Any]) -> User:
     # Serialises administrator changes, so two admins cannot demote each other at the same moment.
     await billing._lock(session, "admin-users")
     await session.refresh(actor)
@@ -218,17 +215,24 @@ async def update_user(
     if user.id == actor.id:
         raise AppError(409, "own_account", "You cannot change your own role or suspend yourself")
     role = changes.get("role") or user.role
+    if "admin" in (role, user.role) and not is_super(actor):
+        raise AppError(403, "super_admin_required", "Only a super admin can manage administrators.")
     active = user.is_active if changes.get("is_active") is None else changes["is_active"]
-    before = {"role": user.role, "is_active": user.is_active}
-    user.role, user.is_active = role, active
-    if before != {"role": role, "is_active": active}:
+    super_admin = is_super(user) if changes.get("is_super_admin") is None else changes["is_super_admin"]
+    if changes.get("is_super_admin") and role != "admin":
+        raise AppError(422, "admin_role_required", "Only an administrator can become a super admin")
+    super_admin = super_admin and role == "admin"
+    before = {"role": user.role, "is_active": user.is_active, "is_super_admin": is_super(user)}
+    after = {"role": role, "is_active": active, "is_super_admin": super_admin}
+    user.role, user.is_active, user.is_super_admin = role, active, super_admin
+    if before != after:
         await session.execute(delete(UserSession).where(UserSession.user_id == user.id))
         await audit(
             session,
             actor.id,
             "admin.user_updated",
             str(user.id),
-            {"before": before, "after": {"role": role, "is_active": active}},
+            {"before": before, "after": after},
         )
     await session.commit()
     return user
@@ -297,9 +301,7 @@ async def create_contract(
         .limit(1)
     )
     if overlapping:
-        raise AppError(
-            409, "already_subscribed", "There is already a subscription covering part of this period"
-        )
+        raise AppError(409, "already_subscribed", "There is already a subscription covering part of this period")
     row = Subscription(
         id=uuid.uuid4(),
         user_id=user_id,

@@ -120,9 +120,7 @@ async def test_forged_signature_is_refused_and_logged(make_client, fake, publish
         assert (r.status_code, code(r)) == (400, "payment_not_verified")
     assert not await premium(user)
     assert (
-        await session.scalar(
-            select(func.count(AuditLog.id)).where(AuditLog.action == "billing.verification_failed")
-        )
+        await session.scalar(select(func.count(AuditLog.id)).where(AuditLog.action == "billing.verification_failed"))
         == 4
     )
 
@@ -249,9 +247,7 @@ async def test_late_event_cannot_revive_a_cancelled_subscription(make_client, cl
         f"{B}/webhooks/razorpay", **razorpay_event("subscription.cancelled", {"subscription": fake.subs[sid]})
     )
     assert not await premium(user)
-    await client.post(
-        f"{B}/webhooks/razorpay", **razorpay_event("subscription.activated", {"subscription": old})
-    )
+    await client.post(f"{B}/webhooks/razorpay", **razorpay_event("subscription.activated", {"subscription": old}))
     assert not await premium(user)
 
 
@@ -273,9 +269,7 @@ async def test_unknown_and_unrelated_events(client, fake, published):
         **razorpay_event("subscription.activated", {"subscription": fake.subs["sub_else"]}),
     )
     assert r.json() == {"status": "unmatched"}
-    r = await client.post(
-        f"{B}/webhooks/razorpay", **razorpay_event("payment.captured", {"payment": {"id": "p"}})
-    )
+    r = await client.post(f"{B}/webhooks/razorpay", **razorpay_event("payment.captured", {"payment": {"id": "p"}}))
     assert r.json() == {"status": "ignored"}
 
 
@@ -338,9 +332,7 @@ async def test_stripe_signature_rules(client, fake):
         {"content": b"{}", "headers": {"Stripe-Signature": "t=abc,v1=1"}},
     ):
         assert (await client.post(f"{B}/webhooks/stripe", **event)).status_code == 400
-    assert (
-        await client.post(f"{B}/webhooks/stripe", **stripe_event("customer.created", {}))
-    ).status_code == 200
+    assert (await client.post(f"{B}/webhooks/stripe", **stripe_event("customer.created", {}))).status_code == 200
 
 
 # --- access over time
@@ -430,9 +422,7 @@ async def test_refunds(make_client, client, admin, fake, published, session):
     payment = (await admin.get("/api/v1/admin/payments")).json()["items"][0]
 
     async def refund(**extra):
-        return await admin.post(
-            "/api/v1/admin/refunds", json={"payment_id": payment["id"], "reason": "asked", **extra}
-        )
+        return await admin.post("/api/v1/admin/refunds", json={"payment_id": payment["id"], "reason": "asked", **extra})
 
     assert code(await refund(amount_minor=15001)) == "refund_too_large"
     r = await refund(amount_minor=5000)
@@ -484,7 +474,5 @@ async def test_wrong_plan_and_seat_combinations(make_client, published):
     assert code(await user.post(f"{B}/checkout", json={"seats": 5})) == "invalid_seats"
     assert code(await user.post(f"{B}/checkout", json={"plan_code": "institutional"})) == "wrong_plan_kind"
     assert code(await user.post(f"{B}/checkout", json={"plan_code": "nope"})) == "plan_not_found"
-    r = await user.post(
-        f"{B}/checkout", json={"plan_code": "institutional", "institution_id": str(uuid.uuid4())}
-    )
+    r = await user.post(f"{B}/checkout", json={"plan_code": "institutional", "institution_id": str(uuid.uuid4())})
     assert r.status_code == 404

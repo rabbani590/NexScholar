@@ -39,14 +39,10 @@ class Membership(UUIDPk, Timestamps, Base):
             postgresql_where=text("status in ('invited','active')"),
         ),
         # A person belongs to one institution at a time.
-        Index(
-            "uq_institution_members_user", "user_id", unique=True, postgresql_where=text("status = 'active'")
-        ),
+        Index("uq_institution_members_user", "user_id", unique=True, postgresql_where=text("status = 'active'")),
     )
 
-    institution_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("institutions.id", ondelete="CASCADE"), index=True
-    )
+    institution_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("institutions.id", ondelete="CASCADE"), index=True)
     department_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("institution_departments.id", ondelete="SET NULL")
     )

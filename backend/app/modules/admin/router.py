@@ -5,15 +5,15 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Response
 from pydantic import AwareDatetime
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.deps import AdminUser, PageDep, SessionDep, require_admin
+from app.deps import AdminUser, PageDep, SessionDep, SuperAdminUser, require_admin
 from app.errors import AppError, NotFound
 from app.models import AuditLog, User
-from app.modules.admin import service
+from app.modules.admin import integrations, service
 from app.modules.admin.schemas import (
     AccountRole,
     AuditList,
@@ -27,6 +27,9 @@ from app.modules.admin.schemas import (
     InstitutionAdminList,
     InstitutionAdminRow,
     InstitutionStatusIn,
+    IntegrationList,
+    IntegrationOut,
+    IntegrationTest,
     LimitsOut,
     LimitsPatch,
     MetricsOut,
@@ -42,6 +45,7 @@ from app.modules.admin.schemas import (
     RefundIn,
     RefundList,
     RefundOut,
+    SecretIn,
     SkillAdminList,
     SkillId,
     SkillPatch,
@@ -58,8 +62,9 @@ from app.modules.billing import service as billing
 from app.modules.billing.models import BudgetOverride, Payment, Plan, Refund, Subscription
 from app.modules.institutions import service as institutions
 from app.modules.institutions.models import Institution
-from app.modules.institutions.schemas import InstitutionIn, InstitutionOut, MemberOut
+from app.modules.institutions.schemas import InstitutionIn, InstitutionOut, InvitedOut, MemberOut
 from app.modules.registry import load
+from app.ratelimit import hit
 from app.security import audit
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
@@ -87,16 +92,12 @@ async def users(
 ):
     query = select(User)
     if q:
-        query = query.where(
-            or_(User.email.icontains(q, autoescape=True), User.name.icontains(q, autoescape=True))
-        )
+        query = query.where(or_(User.email.icontains(q, autoescape=True), User.name.icontains(q, autoescape=True)))
     if role:
         query = query.where(User.role == role)
     if is_active is not None:
         query = query.where(User.is_active.is_(is_active))
-    rows = await session.scalars(
-        query.order_by(User.created_at.desc(), User.id).limit(page.limit).offset(page.offset)
-    )
+    rows = await session.scalars(query.order_by(User.created_at.desc(), User.id).limit(page.limit).offset(page.offset))
     return {"items": list(rows), "total": await _total(session, query)}
 
 
@@ -111,9 +112,7 @@ async def user_detail(user_id: uuid.UUID, session: SessionDep):
         premium=await billing.has_premium(session, user_id),
         ai_budget_usd=float(await billing.budget_for(session, user_id)),
         ai_usage_this_month=await usage_total(session, month_start(now), now, user_ids=[user_id]),
-        subscriptions=await _subscription_rows(
-            session, _subscriptions().where(Subscription.user_id == user_id)
-        ),
+        subscriptions=await _subscription_rows(session, _subscriptions().where(Subscription.user_id == user_id)),
     )
 
 
@@ -256,9 +255,7 @@ async def update_plan(plan_id: uuid.UUID, data: PlanPatch, admin: AdminUser, ses
         plan.provider_refs = {}
     for key, value in changes.items():
         setattr(plan, key, value)
-    await audit(
-        session, admin.id, "admin.plan_updated", plan.code, data.model_dump(mode="json", exclude_none=True)
-    )
+    await audit(session, admin.id, "admin.plan_updated", plan.code, data.model_dump(mode="json", exclude_none=True))
     await session.commit()
     await session.refresh(plan)
     return plan
@@ -360,9 +357,7 @@ async def _skill_rows(session: AsyncSession) -> list[SkillRow]:
     disabled = await service.disabled_skills(session)
     catalogue = load("skills", "catalog")
     names = {s.id: s.name for s in catalogue.skills()} if catalogue is not None else {}
-    return [
-        SkillRow(id=i, name=names.get(i), enabled=i not in disabled) for i in sorted(names.keys() | disabled)
-    ]
+    return [SkillRow(id=i, name=names.get(i), enabled=i not in disabled) for i in sorted(names.keys() | disabled)]
 
 
 @router.get("/skills", response_model=SkillAdminList)
@@ -382,6 +377,39 @@ async def set_skill(skill_id: SkillId, data: SkillPatch, admin: AdminUser, sessi
     changed = disabled - {skill_id} if data.enabled else disabled | {skill_id}
     await service.set_setting(session, admin_id, "skills.disabled", sorted(changed))
     return SkillRow(id=skill_id, name=known[skill_id].name, enabled=data.enabled)
+
+
+# ---------------------------------------------------------------- provider keys (super admin only)
+
+
+@router.get("/integrations", response_model=IntegrationList)
+async def list_integrations(_: SuperAdminUser, session: SessionDep):
+    items = [await integrations.status(session, p) for p in integrations.INTEGRATIONS]
+    return {"items": items, "total": len(items)}
+
+
+@router.get("/integrations/{provider}", response_model=IntegrationOut)
+async def get_integration(provider: str, _: SuperAdminUser, session: SessionDep):
+    return await integrations.status(session, provider)
+
+
+@router.put("/integrations/{provider}", response_model=IntegrationOut)
+async def save_integration(provider: str, data: SecretIn, admin: SuperAdminUser, session: SessionDep):
+    """Saves the key, which then wins over the environment variable. It can never be read back."""
+    return await integrations.save(session, admin.id, provider, data.secret.get_secret_value())
+
+
+@router.delete("/integrations/{provider}", response_model=IntegrationOut)
+async def remove_integration(provider: str, admin: SuperAdminUser, session: SessionDep):
+    """Forgets the saved key. The one from the environment, if any, is used again."""
+    return await integrations.remove(session, admin.id, provider)
+
+
+@router.post("/integrations/{provider}/test", response_model=IntegrationTest)
+async def test_integration(provider: str, admin: SuperAdminUser, session: SessionDep):
+    """Asks the provider whether it accepts the key in use. Costs nothing."""
+    await hit("integration-test", str(admin.id), 10, 60)
+    return await integrations.test(session, admin.id, provider)
 
 
 # ---------------------------------------------------------------- institutions
@@ -408,17 +436,15 @@ async def list_institutions(session: SessionDep, page: PageDep, q: str | None = 
 
 
 @router.post("/institutions", response_model=InstitutionAdminRow, status_code=201)
-async def create_institution(data: InstitutionIn, admin: AdminUser, session: SessionDep):
+async def create_institution(data: InstitutionIn, admin: AdminUser, session: SessionDep, tasks: BackgroundTasks):
     """Creates the institution and invites its first administrator, who accepts after signing in."""
     if await session.scalar(select(Institution.id).where(Institution.name == data.name)):
         raise AppError(409, "institution_exists", "An institution with this name already exists")
-    institution = Institution(
-        id=uuid.uuid4(), name=data.name, country=data.country, billing_email=data.billing_email
-    )
+    institution = Institution(id=uuid.uuid4(), name=data.name, country=data.country, billing_email=data.billing_email)
     session.add(institution)
     await session.flush()
     await audit(session, admin.id, "admin.institution_created", str(institution.id), {"name": data.name})
-    await institutions.invite(
+    member = await institutions.invite(
         session,
         admin.id,
         institution.id,
@@ -427,6 +453,7 @@ async def create_institution(data: InstitutionIn, admin: AdminUser, session: Ses
         department_id=None,
         seat=False,
     )
+    await institutions.mail_invitation(session, tasks, member)
     return await _institution_row(session, institution)
 
 
@@ -443,14 +470,20 @@ async def set_institution_status(
     return await _institution_row(session, institution)
 
 
-@router.post("/institutions/{institution_id}/admins", response_model=MemberOut, status_code=201)
+@router.post("/institutions/{institution_id}/admins", response_model=InvitedOut, status_code=201)
 async def invite_institution_admin(
-    institution_id: uuid.UUID, data: InstitutionAdminIn, admin: AdminUser, session: SessionDep
+    institution_id: uuid.UUID,
+    data: InstitutionAdminIn,
+    admin: AdminUser,
+    session: SessionDep,
+    tasks: BackgroundTasks,
 ):
     """Invite another administrator, for example after the only one closed their account."""
-    return await institutions.invite(
+    member = await institutions.invite(
         session, admin.id, institution_id, email=data.email, role="admin", department_id=None, seat=False
     )
+    queued = await institutions.mail_invitation(session, tasks, member)
+    return InvitedOut(**MemberOut.model_validate(member).model_dump(), email_queued=queued)
 
 
 @router.get("/institutions/{institution_id}/report")
@@ -509,12 +542,8 @@ async def change_seats(
     await session.flush()
     used = await institutions.seats_used(session, institution_id)
     if data.seats < before and used > await billing.seat_capacity(session, institution_id):
-        raise AppError(
-            409, "seats_in_use", "More seats than this are in use. Free some first.", {"used": used}
-        )
-    await audit(
-        session, admin.id, "admin.contract_seats", str(contract_id), {"from": before, "to": data.seats}
-    )
+        raise AppError(409, "seats_in_use", "More seats than this are in use. Free some first.", {"used": used})
+    await audit(session, admin.id, "admin.contract_seats", str(contract_id), {"from": before, "to": data.seats})
     await session.commit()
     return await _one(session, contract_id)
 
@@ -534,9 +563,7 @@ async def record_contract_payment(
     """Record an invoice paid by bank transfer. NexScholar did not collect this money itself."""
     contract = await _contract(session, institution_id, contract_id)
     if await session.scalar(
-        select(Payment.id).where(
-            Payment.provider == "contract", Payment.provider_payment_id == data.reference
-        )
+        select(Payment.id).where(Payment.provider == "contract", Payment.provider_payment_id == data.reference)
     ):
         raise AppError(409, "payment_exists", "A payment with this reference is already recorded")
     payment = Payment(
@@ -585,8 +612,7 @@ async def payments(
         ).all()
     )
     items = [
-        PaymentRow.model_validate(p).model_copy(update={"refunded_minor": int(refunded.get(p.id, 0))})
-        for p in rows
+        PaymentRow.model_validate(p).model_copy(update={"refunded_minor": int(refunded.get(p.id, 0))}) for p in rows
     ]
     return {"items": items, "total": await _total(session, query)}
 
@@ -606,9 +632,7 @@ async def refunds(session: SessionDep, page: PageDep, status: str | None = None)
 async def refund(data: RefundIn, admin: AdminUser, session: SessionDep):
     """Sends money back. It does not cancel the subscription; use the cancel action for that.
     Status "unknown" means the provider did not answer: check its dashboard before trying again."""
-    return await billing.refund(
-        session, admin.id, data.payment_id, amount_minor=data.amount_minor, reason=data.reason
-    )
+    return await billing.refund(session, admin.id, data.payment_id, amount_minor=data.amount_minor, reason=data.reason)
 
 
 # ---------------------------------------------------------------- audit

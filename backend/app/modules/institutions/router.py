@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, BackgroundTasks, Response
 from sqlalchemy import func, select
 
 from app.deps import CurrentUser, PageDep, SessionDep
@@ -19,6 +19,7 @@ from app.modules.institutions.schemas import (
     InstitutionPatch,
     InstitutionRow,
     InvitationList,
+    InvitedOut,
     InviteIn,
     MemberList,
     MemberOut,
@@ -27,6 +28,7 @@ from app.modules.institutions.schemas import (
     Role,
     SeatsOut,
 )
+from app.ratelimit import hit
 from app.security import audit
 
 router = APIRouter(prefix="/institutions", tags=["institutions"])
@@ -42,9 +44,7 @@ async def mine(user: CurrentUser, session: SessionDep):
             .where(Membership.user_id == user.id, Membership.status == "active", Institution.active)
         )
     ).all()
-    items = [
-        InstitutionRow(**InstitutionOut.model_validate(i).model_dump(), my_role=role) for i, role in rows
-    ]
+    items = [InstitutionRow(**InstitutionOut.model_validate(i).model_dump(), my_role=role) for i, role in rows]
     return {"items": items, "total": len(items)}
 
 
@@ -86,11 +86,7 @@ async def decline(invitation_id: uuid.UUID, user: CurrentUser, session: SessionD
 @router.get("/{institution_id}", response_model=InstitutionOut)
 async def detail(institution_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     institution = await session.get(Institution, institution_id)
-    if (
-        not institution
-        or not institution.active
-        or not await service.membership_of(session, user.id, institution_id)
-    ):
+    if not institution or not institution.active or not await service.membership_of(session, user.id, institution_id):
         raise NotFound("Institution")
     return institution
 
@@ -129,9 +125,7 @@ async def departments(institution_id: uuid.UUID, user: CurrentUser, session: Ses
 
 
 @router.post("/{institution_id}/departments", response_model=DepartmentOut, status_code=201)
-async def add_department(
-    institution_id: uuid.UUID, data: DepartmentIn, user: CurrentUser, session: SessionDep
-):
+async def add_department(institution_id: uuid.UUID, data: DepartmentIn, user: CurrentUser, session: SessionDep):
     await service.require_institution_admin(session, user, institution_id)
     name = data.name.strip()
     if await session.scalar(
@@ -204,18 +198,23 @@ async def members(
     await service.require_institution_admin(session, user, institution_id)
     query = service.member_search(institution_id, q, None, role, department_id)
     total = await session.scalar(select(func.count()).select_from(query.subquery()))
-    rows = (
-        await session.execute(query.order_by(Membership.email).limit(page.limit).offset(page.offset))
-    ).all()
+    rows = (await session.execute(query.order_by(Membership.email).limit(page.limit).offset(page.offset))).all()
     items = [MemberOut.model_validate(m).model_copy(update={"name": name}) for m, name in rows]
     return {"items": items, "total": total}
 
 
-@router.post("/{institution_id}/members", response_model=MemberOut, status_code=201)
-async def invite(institution_id: uuid.UUID, data: InviteIn, user: CurrentUser, session: SessionDep):
-    """Creates an invitation. The person sees it after signing in with that email address."""
+@router.post("/{institution_id}/members", response_model=InvitedOut, status_code=201)
+async def invite(
+    institution_id: uuid.UUID,
+    data: InviteIn,
+    user: CurrentUser,
+    session: SessionDep,
+    tasks: BackgroundTasks,
+):
+    """Creates an invitation and emails it. The person accepts after signing in with that address."""
     await service.require_institution_admin(session, user, institution_id)
-    return await service.invite(
+    await hit("institution-invite", str(institution_id), 500, 3600)
+    member = await service.invite(
         session,
         user.id,
         institution_id,
@@ -224,6 +223,23 @@ async def invite(institution_id: uuid.UUID, data: InviteIn, user: CurrentUser, s
         department_id=data.department_id,
         seat=data.has_seat,
     )
+    queued = await service.mail_invitation(session, tasks, member)
+    return InvitedOut(**MemberOut.model_validate(member).model_dump(), email_queued=queued)
+
+
+@router.post("/{institution_id}/members/{member_id}/resend", response_model=InvitedOut)
+async def resend(
+    institution_id: uuid.UUID,
+    member_id: uuid.UUID,
+    user: CurrentUser,
+    session: SessionDep,
+    tasks: BackgroundTasks,
+):
+    await service.require_institution_admin(session, user, institution_id)
+    member = await service.open_invitation(session, institution_id, member_id)
+    await hit("institution-resend", str(member_id), 3, 86400)
+    queued = await service.mail_invitation(session, tasks, member)
+    return InvitedOut(**MemberOut.model_validate(member).model_dump(), email_queued=queued)
 
 
 @router.patch("/{institution_id}/members/{member_id}", response_model=MemberOut)
@@ -231,15 +247,11 @@ async def update_member(
     institution_id: uuid.UUID, member_id: uuid.UUID, data: MemberPatch, user: CurrentUser, session: SessionDep
 ):
     await service.require_institution_admin(session, user, institution_id)
-    return await service.update_member(
-        session, user.id, institution_id, member_id, data.model_dump(exclude_unset=True)
-    )
+    return await service.update_member(session, user.id, institution_id, member_id, data.model_dump(exclude_unset=True))
 
 
 @router.delete("/{institution_id}/members/{member_id}", status_code=204)
-async def remove_member(
-    institution_id: uuid.UUID, member_id: uuid.UUID, user: CurrentUser, session: SessionDep
-):
+async def remove_member(institution_id: uuid.UUID, member_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     await service.require_institution_admin(session, user, institution_id)
     await service.remove_member(session, user.id, institution_id, member_id)
     return Response(status_code=204)

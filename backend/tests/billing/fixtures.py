@@ -32,9 +32,7 @@ async def admin(make_client):
 async def published(admin, fake):
     """The Premium plan, published to both providers through the admin API."""
     plan = next(
-        p
-        for p in (await admin.get("/api/v1/admin/plans")).json()["items"]
-        if p["code"] == "premium_researcher"
+        p for p in (await admin.get("/api/v1/admin/plans")).json()["items"] if p["code"] == "premium_researcher"
     )
     for provider in ("razorpay", "stripe"):
         r = await admin.post(f"/api/v1/admin/plans/{plan['id']}/publish", json={"provider": provider})

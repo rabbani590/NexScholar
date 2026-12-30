@@ -21,8 +21,10 @@ from app.modules.billing.providers.base import (
     NotConfigured,
     PaymentProvider,
     ProviderError,
+    ProviderEvent,
     ProviderPayment,
     ProviderRefund,
+    ProviderSubscription,
     SignatureError,
 )
 from app.security import audit
@@ -153,9 +155,7 @@ def _seat_subscriptions(user_id: uuid.UUID):
 
 
 async def entitling_subscription(session: AsyncSession, user_id: uuid.UUID) -> Subscription | None:
-    own = select(Subscription).where(
-        Subscription.user_id == user_id, Subscription.institution_id.is_(None), entitled()
-    )
+    own = select(Subscription).where(Subscription.user_id == user_id, Subscription.institution_id.is_(None), entitled())
     for query in (own, _seat_subscriptions(user_id)):
         found = await session.scalar(query.order_by(Subscription.current_period_end.desc()).limit(1))
         if found:
@@ -197,9 +197,7 @@ async def seat_capacity(session: AsyncSession, institution_id: uuid.UUID) -> int
 
 
 async def _lock(session: AsyncSession, key: str) -> None:
-    await session.execute(
-        text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"billing:{key}"}
-    )
+    await session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"billing:{key}"})
 
 
 def _provider(name: str) -> PaymentProvider:
@@ -207,9 +205,7 @@ def _provider(name: str) -> PaymentProvider:
     if provider is None:
         raise api_error(422, "unknown_provider", "Unknown payment provider")
     if not provider.configured:
-        raise api_error(
-            503, "payments_not_configured", f"Payments through {name.title()} are not configured yet"
-        )
+        raise api_error(503, "payments_not_configured", f"Payments through {name.title()} are not configured yet")
     return provider
 
 
@@ -254,9 +250,7 @@ async def start_checkout(
         raise api_error(409, "contact_sales", "This plan is sold by contract. Please contact us for a price.")
     plan_ref = (plan.provider_refs or {}).get(provider.name)
     if not plan_ref:
-        raise api_error(
-            503, "plan_not_configured", f"This plan has not been set up with {provider.name.title()} yet"
-        )
+        raise api_error(503, "plan_not_configured", f"This plan has not been set up with {provider.name.title()} yet")
 
     await _lock(session, str(institution_id or user.id))
     owner = (
@@ -266,9 +260,7 @@ async def start_checkout(
     )
     if await session.scalar(
         select(Subscription.id)
-        .where(
-            owner, or_(entitled(), and_(Subscription.status.in_(LIVE), Subscription.provider != "contract"))
-        )
+        .where(owner, or_(entitled(), and_(Subscription.status.in_(LIVE), Subscription.provider != "contract")))
         .limit(1)
     ):
         raise api_error(409, "already_subscribed", "There is already a subscription for this account")
@@ -293,8 +285,7 @@ async def start_checkout(
             raise api_error(
                 409,
                 "checkout_in_progress",
-                "An earlier payment is still being processed. "
-                "Please wait a few minutes and check your subscription.",
+                "An earlier payment is still being processed. Please wait a few minutes and check your subscription.",
             ) from exc
         old.status, old.checkout_payload = "expired", None
 
@@ -349,17 +340,40 @@ async def _locked(session: AsyncSession, *where) -> Subscription | None:
     )
 
 
+def _accept_terms(subscription: Subscription, state: ProviderSubscription) -> bool:
+    """Compare the provider's price and quantity with ours, putting a requested change into force when due."""
+    change = subscription.pending_change
+    if not change:
+        if state.plan_ref != subscription.provider_plan_ref:
+            return False
+        subscription.seats = state.quantity
+        return True
+    due = datetime.fromisoformat(change["effective_at"]) if change["effective_at"] else None
+    if (state.plan_ref, state.quantity) == (change["plan_ref"], change["seats"]):
+        if state.status not in FINAL and (due is None or (state.period_start and state.period_start >= due)):
+            subscription.plan_id = uuid.UUID(change["plan_id"])
+            subscription.provider_plan_ref = change["plan_ref"]
+            subscription.seats = change["seats"]
+            subscription.unit_amount_minor = change["unit_amount_minor"]
+            subscription.pending_change = None
+        return True  # a downgrade already set at the provider: the better plan stays until the period ends
+    if state.plan_ref != subscription.provider_plan_ref:
+        return False
+    # Still on the old terms. Give up on a change that the provider no longer knows about.
+    limit = (due or datetime.fromisoformat(change["requested_at"])) + timedelta(days=1)
+    if now() > limit and not state.change_waiting:
+        subscription.pending_change = None
+    return True
+
+
 async def sync(session: AsyncSession, subscription: Subscription) -> None:
     """Copy the provider's current state. The caller holds the row lock, so events cannot interleave."""
     provider = PROVIDERS[subscription.provider]
     state = await provider.fetch_subscription(subscription.provider_subscription_id)
-    if state.plan_ref != subscription.provider_plan_ref:
+    if not _accept_terms(subscription, state):
         # A different price would mean access for an amount we did not agree to.
         log.error("subscription %s has unexpected plan %s", subscription.id, state.plan_ref)
-        raise api_error(
-            409, "plan_mismatch", "The payment does not match the selected plan. Please contact support."
-        )
-    subscription.seats = state.quantity
+        raise api_error(409, "plan_mismatch", "The payment does not match the selected plan. Please contact support.")
     subscription.current_period_start = state.period_start or subscription.current_period_start
     subscription.current_period_end = state.period_end or subscription.current_period_end
     if state.cancel_at_period_end is not None and state.status not in FINAL:
@@ -368,6 +382,8 @@ async def sync(session: AsyncSession, subscription: Subscription) -> None:
         subscription.past_due_since = subscription.past_due_since or now()
     elif state.status == "active":
         subscription.past_due_since = None
+    if state.status in FINAL:
+        subscription.pending_change = None
     if state.status == "cancelled" and subscription.cancelled_at is None:
         subscription.cancelled_at = now()
     if state.status != "pending":
@@ -421,9 +437,7 @@ async def verify_checkout(
         await sync(session, subscription)
     except SignatureError as exc:
         await session.rollback()
-        await audit(
-            session, user_id, "billing.verification_failed", str(subscription_id), {"reason": str(exc)}
-        )
+        await audit(session, user_id, "billing.verification_failed", str(subscription_id), {"reason": str(exc)})
         await session.commit()
         raise api_error(400, "payment_not_verified", "This payment could not be verified") from exc
     except (ProviderError, NotConfigured) as exc:
@@ -431,9 +445,7 @@ async def verify_checkout(
         raise provider_failure(exc) from exc
     for payment in payments:
         await record_payment(session, subscription, payment)
-    await audit(
-        session, user_id, "billing.payment_verified", str(subscription.id), {"status": subscription.status}
-    )
+    await audit(session, user_id, "billing.payment_verified", str(subscription.id), {"status": subscription.status})
     await session.commit()
     return subscription
 
@@ -443,9 +455,7 @@ async def handle_webhook(session: AsyncSession, provider: PaymentProvider, heade
     event = provider.parse_webhook(headers, body)
     inserted = await session.scalar(
         insert(WebhookEvent)
-        .values(
-            id=uuid.uuid4(), provider=provider.name, event_id=event.id, type=event.type, status="processed"
-        )
+        .values(id=uuid.uuid4(), provider=provider.name, event_id=event.id, type=event.type, status="processed")
         .on_conflict_do_nothing(index_elements=["provider", "event_id"])
         .returning(WebhookEvent.id)
     )
@@ -456,11 +466,9 @@ async def handle_webhook(session: AsyncSession, provider: PaymentProvider, heade
     if not event.relevant:
         record.status = "ignored"
     elif event.refund:
-        record.status = (
-            "processed" if await _apply_refund_event(session, provider, event.refund) else "unmatched"
-        )
+        record.status = "processed" if await _apply_refund_event(session, provider, event.refund) else "unmatched"
     else:
-        subscription = await _match(session, provider, event.subscription_id)
+        subscription = await _match(session, provider, event)
         if subscription is None:
             record.status = "unmatched"
             log.warning("%s event %s matches no subscription", provider.name, event.id)
@@ -468,6 +476,15 @@ async def handle_webhook(session: AsyncSession, provider: PaymentProvider, heade
             record.subscription_id = subscription.id
             before = subscription.status
             payments = list(event.payments)
+            if event.card_session_id:
+                try:
+                    await provider.finish_card_update(
+                        subscription.provider_subscription_id,
+                        reference=str(subscription.id),
+                        session_id=event.card_session_id,
+                    )
+                except SignatureError as exc:
+                    log.warning("card page %s was not applied: %s", event.card_session_id, exc)
             try:
                 await sync(session, subscription)
             except AppError:  # price changed at the provider: keep our state, flag it, do not ask for retries
@@ -491,7 +508,18 @@ async def handle_webhook(session: AsyncSession, provider: PaymentProvider, heade
     return outcome
 
 
-async def _match(session: AsyncSession, provider: PaymentProvider, provider_id: str) -> Subscription | None:
+async def _match(session: AsyncSession, provider: PaymentProvider, event: ProviderEvent) -> Subscription | None:
+    provider_id = event.subscription_id
+    if provider_id is None:
+        try:
+            return await _locked(
+                session,
+                Subscription.id == uuid.UUID(event.card_reference or ""),
+                Subscription.provider == provider.name,
+                Subscription.provider_subscription_id.is_not(None),
+            )
+        except ValueError:
+            return None
     found = await _locked(
         session, Subscription.provider == provider.name, Subscription.provider_subscription_id == provider_id
     )
@@ -550,9 +578,7 @@ async def reconcile(session: AsyncSession) -> dict[str, int]:
                 Subscription.provider_subscription_id.is_not(None),
                 or_(
                     Subscription.status.in_(LIVE),
-                    and_(
-                        Subscription.status == "pending", Subscription.created_at > now() - timedelta(days=7)
-                    ),
+                    and_(Subscription.status == "pending", Subscription.created_at > now() - timedelta(days=7)),
                 ),
             )
         )
@@ -571,6 +597,34 @@ async def reconcile(session: AsyncSession) -> dict[str, int]:
 
 
 # ---------------------------------------------------------------- cancellation
+
+
+async def find_manageable(session: AsyncSession, user, wanted: uuid.UUID | None, statuses) -> Subscription:
+    """The subscription this person may change: their own, or one of an institution they administer."""
+    query = select(Subscription).where(Subscription.status.in_(statuses))
+    if wanted:
+        found = await session.scalar(query.where(Subscription.id == wanted))
+        if found and found.institution_id:
+            from app.modules.institutions.service import require_institution_admin
+
+            await require_institution_admin(session, user, found.institution_id)
+            if found.provider == "contract":
+                raise api_error(
+                    409,
+                    "contract_subscription",
+                    "This contract is changed by NexScholar staff. Please contact us.",
+                )
+        elif found and found.user_id != user.id:
+            found = None
+    else:
+        found = await session.scalar(
+            query.where(Subscription.user_id == user.id, Subscription.institution_id.is_(None))
+            .order_by((Subscription.status == "pending"), Subscription.created_at.desc())
+            .limit(1)
+        )
+    if found is None:
+        raise api_error(404, "subscription_not_found", "Subscription not found")
+    return found
 
 
 async def cancel(
@@ -606,9 +660,8 @@ async def cancel(
     subscription.cancel_at_period_end = at_period_end
     if not at_period_end:
         subscription.status, subscription.checkout_payload = "cancelled", None
-    await audit(
-        session, actor_id, "billing.cancelled", str(subscription.id), {"at_period_end": at_period_end}
-    )
+        subscription.pending_change = None
+    await audit(session, actor_id, "billing.cancelled", str(subscription.id), {"at_period_end": at_period_end})
     if commit:
         await session.commit()
     return subscription
@@ -714,9 +767,7 @@ async def refund(
     return row
 
 
-async def _apply_refund_event(
-    session: AsyncSession, provider: PaymentProvider, event: ProviderRefund
-) -> bool:
+async def _apply_refund_event(session: AsyncSession, provider: PaymentProvider, event: ProviderRefund) -> bool:
     row = None
     try:
         row = await session.scalar(
@@ -727,9 +778,7 @@ async def _apply_refund_event(
     except ValueError:
         pass
     row = row or await session.scalar(
-        select(Refund)
-        .where(Refund.provider == provider.name, Refund.provider_refund_id == event.id)
-        .with_for_update()
+        select(Refund).where(Refund.provider == provider.name, Refund.provider_refund_id == event.id).with_for_update()
     )
     if row is None:  # issued from the provider's own dashboard
         payment = await session.scalar(

@@ -19,6 +19,8 @@ class FakeProviders:
         self.sessions: dict[str, dict] = {}
         self.invoices: dict[str, dict] = {}
         self.calls: list[tuple[str, str, dict]] = []
+        self.scheduled: dict[str, dict] = {}
+        self.decline = False
         self.fail: httpx.Response | Exception | None = None
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -57,6 +59,18 @@ class FakeProviders:
                 if not body["cancel_at_cycle_end"]:
                     self.subs[sid]["status"] = "cancelled"
                 return self.subs[sid]
+            case ("PATCH", "subscriptions", sid):
+                new = {"plan_id": body["plan_id"], "quantity": body["quantity"]}
+                if body["schedule_change_at"] == "now":
+                    self.subs[sid] |= new
+                else:
+                    self.scheduled[sid] = new
+                    self.subs[sid]["has_scheduled_changes"] = True
+                return self.subs[sid]
+            case ("POST", "subscriptions", sid, "cancel_scheduled_changes"):
+                del self.scheduled[sid]
+                self.subs[sid]["has_scheduled_changes"] = False
+                return self.subs[sid]
             case ("GET", "payments", pid):
                 return self.payments[pid]
             case ("POST", "payments", pid, "refund"):
@@ -75,6 +89,26 @@ class FakeProviders:
         match (method, *parts):
             case ("POST", "prices"):
                 return {"id": f"price_{uuid.uuid4().hex[:14]}"}
+            case ("POST", "checkout", "sessions") if body["mode"] == "setup":
+                cid = f"cs_{uuid.uuid4().hex[:14]}"
+                self.sessions[cid] = {
+                    "id": cid,
+                    "mode": "setup",
+                    "status": "open",
+                    "url": f"https://stripe.test/{cid}",
+                    "client_reference_id": body["client_reference_id"],
+                    "customer": body["customer"],
+                    "setup_intent": f"seti_{cid}",
+                }
+                return self.sessions[cid]
+            case ("GET", "setup_intents", _):
+                return {"status": "succeeded", "payment_method": "pm_new"}
+            case ("POST", "invoices", iid, "pay"):
+                self.invoices.setdefault(iid, {"id": iid})["status"] = "paid"
+                for sub in self.subs.values():
+                    if sub.get("latest_invoice") == iid:
+                        sub["status"] = "active"
+                return self.invoices[iid]
             case ("POST", "checkout", "sessions"):
                 cid = f"cs_{uuid.uuid4().hex[:14]}"
                 self.sessions[cid] = {
@@ -95,8 +129,23 @@ class FakeProviders:
             case ("GET", "subscriptions", sid):
                 return self.subs[sid]
             case ("POST", "subscriptions", sid):
-                self.subs[sid]["cancel_at_period_end"] = body["cancel_at_period_end"] == "true"
-                return self.subs[sid]
+                sub = self.subs[sid]
+                if "cancel_at_period_end" in body:
+                    sub["cancel_at_period_end"] = body["cancel_at_period_end"] == "true"
+                if "default_payment_method" in body:
+                    sub["default_payment_method"] = body["default_payment_method"]
+                if "items[0][price]" in body:
+                    item = sub["items"]["data"][0]
+                    assert body["items[0][id]"] == item["id"]
+                    sub["pending_update"] = None
+                    if self.decline and body["proration_behavior"] == "always_invoice":
+                        assert body["payment_behavior"] == "pending_if_incomplete"
+                        self.invoices["in_due"] = {"id": "in_due", "hosted_invoice_url": "https://stripe.test/due"}
+                        sub |= {"pending_update": {"expires_at": 1}, "latest_invoice": "in_due"}
+                    else:
+                        item["price"] = {"id": body["items[0][price]"]}
+                        item["quantity"] = int(body["items[0][quantity]"])
+                return sub
             case ("DELETE", "subscriptions", sid):
                 self.subs[sid]["status"] = "canceled"
                 return self.subs[sid]
@@ -131,17 +180,31 @@ class FakeProviders:
         }
         return {"razorpay_payment_id": pid, "razorpay_signature": razorpay_signature(pid, sid)}
 
+    def renew(self, sid: str, days: int = 30) -> None:
+        """The next period starts, with whatever was scheduled for it."""
+        sub = self.subs[sid]
+        if "items" in sub:
+            item = sub["items"]["data"][0]
+            start = item["current_period_end"]
+            item |= {"current_period_start": start, "current_period_end": start + days * 86400}
+        else:
+            start = sub["current_end"]
+            sub |= {"current_start": start, "current_end": start + days * 86400, "has_scheduled_changes": False}
+            sub |= self.scheduled.pop(sid, {})
+
     def pay_stripe(self, cid: str) -> tuple[str, str]:
         now, session = int(time.time()), self.sessions[cid]
         sid, iid = f"sub_{uuid.uuid4().hex[:14]}", f"in_{uuid.uuid4().hex[:14]}"
         self.subs[sid] = {
             "id": sid,
             "status": "active",
+            "customer": f"cus_{sid}",
             "cancel_at_period_end": False,
             "metadata": {"nx_subscription_id": session["client_reference_id"]},
             "items": {
                 "data": [
                     {
+                        "id": f"si_{sid}",
                         "price": {"id": session["price"]},
                         "quantity": session["quantity"],
                         "current_period_start": now,
@@ -179,12 +242,8 @@ def razorpay_event(event: str, payload: dict, event_id: str | None = None, secre
     }
 
 
-def stripe_event(
-    kind: str, obj: dict, event_id: str | None = None, at: int | None = None, secret: str = STRIPE_HOOK
-):
-    body = json.dumps(
-        {"id": event_id or f"evt_{uuid.uuid4().hex}", "type": kind, "data": {"object": obj}}
-    ).encode()
+def stripe_event(kind: str, obj: dict, event_id: str | None = None, at: int | None = None, secret: str = STRIPE_HOOK):
+    body = json.dumps({"id": event_id or f"evt_{uuid.uuid4().hex}", "type": kind, "data": {"object": obj}}).encode()
     at = at or int(time.time())
     signature = hmac.new(secret.encode(), f"{at}.".encode() + body, hashlib.sha256).hexdigest()
     return {"content": body, "headers": {"Stripe-Signature": f"t={at},v1={signature}"}}

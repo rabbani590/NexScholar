@@ -3,7 +3,16 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, EmailStr, Field, StringConstraints, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    SecretStr,
+    StringConstraints,
+    model_validator,
+)
 
 from app.modules.billing.schemas import PaymentOut, PlanOut
 from app.modules.institutions.schemas import InstitutionOut
@@ -39,6 +48,7 @@ class UserRow(Out):
     role: str
     email_verified: bool
     mfa_enabled: bool
+    is_super_admin: bool = False
     is_active: bool
     institution_id: uuid.UUID | None
     created_at: datetime
@@ -60,6 +70,7 @@ class UserDetail(UserRow):
 class UserPatch(BaseModel):
     role: AccountRole | None = None
     is_active: bool | None = None
+    is_super_admin: bool | None = Field(default=None, description="Super admins only")
 
 
 class SubscriptionRow(Out):
@@ -134,6 +145,34 @@ class PlanPatch(BaseModel):
 
 class PublishIn(BaseModel):
     provider: Literal["razorpay", "stripe"]
+
+
+class SecretIn(BaseModel):
+    secret: SecretStr = Field(min_length=1, max_length=400)
+
+
+class IntegrationTest(BaseModel):
+    ok: bool
+    code: str
+    message: str
+    at: datetime
+
+
+class IntegrationOut(BaseModel):
+    provider: str
+    name: str
+    configured: bool
+    source: Literal["saved", "environment"] | None
+    last4: str | None
+    readable: bool = Field(description="False: the saved key must be entered again")
+    updated_at: datetime | None
+    updated_by_email: str | None
+    last_test: IntegrationTest | None
+
+
+class IntegrationList(BaseModel):
+    items: list[IntegrationOut]
+    total: int
 
 
 class LimitsOut(BaseModel):
