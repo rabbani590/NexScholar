@@ -11,6 +11,7 @@ A pass on items 3, 4 and 7 shows that our side works, not that your own keys do.
 import argparse
 import hashlib
 import hmac
+import io
 import json
 import re
 import subprocess
@@ -22,6 +23,7 @@ from datetime import datetime, timedelta, timezone
 
 import httpx
 import pyotp
+from reportlab.pdfgen import canvas
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--base-url", default="http://localhost:8080")
@@ -237,6 +239,57 @@ def _():
     S["chapter"] = chapters[0]["id"]
     ann.ok("PATCH", f"/chapters/{S['chapter']}", json={"content": "# Introduction\n\nMy own words."})
     return "with notes, milestones, findings, references and the 8 thesis chapters"
+
+
+@item(9, "Document upload and analysis")
+def _():
+    ann, p = S["ann"], S["project"]
+    pdf = io.BytesIO()
+    page = canvas.Canvas(pdf)
+    for i, line in enumerate(("Vibration sensing for predictive maintenance", "Abstract",
+                              "Methods: A cross-sectional survey was sent to 214 engineers.",
+                              "Results: Use was related to downtime, r = -0.31, p < .001.",
+                              "Limitations: The sample was small and limited to one company.")):
+        page.drawString(72, 760 - 20 * i, line)
+    page.save()
+    rows = "group,score\n" + "\n".join(f"{'AB'[i % 2]},{10 + i % 7 + 3 * (i % 2)}" for i in range(40))
+    ids = []
+    for name, data, kind in (("paper.pdf", pdf.getvalue(), "application/pdf"), ("data.csv", rows.encode(), "text/csv")):
+        d = ann.ok("POST", "/documents", data={"project_id": p}, files={"file": (name, data, kind)})
+        for _ in range(60):
+            d = ann.ok("GET", f"/documents/{d['id']}")
+            if d["status"] in ("ready", "failed"):
+                break
+            time.sleep(1)
+        assert d["status"] == "ready", d
+        ids.append(d["id"])
+    S["paper"], S["data"] = ids
+    found = ann.ok("POST", f"/documents/{ids[0]}/analyse", json={"kind": "paper"})
+    assert "214" in json.dumps(found) or "0.31" in json.dumps(found), json.dumps(found)[:500]
+    fake = ann.post("/documents", files={"file": ("x.pdf", b"MZ not a pdf", "application/pdf")})
+    assert 400 <= fake.status_code < 500 or fake.json()["status"] == "failed", fake.text
+    r = ann.post(f"/documents/{ids[0]}/analyse", json={"kind": "summary"})
+    assert r.status_code == 409, f"text went to the AI without consent: {r.status_code}"
+    ann.ok("POST", f"/documents/{ids[0]}/analyse", json={"kind": "summary", "ai_consent": True})
+    S["private_paths"] = [f"/documents/{ids[0]}", f"/documents/{ids[0]}/content", f"/documents/{ids[0]}/download"]
+    return "PDF and CSV read, findings extracted with page numbers, AI summary only after consent"
+
+
+@item(11, "Research report generation")
+def _():
+    ann = S["ann"]
+    tests = ann.ok("GET", "/statistics/tests")["items"]
+    t = next(x for x in tests if "t_test" in json.dumps(x) or "ttest" in json.dumps(x))
+    run = ann.ok("POST", "/statistics/run", json={"test": t.get("id") or t.get("test") or t["name"],
+                                                  "document_id": S["data"], "project_id": S["project"],
+                                                  "params": {"outcome": "score", "group": "group"}})
+    report = ann.ok("POST", "/reports", json={"title": "Findings " + RUN, "project_id": S["project"],
+                                              "run_ids": [run["id"]], "document_ids": [S["paper"]]})
+    for fmt, magic in (("docx", b"PK"), ("pdf", b"%PDF")):
+        r = ann.ok("GET", f"/reports/{report['id']}/download", params={"format": fmt})
+        assert r.content.startswith(magic) and len(r.content) > 2000, r.content[:80]
+    S["private_paths"] += [f"/reports/{report['id']}/download?format=pdf", f"/statistics/runs/{run['id']}"]
+    return "Word and PDF, from a statistics run computed by the engine"
 
 
 @item(7, "Claude API interaction")

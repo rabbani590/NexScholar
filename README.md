@@ -44,7 +44,7 @@ cd frontend && npm test && npm run typecheck && npm run lint
 # the whole product, with stand-ins for Claude and Razorpay
 docker compose -f docker-compose.yml -f tests/e2e/compose.e2e.yml up -d --build --wait \
   db redis fakes api web proxy mailpit worker scheduler
-pip install httpx pyotp && python tests/e2e/acceptance.py
+pip install httpx pyotp reportlab && python tests/e2e/acceptance.py
 ```
 
 ## Licences
