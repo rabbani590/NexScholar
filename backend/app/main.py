@@ -96,6 +96,7 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     @app.get("/readyz", tags=["health"])
+    @app.get(f"{settings.api_prefix}/health", tags=["health"])
     async def readyz():
         checks = {}
         try:

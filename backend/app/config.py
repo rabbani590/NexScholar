@@ -44,6 +44,11 @@ class Settings(BaseSettings):
     google_client_secret: str = ""
     google_redirect_uri: str = ""  # default: {api_url}{api_prefix}/auth/google/callback
 
+    # --- Sign in with Claude (beta; identity only, never API billing) ---------
+    claude_client_id: str = ""
+    claude_client_secret: str = ""
+    claude_redirect_uri: str = ""
+
     # --- email -------------------------------------------------------------
     smtp_host: str = ""
     smtp_port: int = 587
@@ -62,7 +67,7 @@ class Settings(BaseSettings):
     s3_endpoint_url: str = ""
     aws_access_key_id: str = ""
     aws_secret_access_key: str = ""
-    local_storage_dir: str = "./storage"  # used only when s3_bucket is empty
+    storage_dir: str = "./storage"  # used only when s3_bucket is empty
     max_upload_mb: int = 50
 
     # --- payments ----------------------------------------------------------
@@ -93,6 +98,10 @@ class Settings(BaseSettings):
     @property
     def google_configured(self) -> bool:
         return bool(self.google_client_id and self.google_client_secret)
+
+    @property
+    def claude_signin_configured(self) -> bool:
+        return bool(self.claude_client_id and self.claude_client_secret)
 
     @model_validator(mode="after")
     def _safe_production(self) -> "Settings":

@@ -21,6 +21,7 @@ class User(UUIDPk, Timestamps, Base):
     role: Mapped[str] = mapped_column(String(32), default="researcher", server_default="researcher")
     password_hash: Mapped[str | None]
     google_sub: Mapped[str | None] = mapped_column(String(255), unique=True)
+    claude_sub: Mapped[str | None] = mapped_column(String(255), unique=True)
     email_verified: Mapped[bool] = mapped_column(default=False, server_default="false")
     is_active: Mapped[bool] = mapped_column(default=True, server_default="true")
     mfa_enabled: Mapped[bool] = mapped_column(default=False, server_default="false")

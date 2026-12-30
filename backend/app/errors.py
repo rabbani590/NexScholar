@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 log = logging.getLogger("nexscholar")
@@ -51,7 +51,10 @@ def install(app: FastAPI) -> None:
 
     @app.exception_handler(StarletteHTTPException)
     async def _http(_: Request, exc: StarletteHTTPException):
-        if isinstance(exc.detail, str):
+        if isinstance(exc.detail, dict) and "code" in exc.detail:
+            body = error_body(exc.detail["code"], exc.detail.get("message", "Request failed."),
+                              exc.detail.get("details"))
+        elif isinstance(exc.detail, str):
             body = error_body(CODES.get(exc.status_code, "error"), exc.detail)
         else:
             body = error_body(CODES.get(exc.status_code, "error"), "Request failed.", exc.detail)
@@ -68,6 +71,12 @@ def install(app: FastAPI) -> None:
     async def _integrity(_: Request, exc: IntegrityError):
         log.warning("integrity error: %s", type(exc.orig).__name__)
         return JSONResponse(error_body("conflict", "This conflicts with existing data."), 409)
+
+    @app.exception_handler(DBAPIError)
+    async def _database(request: Request, exc: DBAPIError):
+        if "CharacterNotInRepertoire" in type(exc.orig.__cause__ or exc.orig).__name__:  # a NUL byte
+            return JSONResponse(error_body("validation_error", "The text holds a character we cannot store."), 422)
+        return await _unhandled(request, exc)
 
     @app.exception_handler(Exception)
     async def _unhandled(_: Request, exc: Exception):
