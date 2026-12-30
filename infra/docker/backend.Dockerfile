@@ -6,7 +6,8 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       python3 python3-venv ca-certificates curl \
       tesseract-ocr tesseract-ocr-eng libmagic1 \
-      fonts-dejavu-core libpango-1.0-0 libpangoft2-1.0-0 libcairo2 \
+      fonts-dejavu-core fonts-noto-core fonts-noto-cjk \
+      libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 \
  && rm -rf /var/lib/apt/lists/*
 
 FROM base AS deps

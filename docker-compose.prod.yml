@@ -13,7 +13,7 @@ x-backend: &backend
     ENVIRONMENT: production
     REDIS_URL: redis://redis:6379/0
     ENGINE_PATH: /srv/engine
-    LOCAL_STORAGE_DIR: /data/storage
+    STORAGE_DIR: /data/storage
   volumes: ["storage:/data/storage"]
   restart: unless-stopped
   read_only: true

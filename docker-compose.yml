@@ -15,7 +15,7 @@ x-backend: &backend
     DATABASE_URL: postgresql+asyncpg://nexscholar:${POSTGRES_PASSWORD:-local-only}@db:5432/nexscholar
     REDIS_URL: redis://redis:6379/0
     ENGINE_PATH: /srv/engine
-    LOCAL_STORAGE_DIR: /data/storage
+    STORAGE_DIR: /data/storage
     SMTP_HOST: ${SMTP_HOST:-mailpit}
     SMTP_PORT: ${SMTP_PORT:-1025}
     SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
