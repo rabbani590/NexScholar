@@ -48,13 +48,18 @@ class Reference(_InProject, Base):
     __tablename__ = "project_references"
     ref_type: Mapped[str] = mapped_column(String(40), default="article")
     title: Mapped[str] = mapped_column(Text)
-    authors: Mapped[list] = mapped_column(default=list, server_default="[]")
+    authors: Mapped[list] = mapped_column(default=list, server_default="[]")  # [{"family", "given"}]
+    editors: Mapped[list] = mapped_column(default=list, server_default="[]")
     year: Mapped[int | None]
     venue: Mapped[str] = mapped_column(String(500), default="")
     volume: Mapped[str] = mapped_column(String(50), default="")
     issue: Mapped[str] = mapped_column(String(50), default="")
     pages: Mapped[str] = mapped_column(String(50), default="")
     publisher: Mapped[str] = mapped_column(String(300), default="")
+    place: Mapped[str] = mapped_column(String(200), default="")
+    institution: Mapped[str] = mapped_column(String(300), default="")
+    edition: Mapped[str] = mapped_column(String(50), default="")
+    isbn: Mapped[str] = mapped_column(String(30), default="")
     doi: Mapped[str | None] = mapped_column(String(300), index=True)
     url: Mapped[str | None] = mapped_column(Text)
     abstract: Mapped[str] = mapped_column(Text, default="")

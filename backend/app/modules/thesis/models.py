@@ -49,6 +49,7 @@ class Suggestion(UUIDPk, Timestamps, Base):
     selection: Mapped[str] = mapped_column(Text, default="")
     text: Mapped[str] = mapped_column(Text)
     model: Mapped[str] = mapped_column(String(100), default="")
+    citation_check: Mapped[dict | None]  # engine check of the text against the project's references
     status: Mapped[str] = mapped_column(String(20), default="pending")  # pending | accepted | rejected
     decided_at: Mapped[datetime | None]
 
@@ -63,3 +64,15 @@ class ChapterComment(UUIDPk, Timestamps, Base):
     body: Mapped[str] = mapped_column(Text)
     quote: Mapped[str] = mapped_column(Text, default="")
     resolved: Mapped[bool] = mapped_column(default=False, server_default="false")
+
+
+KINDS = {
+    "introduction": "Introduction", "literature_review": "Literature Review",
+    "methodology": "Research Methodology", "results": "Results", "discussion": "Discussion",
+    "conclusion": "Conclusion", "references": "References", "appendices": "Appendices",
+}
+
+
+def default_chapters(project_id: uuid.UUID) -> list[Chapter]:
+    return [Chapter(project_id=project_id, kind=kind, title=title, position=n)
+            for n, (kind, title) in enumerate(KINDS.items(), 1)]

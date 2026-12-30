@@ -2,7 +2,7 @@
 name = "nexscholar-backend"
 version = "0.1.0"
 description = "NexScholar API"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
   # core
   "fastapi>=0.118",
@@ -26,7 +26,7 @@ dependencies = [
   "sentry-sdk[fastapi]>=2.10",
   # ai
   "anthropic>=0.40",
-  "mcp>=1.2",
+  "mcp>=2,<3",
   # research
   "pypdf>=5.0",
   "openpyxl>=3.1",
@@ -37,6 +37,17 @@ dependencies = [
   "statsmodels>=0.14",
   "matplotlib>=3.9",
   "boto3>=1.34",
+  # engine (from engine/requirements.txt)
+  "pypdfium2>=4.30",
+  "pdfplumber>=0.11",
+  "Pillow>=13",
+  "scikit-learn>=1.4",
+  "networkx>=3.2",
+  "PyYAML>=6",
+  "jsonschema>=4.20",
+  "requests>=2.31",
+  "defusedxml>=0.7.1",
+  "pytesseract>=0.3.10",
   # billing: Razorpay and Stripe are called over HTTPS with httpx
 ]
 
@@ -59,7 +70,7 @@ pythonpath = ["."]
 
 [tool.ruff]
 line-length = 110
-target-version = "py311"
+target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
