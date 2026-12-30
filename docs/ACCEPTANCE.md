@@ -12,20 +12,23 @@ Run on 30 December 2026 against the complete container stack, with `tests/e2e/ac
 | 6 | Access to all 34 skills | Pass | Every skill and all eight disciplines load from the engine |
 | 7 | Claude API interaction | Pass with a stand-in | Streaming answer through the gateway. Answer quality is untested until there is a key |
 | 8 | Research project creation | Pass | With notes, milestones, findings, references and thesis chapters |
-| 9 | Document upload and analysis | **Not built yet** | |
+| 9 | Document upload and analysis | Pass | PDF and CSV read, findings extracted, a disguised file refused, text sent to the AI only after consent |
 | 10 | Saved AI conversations | Pass | History, search, rename, delete |
-| 11 | Research report generation | **Not built yet** | |
+| 11 | Research report generation | Pass | Word and PDF report from a statistics run that the engine computed |
 | 12 | Usage and cost monitoring | Pass | Tokens and cost per user, model and skill |
 | 13 | Account management | Pass | Profile, password reset by mail, account deletion |
 | 14 | Admin subscription management | Pass | Overview, grant, refund, cancel, audit log, behind two-step sign-in |
 | 15 | Secure multi-user operation | Pass | A second subscriber gets 404 on the first one's data; administrators cannot read research |
 
-These checks use the API. **The sign-in pages and the signed-in workspace are not in this version**, so in the browser only the public website works.
+These checks use the API. `tests/e2e/pages.mjs` then opens each of the 21 signed-in pages in Chromium, as a researcher, a supervisor and an administrator. None had a script error or a failed request, and none was wider than a phone screen. It opens the pages; it does not press every button on them.
 
-## Still missing
+The backend also has its own tests for every module, run against PostgreSQL, and the engine's own 1,547 tests pass on the vendored copy. One further engine test, about removing the Claude plugin, failed on the build machine because that machine had its own copy of the plugin.
 
-- Documents, literature search, statistics and reports.
-- Sign-in pages, the research workspace, the supervisor portal pages and the administrator pages.
-- Tests of the AI modules.
-- A run with real keys: Claude, Razorpay or Stripe, Google, mail, S3.
-- An independent security review, and a legal review of the privacy policy and terms.
+## Not tested, or not there
+
+- A run with real keys: Claude (including the quality of answers and what they cost), Razorpay or Stripe, Google, mail, S3.
+- Literature search against the live services (Crossref, OpenAlex, PubMed, Semantic Scholar, Zotero). The build machine could not reach them.
+- The AWS template passed a syntax check and has never been deployed. The backup scripts have not run against S3.
+- Load with many users at once.
+- Tax invoices.
+- An independent security review. The privacy policy and terms are drafts that need your company details and a lawyer.

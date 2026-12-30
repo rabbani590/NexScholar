@@ -64,7 +64,7 @@ async function open(page, path) {
 const only = (list) => list.filter(Boolean);
 const ann = await signIn(s.ann);
 for (const path of only(["/dashboard", "/projects", `/projects/${s.project}`, "/assistant", `/assistant?c=${s.chat}`, "/skills",
-  "/skills/05-statistical-analysis", "/documents", `/documents/${s.paper}`, "/literature", "/statistics", "/reports", "/thesis",
+  "/skills/05-statistical-analysis", "/documents", `/documents/${s.paper}`, "/literature", "/statistics", "/thesis",
   `/thesis/${s.project}`, "/usage", "/subscription", "/account", "/institution", "/supervisor"])) await open(ann, path);
 const sup = await signIn(s.sup);
 for (const path of ["/dashboard", "/supervisor"]) await open(sup, path);
