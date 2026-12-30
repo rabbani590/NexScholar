@@ -2,10 +2,10 @@
 
 import numpy as np
 import pytest
-from documents import samples as s
 from scipy import stats as st
 
 from app.modules.statistics.catalogue import TESTS
+from tests.documents import samples as s
 
 URL = "/api/v1/statistics"
 rng = np.random.default_rng(7)
@@ -96,9 +96,7 @@ async def test_numbers_match_scipy(make_client):
 
     async def res(test):
         return (
-            await c.post(
-                f"{URL}/run", json={"test": test, "params": CASES[test], "data": DATA, "charts": False}
-            )
+            await c.post(f"{URL}/run", json={"test": test, "params": CASES[test], "data": DATA, "charts": False})
         ).json()["result"]
 
     score, half = np.array(DATA["score"]), np.array(DATA["half"])
@@ -208,9 +206,7 @@ async def test_sample_size(make_client):
 
 async def test_qualitative_coding(make_client, session):
     c, other = await make_client(), await make_client()
-    q = (await c.post(f"{URL}/qualitative", json={"title": "Interviews", "approach": "thematic"})).json()[
-        "id"
-    ]
+    q = (await c.post(f"{URL}/qualitative", json={"title": "Interviews", "approach": "thematic"})).json()["id"]
     d = await s.upload(
         c,
         "one.txt",
@@ -219,9 +215,7 @@ async def test_qualitative_coding(make_client, session):
     r = await c.post(f"{URL}/qualitative/{q}/transcripts", json={"document_ids": [d]})
     assert r.status_code == 201, r.text
     assert (
-        await c.post(
-            f"{URL}/qualitative/{q}/codes", json={"name": "isolation", "definition": "Being alone at work"}
-        )
+        await c.post(f"{URL}/qualitative/{q}/codes", json={"name": "isolation", "definition": "Being alone at work"})
     ).status_code == 201
     seg = (await c.get(f"{URL}/qualitative/{q}/transcripts/D1")).json()
     assert "alone" in str(seg)
@@ -244,9 +238,7 @@ async def test_qualitative_coding(make_client, session):
     assert r.json()["warnings"]
     t = (await c.get(f"{URL}/qualitative/{q}", params={"view": "trace"})).json()["data"]
     assert t["themes"][0]["support"][0]["quote"] == "I feel alone at home"
-    n = (
-        await c.post(f"{URL}/qualitative/{q}/content-analysis", json={"dictionary": {"alone": ["alone*"]}})
-    ).json()
+    n = (await c.post(f"{URL}/qualitative/{q}/content-analysis", json={"dictionary": {"alone": ["alone*"]}})).json()
     assert n["dictionary_totals"] == {"alone": 1}
     for x in (
         other.get(f"{URL}/qualitative/{q}"),

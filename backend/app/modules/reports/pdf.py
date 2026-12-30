@@ -45,11 +45,7 @@ def _fonts():
 
 def _missing(text: str, have: set) -> list[str]:
     return sorted(
-        {
-            c
-            for c in _CJK.sub("", text)
-            if ord(c) not in have and not c.isspace() and c not in "\u200b\ufeff\u00ad"
-        }
+        {c for c in _CJK.sub("", text) if ord(c) not in have and not c.isspace() and c not in "\u200b\ufeff\u00ad"}
     )
 
 
@@ -65,9 +61,7 @@ def _inline(token) -> str:
         elif t.type == "code_inline":
             out.append(f'<font name="NXM" size="8.5">{_text(t.content)}</font>')
         elif t.type in ("strong_open", "strong_close", "em_open", "em_close"):
-            out.append(
-                {"strong_open": "<b>", "strong_close": "</b>", "em_open": "<i>", "em_close": "</i>"}[t.type]
-            )
+            out.append({"strong_open": "<b>", "strong_close": "</b>", "em_open": "<i>", "em_close": "</i>"}[t.type])
         elif t.type == "softbreak":
             out.append(" ")
         elif t.type == "hardbreak":
@@ -118,9 +112,7 @@ def render(markdown: str, title: str, out, images) -> None:
     )
     style = {
         "p": base,
-        "h1": ParagraphStyle(
-            "h1", base, fontName="NXS-B", fontSize=19, leading=25, spaceAfter=12, textColor=NAVY
-        ),
+        "h1": ParagraphStyle("h1", base, fontName="NXS-B", fontSize=19, leading=25, spaceAfter=12, textColor=NAVY),
         "h2": ParagraphStyle(
             "h2",
             base,
@@ -145,9 +137,7 @@ def render(markdown: str, title: str, out, images) -> None:
         ),
         "quote": ParagraphStyle("quote", base, leftIndent=12, textColor=GREY, borderPadding=(2, 0, 2, 8)),
         "li": ParagraphStyle("li", base, leftIndent=16, bulletIndent=4, spaceAfter=3),
-        "code": ParagraphStyle(
-            "code", base, fontName="NXM", fontSize=8, leading=11, backColor=SHADE, borderPadding=4
-        ),
+        "code": ParagraphStyle("code", base, fontName="NXM", fontSize=8, leading=11, backColor=SHADE, borderPadding=4),
     }
     page, wide = A4, landscape(A4)
     margin = 22 * mm
@@ -206,18 +196,13 @@ def render(markdown: str, title: str, out, images) -> None:
             for c in range(n)
         ]
         # no column is narrower than the longest word of its heading, as long as the page has the room
-        low = [
-            8 + max((stringWidth(w, "NXS-B", size) for w in plain(rows[0][c]).split()), default=0)
-            for c in range(n)
-        ]
+        low = [8 + max((stringWidth(w, "NXS-B", size) for w in plain(rows[0][c]).split()), default=0) for c in range(n)]
         low = low if sum(low) < room else [0] * n
         cols = [w + (room - sum(low)) * x / sum(need) for w, x in zip(low, need, strict=True)]
         limit = 1200  # a cell taller than a page cannot be split
         data = [
             [
-                Paragraph(
-                    v if len(v) <= limit else _text(_plain(v)[:limit]) + " [...]", head if k == 0 else cell
-                )
+                Paragraph(v if len(v) <= limit else _text(_plain(v)[:limit]) + " [...]", head if k == 0 else cell)
                 for v in r
             ]
             for k, r in enumerate(rows)
@@ -298,9 +283,7 @@ def render(markdown: str, title: str, out, images) -> None:
                 0,
                 len(
                     lines := [
-                        x[k : k + 95]
-                        for x in t.content.rstrip().split("\n")
-                        for k in range(0, max(len(x), 1), 95)
+                        x[k : k + 95] for x in t.content.rstrip().split("\n") for k in range(0, max(len(x), 1), 95)
                     ]
                 ),
                 60,

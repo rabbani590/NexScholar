@@ -13,7 +13,7 @@ from app.config import settings
 class ResearchSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", case_sensitive=False)
 
-    storage_dir: str = settings.local_storage_dir  # used only when S3_BUCKET is empty
+    storage_dir: str = settings.storage_dir  # used only when S3_BUCKET is empty
     s3_kms_key_id: str = ""
     max_unzipped_mb: int = 300
     storage_quota_mb: int = 5120  # per user

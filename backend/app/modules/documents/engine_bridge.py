@@ -1,4 +1,4 @@
-"""Import the shared research engine in this process. Used only for lookups and text work, never to open user files."""  # noqa: E501
+"""Import the shared research engine in this process. Used only for lookups and text work, never to open user files."""
 
 from __future__ import annotations
 

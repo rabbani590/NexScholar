@@ -4,10 +4,10 @@ import zipfile
 from types import SimpleNamespace
 
 import pytest
-from documents import samples as s
 
 from app.modules.documents import service
 from app.modules.documents.config import research_settings
+from tests.documents import samples as s
 
 URL = "/api/v1/documents"
 
@@ -115,9 +115,7 @@ async def test_paper_and_dataset_analysis(make_client):
     c = await make_client()
     p = await s.upload(c, "p.pdf", s.pdf())
     r = (await c.post(f"{URL}/{p}/analyse", json={})).json()
-    assert (
-        r["kind"] == "paper" and r["origin"] == "computation" and r["result"]["status"] == "draft_unverified"
-    )
+    assert r["kind"] == "paper" and r["origin"] == "computation" and r["result"]["status"] == "draft_unverified"
     assert any(x["n"] == 214 for x in r["result"]["sample_sizes"])
     assert r["result"]["file"] == "p.pdf" and "/tmp" not in str(r)
     d = await s.upload(c, "d.csv", b"g,y\na,1\nb,2\nc,\n")
@@ -137,9 +135,7 @@ async def test_compare_batch_and_text_changes(make_client):
     r = (await c.post(f"{URL}/compare", json={"document_ids": [a, b], "mode": "text"})).json()
     assert r["changes"] and all("214" in x["before"] and "300" in x["after"] for x in r["changes"])
     r = (
-        await c.post(
-            f"{URL}/batch-analyse", json={"document_ids": [a, b, await s.upload(c, "d.csv", b"x\n1\n")]}
-        )
+        await c.post(f"{URL}/batch-analyse", json={"document_ids": [a, b, await s.upload(c, "d.csv", b"x\n1\n")]})
     ).json()
     assert r["total"] == 2 and len(r["failures"]) == 1
 
@@ -199,9 +195,7 @@ async def test_supervisor_reads_but_does_not_change(make_client, session):
     assert (await b.get(f"{URL}/{i}")).status_code == 200 and (
         await b.get(URL, params={"project_id": str(p.id)})
     ).json()["total"] == 1
-    assert (await b.delete(f"{URL}/{i}")).status_code == 404 and (
-        await b.get(f"{URL}/{private}")
-    ).status_code == 404
+    assert (await b.delete(f"{URL}/{i}")).status_code == 404 and (await b.get(f"{URL}/{private}")).status_code == 404
     r = await other.post(URL, files={"file": ("x.txt", b"x")}, data={"project_id": str(p.id)})
     assert r.status_code == 404
     mine = await s.upload(other, "x.txt", b"x")
@@ -214,9 +208,7 @@ async def test_subscription_is_needed_for_work_but_not_to_leave(make_client, pre
     premium_ids.clear()
     assert (await c.post(URL, files={"file": ("a.txt", b"x")})).status_code == 402
     assert (await c.post(f"{URL}/{i}/analyse", json={})).status_code == 402
-    assert (await c.get(f"{URL}/{i}/download")).status_code == 200 and (
-        await c.delete(f"{URL}/{i}")
-    ).status_code == 204
+    assert (await c.get(f"{URL}/{i}/download")).status_code == 200 and (await c.delete(f"{URL}/{i}")).status_code == 204
 
 
 async def test_deleting_removes_the_file(make_client, session, stored):

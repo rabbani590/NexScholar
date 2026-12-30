@@ -44,9 +44,7 @@ async def summarise(session, user, doc, consent: bool) -> dict:
         project_id=doc.project_id,
         skill_id="03-paper-analysis",
         system=SYSTEM,
-        messages=[
-            {"role": "user", "content": f"<document>\n{body}\n</document>\n\nSummarise this document."}
-        ],
+        messages=[{"role": "user", "content": f"<document>\n{body}\n</document>\n\nSummarise this document."}],
         purpose="document_summary",
     )
     return {
@@ -54,5 +52,5 @@ async def summarise(session, user, doc, consent: bool) -> dict:
         "model": getattr(answer, "model", None),
         "truncated": len(text) > LIMIT,
         "status": "ai_draft_unverified",
-        "note": "Written by AI from the document's text. Check every statement on the page it names before you use it.",  # noqa: E501
+        "note": "Written by AI from the document's text. Check every statement on the page it names before you use it.",
     }

@@ -1,4 +1,4 @@
-"""Literature workspace: search, DOI checks, a collection of papers, matrices, gaps, trends and reference export."""  # noqa: E501
+"""Literature workspace: search, DOI checks, a collection of papers, matrices, gaps, trends and reference export."""
 
 from __future__ import annotations
 
@@ -126,9 +126,7 @@ class ImportIn(BaseModel):
 
 
 class ExportIn(ReferencesIn):
-    format: Literal["bibtex", "ris", "csl", "apa", "ieee", "harvard", "mla", "chicago", "vancouver"] = (
-        "bibtex"
-    )
+    format: Literal["bibtex", "ris", "csl", "apa", "ieee", "harvard", "mla", "chicago", "vancouver"] = "bibtex"
     download: bool = False
 
 
@@ -148,9 +146,7 @@ class GapsIn(BaseModel):
         None, description="The project's search log is used as evidence of what was searched."
     )
     question: str = Field("", max_length=2000)
-    expected: dict[
-        Literal["method", "population", "setting", "theory", "data", "application"], list[str]
-    ] = {}
+    expected: dict[Literal["method", "population", "setting", "theory", "data", "application"], list[str]] = {}
     coding: dict[
         uuid.UUID,
         dict[Literal["method", "population", "setting", "theory", "data", "application"], list[str]],
@@ -200,9 +196,7 @@ async def search(
 
 
 @router.get("/searches")
-async def searches(
-    user: CurrentUser, session: SessionDep, page: PageDep, project_id: uuid.UUID | None = None
-):
+async def searches(user: CurrentUser, session: SessionDep, page: PageDep, project_id: uuid.UUID | None = None):
     if project_id:
         await get_project_for(user, project_id, session)
     where = LiteratureSearch.project_id == project_id if project_id else LiteratureSearch.owner_id == user.id
@@ -215,10 +209,7 @@ async def searches(
     )
     return {
         "items": [
-            {
-                k: getattr(r, k)
-                for k in ("id", "project_id", "query", "from_year", "sources", "returned", "created_at")
-            }
+            {k: getattr(r, k) for k in ("id", "project_id", "query", "from_year", "sources", "returned", "created_at")}
             for r in rows
         ],
         "total": await session.scalar(select(func.count()).select_from(LiteratureSearch).where(where)),
@@ -271,18 +262,12 @@ async def _references(body: ReferencesIn, user, session) -> tuple[list[dict], li
         refs, warnings = r["references"], r["warnings"]
     elif body.references:
         refs, warnings = (
-            [
-                {k: v for k, v in x.model_dump().items() if k in service.REFERENCE_FIELDS}
-                for x in body.references
-            ],
+            [{k: v for k, v in x.model_dump().items() if k in service.REFERENCE_FIELDS} for x in body.references],
             [],
         )
     else:
         refs, warnings = (
-            [
-                service.as_reference(p)
-                for p in await service.collection(session, user, body.paper_ids, body.project_id)
-            ],
+            [service.as_reference(p) for p in await service.collection(session, user, body.paper_ids, body.project_id)],
             [],
         )
     if not refs:
@@ -301,7 +286,7 @@ async def verify_references(body: VerifyIn, user: PremiumUser, session: SessionD
 
 @router.post("/check-citations", dependencies=[heavy])
 async def check_citations(body: CitationCheckIn, user: PremiumUser, session: SessionDep):
-    """Match the citations in a text with a reference list in both directions, and find duplicate references."""  # noqa: E501
+    """Match the citations in a text with a reference list in both directions, and find duplicate references."""
     if bool(body.text) == bool(body.document_id):
         raise ResearchError("invalid_input", "Give either a text or a document.")
     refs, warnings = await _references(body, user, session)
@@ -522,7 +507,7 @@ async def gaps(body: GapsIn, user: PremiumUser, session: SessionDep):
 
 @router.post("/export", dependencies=[heavy])
 async def export(body: ExportIn, user: PremiumUser, session: SessionDep):
-    """References as BibTeX, RIS, CSL JSON or a formatted list. Missing details are reported and never filled in."""  # noqa: E501
+    """References as BibTeX, RIS, CSL JSON or a formatted list. Missing details are reported and never filled in."""
     refs, warnings = await _references(body, user, session)
     items = None
     if body.format == "bibtex":
@@ -544,7 +529,5 @@ async def export(body: ExportIn, user: PremiumUser, session: SessionDep):
         text, ext, media, items = r["text"], "txt", "text/plain", r["items"]
         warnings += [f"{x['text'][:60]}: {w}" for x in items for w in x["warnings"]]
     if body.download:
-        return Response(
-            text.encode(), media_type=media + "; charset=utf-8", headers=attachment(f"references.{ext}")
-        )
+        return Response(text.encode(), media_type=media + "; charset=utf-8", headers=attachment(f"references.{ext}"))
     return {"format": body.format, "count": len(refs), "text": text, "items": items, "warnings": warnings}

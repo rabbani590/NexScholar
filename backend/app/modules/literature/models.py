@@ -16,9 +16,7 @@ class SavedPaper(UUIDPk, Timestamps, Base):
     __table_args__ = (Index(None, "owner_id", "project_id"),)
 
     owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    project_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("projects.id", ondelete="CASCADE"), index=True
-    )
+    project_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(Text)
     authors: Mapped[list] = mapped_column(default=list)
     year: Mapped[int | None]
@@ -43,9 +41,7 @@ class LiteratureSearch(UUIDPk, Timestamps, Base):
     __tablename__ = "literature_searches"
 
     owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    project_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("projects.id", ondelete="CASCADE"), index=True
-    )
+    project_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     query: Mapped[str] = mapped_column(String(500))
     from_year: Mapped[int | None]
     sources: Mapped[list]  # [{source, status, hits_returned}]

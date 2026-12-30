@@ -1,4 +1,4 @@
-"""Checks on an uploaded file before any parser opens it. The extension, the content and the container must agree."""  # noqa: E501
+"""Checks on an uploaded file before any parser opens it. The extension, the content and the container must agree."""
 
 from __future__ import annotations
 
@@ -53,15 +53,10 @@ def _office(data: bytes, ext: str) -> None:
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             items = z.infolist()
             names = {i.filename for i in items}
-            if (
-                len(items) > 20_000
-                or sum(i.file_size for i in items) > research_settings().max_unzipped_mb * 1024**2
-            ):
+            if len(items) > 20_000 or sum(i.file_size for i in items) > research_settings().max_unzipped_mb * 1024**2:
                 raise ResearchError("file_too_large", "The file expands to more than this service accepts.")
             if any(i.flag_bits & 1 for i in items):
-                raise ResearchError(
-                    "password_protected", "The file needs a password. Save an unprotected copy."
-                )
+                raise ResearchError("password_protected", "The file needs a password. Save an unprotected copy.")
     except zipfile.BadZipFile as exc:
         raise ResearchError(
             "corrupt_file",
@@ -70,9 +65,7 @@ def _office(data: bytes, ext: str) -> None:
     if OFFICE[ext] not in names:
         raise ResearchError("type_mismatch", f"The content of the file is not {ext[1:].upper()}.")
     if any(n.lower().endswith("vbaproject.bin") for n in names):
-        raise ResearchError(
-            "macros_not_allowed", "Files with macros are not accepted. Save the file without macros."
-        )
+        raise ResearchError("macros_not_allowed", "Files with macros are not accepted. Save the file without macros.")
 
 
 def check(name: str | None, data: bytes) -> tuple[str, str]:
@@ -90,9 +83,7 @@ def check(name: str | None, data: bytes) -> tuple[str, str]:
     if ext in OFFICE:
         _office(data, ext)
     if ext in IMAGES:
-        good = (
-            data[:4] in (b"II*\x00", b"MM\x00*") if ext in (".tif", ".tiff") else data.startswith(IMAGES[ext])
-        )
+        good = data[:4] in (b"II*\x00", b"MM\x00*") if ext in (".tif", ".tiff") else data.startswith(IMAGES[ext])
         if not good:
             raise ResearchError("type_mismatch", f"The content of the file is not {ext[1:].upper()}.")
     if ext in TEXT and data[:2] not in (b"\xff\xfe", b"\xfe\xff") and b"\x00" in data[:8192]:

@@ -115,9 +115,7 @@ async def zotero(library: str, api_key: str, query: str, limit: int) -> dict:
             cache=False,
         )
         return [
-            to_paper(i)
-            for i in items
-            if i.get("data", i).get("itemType") not in ("attachment", "note", "annotation")
+            to_paper(i) for i in items if i.get("data", i).get("itemType") not in ("attachment", "note", "annotation")
         ]
 
     at = datetime.now(UTC).isoformat()
