@@ -183,6 +183,8 @@ def upgrade() -> None:
     sa.Column('threshold', sa.Integer(), nullable=False),
     sa.Column('spent_usd', sa.Numeric(precision=14, scale=8), nullable=False),
     sa.Column('budget_usd', sa.Numeric(precision=14, scale=8), nullable=False),
+    sa.Column('email_status', sa.String(length=16), server_default='pending', nullable=False),
+    sa.Column('email_attempts', sa.Integer(), server_default='0', nullable=False),
     sa.Column('id', sa.Uuid(), nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.Column('updated_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
@@ -190,6 +192,7 @@ def upgrade() -> None:
     sa.PrimaryKeyConstraint('id', name=op.f('pk_usage_alerts')),
     sa.UniqueConstraint('user_id', 'month', 'threshold', name=op.f('uq_usage_alerts_user_id_month_threshold'))
     )
+    op.create_index(op.f('ix_usage_alerts_email_status'), 'usage_alerts', ['email_status'], unique=False)
     op.create_index(op.f('ix_usage_alerts_user_id'), 'usage_alerts', ['user_id'], unique=False)
     op.create_table('user_sessions',
     sa.Column('user_id', sa.Uuid(), nullable=False),
@@ -606,6 +609,7 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_user_sessions_user_id'), table_name='user_sessions')
     op.drop_table('user_sessions')
     op.drop_index(op.f('ix_usage_alerts_user_id'), table_name='usage_alerts')
+    op.drop_index(op.f('ix_usage_alerts_email_status'), table_name='usage_alerts')
     op.drop_table('usage_alerts')
     op.drop_index(op.f('ix_projects_owner_id'), table_name='projects')
     op.drop_table('projects')
