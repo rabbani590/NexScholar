@@ -89,3 +89,9 @@ export function Contradictions({ rows }: { rows: any[] }) {
     {!!c.differences_to_examine?.length && <div className="mt-3 text-sm"><p className="font-medium">How the studies differ</p><ul className="mt-1 list-disc space-y-0.5 pl-5">{c.differences_to_examine.map((d: any) => <li key={d.dimension}>{label(d.dimension)}: {Object.entries(d).filter(([k]) => k !== "dimension").map(([k, v]) => `${k}: ${(v as any[]).join(", ") || "not reported"}`).join("; ")}</li>)}</ul></div>}
   </li>)}</ul>;
 }
+
+/** Figures that an AI text would change. The researcher approves them before the text is used. */
+export function Figures({ changes, approved, onChange }: { changes: any; approved: boolean; onChange: (v: boolean) => void }) {
+  if (!changes) return null;
+  return <div className="mt-4"><Notice tone="warn" title="This suggestion changes figures">{!!changes.removed.length && <p>No longer there: {changes.removed.join(", ")}</p>}{!!changes.added.length && <p>New: {changes.added.join(", ")}</p>}{changes.reordered && <p>The same figures stand in another order.</p>}<div className="mt-2"><Check label="I compared them with my own work and approve the change." checked={approved} onChange={(e) => onChange(e.target.checked)} /></div></Notice></div>;
+}
