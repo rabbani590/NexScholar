@@ -13,7 +13,7 @@ from app import errors
 from app.config import settings
 from app.db import SessionLocal
 from app.modules.registry import MODULES, import_all_models, load
-from app.ratelimit import rate_limit, redis_client
+from app.ratelimit import redis_client, shared_limit
 from app.security import CSRF_HEADER, SESSION_COOKIE, csrf_ok
 
 logging.basicConfig(level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -89,7 +89,7 @@ def create_app() -> FastAPI:
         module = load(name, "router")
         if module is not None:
             app.include_router(module.router, prefix=settings.api_prefix,
-                               dependencies=[Depends(rate_limit("api", 600, 60))])
+                               dependencies=[Depends(shared_limit("api", 600, 12_000))])
             app.state.modules.append(name)
 
     @app.get("/healthz", tags=["health"])

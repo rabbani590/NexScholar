@@ -14,6 +14,8 @@ x-backend: &backend
     REDIS_URL: redis://redis:6379/0
     ENGINE_PATH: /srv/engine
     STORAGE_DIR: /data/storage
+    # Uploads are parsed by the worker, whose memory limit protects the API.
+    DOCUMENTS_USE_CELERY: "true"
     # Each engine process may use this much; two can run at once.
     SANDBOX_MEMORY_MB: ${SANDBOX_MEMORY_MB:-2048}
   volumes: ["storage:/data/storage"]

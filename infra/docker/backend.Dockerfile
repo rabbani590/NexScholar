@@ -14,10 +14,10 @@ FROM base AS deps
 RUN python3 -m venv /opt/uv && /opt/uv/bin/pip install --no-cache-dir uv==0.11.32 \
  && python3 -m venv /opt/venv
 COPY engine/requirements.txt /tmp/engine-requirements.txt
-COPY backend/pyproject.toml /tmp/backend/pyproject.toml
+COPY backend/pyproject.toml backend/requirements.lock /tmp/backend/
 # Only dependencies are installed here, so code changes do not rebuild this layer.
 RUN /opt/uv/bin/uv pip install --no-cache --python /opt/venv/bin/python \
-      -r /tmp/engine-requirements.txt -r /tmp/backend/pyproject.toml
+      -r /tmp/engine-requirements.txt -r /tmp/backend/pyproject.toml -c /tmp/backend/requirements.lock
 
 FROM base AS runtime
 RUN useradd --system --uid 10001 --create-home nexscholar \
