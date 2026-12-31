@@ -149,7 +149,7 @@ async def upload_batch(
     if len(files) > 20:
         raise ResearchError("invalid_input", "Upload at most 20 files at a time.")
     if project_id:
-        await get_project_for(user, project_id, session, write=True)
+        await get_project_for(user, project_id, session, write="team")
     items, failures = [], []
     for f in files:
         try:
@@ -235,7 +235,7 @@ async def patch_document(document_id: uuid.UUID, body: DocumentPatch, user: Curr
         doc.filename = name if name.lower().endswith(doc.ext) else name + doc.ext
     if "project_id" in body.model_fields_set:
         if body.project_id:
-            await get_project_for(user, body.project_id, session, write=True)
+            await get_project_for(user, body.project_id, session, write="team")
         doc.project_id = body.project_id
     await session.commit()
     await session.refresh(doc)

@@ -29,7 +29,7 @@ class Membership(UUIDPk, Timestamps, Base):
 
     __tablename__ = "institution_members"
     __table_args__ = (
-        CheckConstraint("role in ('student','faculty','supervisor','admin')", name="role"),
+        CheckConstraint("role in ('student','faculty','supervisor','department_admin','admin')", name="role"),
         CheckConstraint("status in ('invited','active','declined','removed')", name="status"),
         Index(
             "uq_institution_members_open",

@@ -8,12 +8,13 @@ import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import event, func, select
+from sqlalchemy import event, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.deps import get_project_for
 from app.errors import AppError, NotFound
 from app.lifecycle import on_project_delete, on_user_delete
+from app.models import Project
 from app.security import audit
 
 from .config import research_settings
@@ -98,7 +99,7 @@ async def create(
     if len(data) > cfg.max_upload_bytes:
         raise ResearchError("file_too_large", f"The limit is {cfg.max_upload_bytes // 1024**2} MB for one file.")
     if project_id:
-        await get_project_for(user, project_id, session, write=True)
+        await get_project_for(user, project_id, session, write="team")
     name, ext = await asyncio.to_thread(check, filename, data)
     if (await storage_totals(session, user.id))["bytes"] + len(data) > cfg.storage_quota_mb * 1024**2:
         raise ResearchError("quota_exceeded", "Your storage is full. Delete documents that you no longer need.")
@@ -164,6 +165,9 @@ async def _purge_user(session, user_id):
 
 @on_project_delete
 async def _purge_project(session, project_id):
+    owner = await session.scalar(select(Project.owner_id).where(Project.id == project_id))
+    # What a team member uploaded is theirs: it leaves the project and is kept.
+    await session.execute(update(Document).where(Document.project_id == project_id, Document.owner_id != owner).values(project_id=None))  # noqa: E501
     docs = list(await session.scalars(select(Document).where(Document.project_id == project_id)))
     delete_files_after_commit(session, [d.storage_key for d in docs])
     for d in docs:

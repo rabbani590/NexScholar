@@ -27,6 +27,7 @@ class ChapterUpdate(BaseModel):
     base_revision: int | None = Field(None, description="The revision you edited. A newer one gives 409.")
     autosave: bool = Field(False, description="Autosaves within ten minutes share one version.")
     summary: Annotated[str, Field(max_length=300)] = ""
+    submit_note: Annotated[str, Field(max_length=5000)] = Field("", description="For the supervisors, with 'in_review'")
 
 
 class ChapterSummary(Out):
@@ -45,8 +46,26 @@ class ChapterOut(ChapterSummary):
 
 class ChapterDetail(ChapterOut):
     can_edit: bool
+    access: str
     ai_assisted: bool
     open_comments: int
+
+
+class SubmissionOut(Out):
+    chapter_id: uuid.UUID
+    title: str
+    revision: int
+    word_count: int
+    note: str
+    status: str
+    submitted_by: uuid.UUID | None
+    decided_by_name: str
+    decided_at: datetime | None
+    decision_note: str
+
+
+class SubmissionDetail(SubmissionOut):
+    content: str
 
 
 class VersionSummary(Out):

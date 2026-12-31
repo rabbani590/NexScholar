@@ -67,6 +67,29 @@ class ChapterComment(UUIDPk, Timestamps, Base):
     resolved: Mapped[bool] = mapped_column(default=False, server_default="false")
 
 
+class ChapterSubmission(UUIDPk, Timestamps, Base):
+    """The exact text given to the supervisors, and what became of it."""
+
+    __tablename__ = "chapter_submissions"
+    __table_args__ = (
+        CheckConstraint("status in ('submitted','changes_requested','approved','withdrawn')", name="status"),
+    )
+    chapter_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("thesis_chapters.id", ondelete="CASCADE"), index=True)
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(300))
+    content: Mapped[str] = mapped_column(Text, deferred=True)
+    revision: Mapped[int]
+    word_count: Mapped[int] = mapped_column(default=0)
+    note: Mapped[str] = mapped_column(Text, default="", server_default="")
+    status: Mapped[str] = mapped_column(String(20), default="submitted", server_default="submitted")
+    submitted_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    decided_by_name: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    decided_at: Mapped[datetime | None]
+    decision_note: Mapped[str] = mapped_column(Text, default="", server_default="")
+
+
 class ThesisImage(UUIDPk, Timestamps, Base):
     """A picture used in chapters, cleaned and re-encoded at upload. Kept with the project's own rows, so that it
     shares their access rules, backups and deletion."""

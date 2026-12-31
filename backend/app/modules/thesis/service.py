@@ -5,19 +5,20 @@ import tempfile
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Literal
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
-from app.deps import get_project_for
+from app.deps import get_project_for, note_activity
 from app.engine import engine_module, run_engine
 from app.errors import AppError, NotConfigured, NotFound
 from app.models import Project, User
 from app.modules.projects.service import reference_records
 from app.modules.registry import load
 from app.modules.thesis.compare import number_changes
-from app.modules.thesis.models import Chapter, ChapterComment, ChapterVersion, Suggestion
+from app.modules.thesis.models import Chapter, ChapterComment, ChapterSubmission, ChapterVersion, Suggestion
 
 AUTOSAVE_WINDOW = timedelta(minutes=10)
 UNNUMBERED = {"references", "appendices"}
@@ -27,7 +28,7 @@ def count_words(text: str) -> int:
     return len(re.findall(r"\b\w[\w'’-]*\b", text))
 
 
-async def get_chapter_for(user: User, chapter_id: uuid.UUID, session: AsyncSession, write: bool = False,
+async def get_chapter_for(user: User, chapter_id: uuid.UUID, session: AsyncSession, write: bool | Literal["team"] = False,  # noqa: E501
                           lock: bool = False) -> tuple[Chapter, Project]:
     query = select(Chapter).where(Chapter.id == chapter_id)
     chapter = await session.scalar(query.with_for_update() if lock else query)
@@ -67,6 +68,28 @@ async def save_content(session: AsyncSession, chapter: Chapter, content: str, au
     chapter.revision += 1
     if chapter.status == "approved":  # an approval covers the text that was approved
         chapter.status = "draft"
+
+
+async def submit(session: AsyncSession, chapter: Chapter, user: User, note: str) -> ChapterSubmission:
+    """Give the text as it is now to the supervisors. An earlier submission that nobody decided on is withdrawn."""
+    if not chapter.content.strip():
+        raise AppError(422, "empty_chapter", "Write the chapter before you submit it.")
+    await close_submission(session, chapter, "withdrawn")
+    row = ChapterSubmission(chapter_id=chapter.id, project_id=chapter.project_id, title=chapter.title, content=chapter.content,  # noqa: E501
+                            revision=chapter.revision, word_count=chapter.word_count, note=note, submitted_by=user.id)
+    session.add(row)
+    await session.flush()
+    await note_activity(session, chapter.project_id, user, "chapter.submitted", chapter.title, chapter.id)
+    return row
+
+
+async def close_submission(session: AsyncSession, chapter: Chapter, status: str, user: User | None = None,
+                           note: str = "") -> None:
+    for row in await session.scalars(select(ChapterSubmission).where(
+            ChapterSubmission.chapter_id == chapter.id, ChapterSubmission.status == "submitted")):
+        row.status, row.decided_at, row.decision_note = status, datetime.now(UTC), note
+        if user:
+            row.decided_by, row.decided_by_name = user.id, user.name
 
 
 async def ai_assisted_ids(session: AsyncSession, chapter_ids: list[uuid.UUID]) -> set[uuid.UUID]:

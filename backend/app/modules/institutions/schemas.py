@@ -4,7 +4,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
-Role = Literal["student", "faculty", "supervisor", "admin"]
+Role = Literal["student", "faculty", "supervisor", "department_admin", "admin"]
 
 
 class Out(BaseModel):

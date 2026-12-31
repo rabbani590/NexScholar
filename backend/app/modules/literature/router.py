@@ -175,7 +175,7 @@ async def search(
 ):
     """Search scholarly services. Without a source, OpenAlex, Crossref and Semantic Scholar are tried in turn. Each search goes into the log."""  # noqa: E501
     if project_id:
-        await get_project_for(user, project_id, session, write=True)
+        await get_project_for(user, project_id, session, write="team")
     r = await service.search(q, source, limit, from_year)
     session.add(
         LiteratureSearch(
@@ -306,7 +306,7 @@ async def save_papers(body: SaveIn, user: PremiumUser, session: SessionDep):
 
 async def _save(papers: list[PaperIn], project_id, user, session) -> dict:
     if project_id:
-        await get_project_for(user, project_id, session, write=True)
+        await get_project_for(user, project_id, session, write="team")
     same = SavedPaper.project_id == project_id if project_id else SavedPaper.project_id.is_(None)
     have = set(
         await session.scalars(
