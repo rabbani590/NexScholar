@@ -63,7 +63,7 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
       - run: npm ci
         working-directory: frontend
-      - run: npm run typecheck && npm run lint && npm test
+      - run: npm run format:check && npm run typecheck && npm run lint && npm test
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
@@ -76,5 +76,16 @@ jobs:
       - run: docker compose build
       - run: docker compose up -d --wait --wait-timeout 180 db redis api web proxy
       - run: curl -fsS http://localhost:8080/readyz && curl -fsS -o /dev/null http://localhost:8080/
+      # The whole product on the real containers. Claude and the payment provider are stand-ins.
+      - run: docker compose down -v
+      - run: docker compose -f docker-compose.yml -f tests/e2e/compose.e2e.yml up -d --wait --wait-timeout 240 db redis fakes api web proxy mailpit worker scheduler
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install httpx pyotp reportlab && python tests/e2e/acceptance.py --state state.json
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: tests/e2e/package-lock.json }
+      - name: Every page in a browser, with the WCAG 2.2 AA rules
+        run: npm ci && npx playwright install --with-deps chromium && node pages.mjs ../../state.json
+        working-directory: tests/e2e
       - if: failure()
         run: docker compose logs --tail 100

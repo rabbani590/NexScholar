@@ -1,0 +1,9 @@
+{
+  "name": "nexscholar-e2e",
+  "private": true,
+  "description": "What pages.mjs needs: a browser and the accessibility rules",
+  "devDependencies": {
+    "axe-core": "^4.0.0",
+    "playwright": "1.63.0"
+  }
+}

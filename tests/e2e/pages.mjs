@@ -1,12 +1,14 @@
-// Opens every signed-in page in a real browser, walks the menu, and reports script errors, failed API calls and
-// pages wider than the screen. Run tests/e2e/acceptance.py --state state.json first, then:
+// Opens every signed-in page in a real browser, in light and dark, at desktop and phone width, and walks
+// the menu. Reports script errors, failed API calls, pages wider than the screen, missing headings, and
+// what axe finds under the rules of WCAG 2.2 AA. Run acceptance.py --state state.json first, then:
+//   (cd tests/e2e && npm ci && npx playwright install chromium)
 //   node tests/e2e/pages.mjs state.json [screenshot folder]
 import { createRequire } from "node:module";
 import { createHmac } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
-let chromium;
-try { ({ chromium } = await import("playwright")); } catch { ({ chromium } = createRequire("/")("playwright")); }
+import { chromium } from "playwright";
 
+const axe = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const s = JSON.parse(readFileSync(process.argv[2], "utf8"));
 const shots = process.argv[3];
 const base = process.env.BASE_URL ?? "http://localhost:8080";
@@ -46,18 +48,41 @@ async function signIn(email, code) {
   return page;
 }
 
+const RULES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
+async function look(page, view) {
+  const found = await page.evaluate(async (rules) => {
+    const r = await window.axe.run(document, { runOnly: rules, resultTypes: ["violations"] });
+    return {
+      wide: document.documentElement.scrollWidth - innerWidth,
+      heads: document.querySelectorAll("h1").length,
+      rules: r.violations.map((v) => `${v.id} (${v.nodes.length}): ${v.nodes[0].html.slice(0, 140)}`),
+    };
+  }, RULES);
+  if (found.wide > 1) page.problems.push(`${view}: ${found.wide}px wider than the screen`);
+  if (found.heads !== 1) page.problems.push(`${view}: ${found.heads} main headings`);
+  for (const r of found.rules) page.problems.push(`${view}: ${r}`);
+}
+
 async function open(page, path) {
   page.problems.length = 0;
   await page.setViewportSize({ width: 1280, height: 860 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.goto(base + path, { waitUntil: "load" });
-  await page.waitForTimeout(1200);
+  await page.locator("main h1").first().waitFor().catch(() => {});
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(axe);
   if (shots) await page.screenshot({ path: `${shots}/${path.replace(/[^a-z0-9]+/gi, "_").slice(0, 40)}.png` });
-  await page.setViewportSize({ width: 375, height: 800 });
-  await page.waitForTimeout(150);
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  if (wide > 1) page.problems.push(`${wide}px wider than a phone`);
+  for (const colorScheme of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    for (const width of [1280, 375]) {
+      await page.setViewportSize({ width, height: 860 });
+      await page.waitForTimeout(150);
+      await look(page, `${colorScheme} ${width}`);
+    }
+  }
   const text = await page.locator("main").first().innerText();
   if (text.trim().length < 20) page.problems.push("page is empty");
+  if (!/^(?!Loading).+ \| NexScholar$/.test(await page.title())) page.problems.push(`title: ${await page.title()}`);
   say(!page.problems.length, path, [...new Set(page.problems)].join("; "));
 }
 
@@ -84,7 +109,7 @@ for (const path of only(["/dashboard", "/projects", `/projects/${s.project}`, "/
   "/skills/05-statistical-analysis", "/documents", `/documents/${s.paper}`, "/literature", "/statistics", "/thesis",
   `/thesis/${s.project}`, "/usage", "/subscription", "/account", "/institution", "/supervisor",
   "/research", "/analysis", "/graph", "/gaps", "/team", "/alerts", "/proposals", "/journals", "/viva", "/planner", `/planner/${s.project}`,
-  "/collaboration", "/evidence", `/evidence/${s.project}`, "/reproducibility", `/reproducibility/${s.project}`, "/health", `/health/${s.project}`])) await open(ann, path);
+  "/collaboration", "/evidence", `/evidence/${s.project}`, "/reproducibility", `/reproducibility/${s.project}`, "/health", `/health/${s.project}`, `/collaboration/${s.project}`, `/thesis/${s.project}/review`, ...s.more])) await open(ann, path);
 await walk(ann);
 const sup = await signIn(s.sup);
 for (const path of ["/dashboard", "/supervisor"]) await open(sup, path);
