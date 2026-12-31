@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BarChart3, BookOpenText, Building2, Compass, CreditCard, Crown, FileText, FolderKanban, Gauge, LayoutDashboard, Library, LogOut, Menu, Search, ShieldCheck, Sparkles, UserRound, type LucideIcon } from "lucide-react";
 import { api, useApi } from "./client";
 import { SessionContext, type Me } from "./session";
@@ -42,9 +42,11 @@ const groups: { title: string; items: Item[] }[] = [
 ];
 
 function Nav({ me, onNavigate }: { me: Me; onNavigate?: () => void }) {
-  const path = usePathname();
+  const path = usePathname(), nav = useRef<HTMLElement>(null);
+  // The menu is longer than a small screen, so the page you are on is brought into view.
+  useEffect(() => nav.current?.querySelector("[aria-current=page]")?.scrollIntoView({ block: "nearest" }), [path]);
   return (
-    <nav aria-label="Workspace" className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
+    <nav ref={nav} aria-label="Workspace" className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
       {groups.map((g) => {
         const list = g.items.filter((i) => !i.roles || i.roles.includes(me.role) || (i.href === "/institution" && !!me.institution_id));
         if (!list.length) return null;
