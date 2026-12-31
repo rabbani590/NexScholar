@@ -1,4 +1,4 @@
-"""Release acceptance: the 15 items of the specification, run against a live test stack over HTTP.
+"""Release acceptance: the 15 items of the specification and the V2 features, run against a live test stack over HTTP.
 
     docker compose -f docker-compose.yml -f tests/e2e/compose.e2e.yml up -d --build --wait
     python tests/e2e/acceptance.py
@@ -348,6 +348,56 @@ def _():
     for path in ("/admin/metrics", "/admin/users", "/admin/audit"):
         bob.ok("GET", path, status=403)
     return f"another subscriber got 404 on {len(paths) + 2} private addresses and 403 on admin pages"
+
+
+@item(16, "Research features of V2 on the real worker")
+def _():
+    ann, bob, p = S["ann"], S["bob"], S["project"]
+    job = lambda x: x.get("job") or x  # noqa: E731
+
+    def done(x):
+        """Wait for the Celery worker."""
+        for _ in range(120):
+            j = ann.ok("GET", f"/jobs/{job(x)['id']}")
+            if j["status"] not in ("queued", "running"):
+                assert j["status"] == "done", j
+                return
+            time.sleep(1)
+        raise AssertionError("the worker did not finish")
+
+    c = ann.ok("POST", "/collections", json={"name": "Maintenance", "project_id": p})["id"]
+    more = []
+    for n, found in ((1, "increased"), (2, "reduced")):  # invented studies: gaps need at least three papers
+        words = (f"Bearing monitoring, study {n}\n\nAbstract\nA laboratory experiment with {40 * n} machines. "
+                 f"We found that vibration monitoring significantly {found} bearing life.\n")
+        more.append(ann.ok("POST", "/documents", files={"file": (f"study-{n}.txt", words, "text/plain")}, data={"project_id": p})["id"])
+    for d in more:
+        for _ in range(60):
+            if ann.ok("GET", f"/documents/{d}")["status"] != "processing":
+                break
+            time.sleep(1)
+    ann.ok("POST", f"/collections/{c}/items", json={"document_ids": [S["paper"], *more]})
+    done(ann.ok("POST", f"/collections/{c}/read", json={}))
+    done(ann.ok("POST", "/graphs", json={"collection_id": c, "citations": False}))
+    done(ann.ok("POST", "/gap-analyses", json={"collection_id": c, "question": "What is not known about predictive maintenance?"}))
+    done(ann.ok("POST", "/team-runs", json={"objective": "Outline the state of predictive maintenance research.", "project_id": p,
+                                            "document_ids": [S["paper"]], "online": False, "ai_consent": True}))
+    today = datetime.now(timezone.utc).date()
+    ann.ok("PUT", f"/projects/{p}/plan", json={"start_date": str(today), "end_date": str(today + timedelta(days=1000))})
+    prop = ann.ok("POST", f"/projects/{p}/proposals", json={"title": "Predictive maintenance", "discipline": "engineering-technology"})["id"]
+    ann.ok("GET", f"/proposals/{prop}")
+    claim = ann.ok("POST", f"/projects/{p}/evidence/claims", json={"text": "Sensors find bearing faults early."})
+    assert claim["standing"] == "unverified", claim
+    repeat = ann.ok("POST", f"/projects/{p}/repro/statistics/{S['run']}/repeat", json={})
+    assert repeat["data"]["verdict"].startswith("matched"), repeat
+    health = ann.ok("GET", f"/projects/{p}/health")
+    assert len(health["areas"]) == 8, health
+    watch = ann.ok("POST", "/alerts/watches", json={"kind": "topic", "query": "predictive maintenance", "project_id": p})["id"]
+    for path in (f"/collections/{c}", f"/proposals/{prop}", f"/projects/{p}/evidence", f"/projects/{p}/repro", f"/projects/{p}/health"):
+        bob.ok("GET", path, status=404)
+    bob.ok("POST", f"/alerts/watches/{watch}/check", status=404)
+    bob.ok("PUT", "/admin/features/viva", status=403, json={"enabled": False})
+    return "papers coded, graph, gaps, agent team, plan, proposal, evidence, repeated statistics, health, alert; closed to others"
 
 
 @item(13, "Account management")

@@ -33,6 +33,7 @@ class ProjectUpdate(BaseModel):
     hypotheses: Items | None = None
     methodology: LongText | None = None
     status: Status | None = None
+    share_progress: bool | None = Field(None, description="Let the administrators of your institution see progress figures.")  # noqa: E501
 
 
 class ProjectCreate(BaseModel):
@@ -56,10 +57,11 @@ class ProjectOut(Out):
     hypotheses: list[str]
     methodology: str
     status: str
+    share_progress: bool
 
 
 class ProjectDetail(ProjectOut):
-    access: Literal["owner", "supervisor"]
+    access: Literal["owner", "supervisor", "co_supervisor", "editor", "viewer"]
     counts: dict[str, int]
 
 
@@ -67,18 +69,22 @@ class NoteUpdate(BaseModel):
     title: Title | None = None
     content: LongText | None = None
     shared_with_supervisors: bool | None = None
+    shared_with_team: bool | None = None
 
 
 class NoteCreate(NoteUpdate):
     title: Title
     content: LongText = ""
     shared_with_supervisors: bool = False
+    shared_with_team: bool = False
 
 
 class NoteOut(Out):
     title: str
     content: str
     shared_with_supervisors: bool
+    shared_with_team: bool
+    author_id: uuid.UUID | None
 
 
 class MilestoneUpdate(BaseModel):
@@ -86,6 +92,7 @@ class MilestoneUpdate(BaseModel):
     description: LongText | None = None
     due_date: date | None = None
     status: Literal["todo", "in_progress", "done"] | None = None
+    stage_id: uuid.UUID | None = None
 
 
 class MilestoneCreate(MilestoneUpdate):
@@ -99,6 +106,7 @@ class MilestoneOut(Out):
     description: str
     due_date: date | None
     status: str
+    stage_id: uuid.UUID | None
     completed_at: datetime | None
 
 
@@ -195,11 +203,13 @@ class ReferenceOut(Out):
 
 class SupervisorInvite(BaseModel):
     email: Email
+    role: Literal["supervisor", "co_supervisor"] = "supervisor"
 
 
 class GrantOut(Out):
     project_id: uuid.UUID
     invited_email: str
+    role: str
     status: str
     supervisor_name: str | None = None
     accepted_at: datetime | None

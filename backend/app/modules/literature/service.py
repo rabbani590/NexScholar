@@ -16,7 +16,7 @@ from app.modules.documents.engine_bridge import call, load_engine
 from app.modules.documents.errors import ResearchError
 from app.modules.documents.sandbox import storable
 
-from .models import SavedPaper
+from .models import LiteratureSearch, SavedPaper
 
 NAMES = {
     "openalex": "OpenAlex",
@@ -193,6 +193,27 @@ async def collection(
             .limit(1000)
         )
     )
+
+
+async def search_log(session: AsyncSession, project_id: uuid.UUID) -> list[dict]:
+    """The project's searches in the form that the gap engine reads."""
+    rows = await session.scalars(
+        select(LiteratureSearch)
+        .where(LiteratureSearch.project_id == project_id)
+        .order_by(LiteratureSearch.created_at)
+        .limit(200)
+    )
+    return [
+        {
+            "database": NAMES.get(x["source"], x["source"]),
+            "query": s.query,
+            "date": s.created_at.date().isoformat(),
+            "hits": x.get("hits_returned"),
+        }
+        for s in rows
+        for x in s.sources
+        if x["status"] == "ok"
+    ]
 
 
 def as_reference(p: SavedPaper) -> dict:

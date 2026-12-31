@@ -9,6 +9,10 @@ MODULES = (
     "ai", "skills", "chat", "usage",
     "documents", "literature", "statistics", "reports",
     "billing", "institutions", "admin",
+    "features", "jobs", "corpus", "graph", "gaps", "agents", "copilot",
+    "planner", "teams", "journals", "proposals", "viva", "reprolab", "evidence",
+    "health",
+    "alerts",
 )
 
 

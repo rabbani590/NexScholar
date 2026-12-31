@@ -19,6 +19,8 @@ class Note(_InProject, Base):
     title: Mapped[str] = mapped_column(String(300))
     content: Mapped[str] = mapped_column(Text, default="")
     shared_with_supervisors: Mapped[bool] = mapped_column(default=False, server_default="false")
+    shared_with_team: Mapped[bool] = mapped_column(default=False, server_default="false")
+    author_id: Mapped[uuid.UUID | None]  # empty: the owner of the project
 
 
 class Milestone(_InProject, Base):
@@ -29,6 +31,7 @@ class Milestone(_InProject, Base):
     due_date: Mapped[date | None]
     status: Mapped[str] = mapped_column(String(20), default="todo", server_default="todo")
     completed_at: Mapped[datetime | None]
+    stage_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("journey_stages.id", ondelete="SET NULL"))
 
 
 class Finding(_InProject, Base):

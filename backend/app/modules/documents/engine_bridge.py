@@ -21,6 +21,7 @@ def load_engine() -> None:
     for name, value in {
         "PHDRI_CACHE_DIR": research_settings().literature_cache_dir,
         "PHDRI_CONTACT_EMAIL": settings.contact_email,
+        "OPENALEX_API_KEY": settings.openalex_api_key,
         "SEMANTIC_SCHOLAR_API_KEY": settings.semantic_scholar_api_key,
         "NCBI_API_KEY": settings.ncbi_api_key,
     }.items():

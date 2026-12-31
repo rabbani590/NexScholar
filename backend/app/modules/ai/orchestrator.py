@@ -49,6 +49,9 @@ class Turn:
     model: str | None = None
     online: bool = True
     demo: bool = False  # answered by demo.py, without Claude
+    purpose: str = "chat"
+    fixed: Route | None = None  # decided by the caller: no request for routing
+    max_cost_usd: Decimal | None = None  # no further tool round starts once this much was spent
 
 
 @dataclass
@@ -197,7 +200,7 @@ def route_event(r: Route) -> Event:
 async def run(turn: Turn) -> AsyncIterator[Event]:
     """Yields one route event, then tool and delta events, then one result. Raises AIError when the turn fails."""
     s, res = ai_settings(), Result()
-    res.route = r = await route(
+    res.route = r = turn.fixed or await route(
         turn.text,
         user_id=turn.user_id,
         project_id=turn.project_id,
@@ -243,7 +246,8 @@ async def run(turn: Turn) -> AsyncIterator[Event]:
 
         written: set[str] = set()  # DOIs the model put into a tool itself; getting them back proves nothing
         while True:
-            final = rounds >= s.ai_max_tool_rounds
+            spent = turn.max_cost_usd is not None and res.cost_usd >= turn.max_cost_usd
+            final = rounds >= s.ai_max_tool_rounds or spent
             reply = None
             started = False
             async for item in gateway.stream(
@@ -256,6 +260,7 @@ async def run(turn: Turn) -> AsyncIterator[Event]:
                 messages=messages,
                 tools=tools,
                 tool_choice={"type": "none"} if final else None,
+                purpose=turn.purpose,
             ):
                 if isinstance(item, gateway.Completion):
                     reply = item

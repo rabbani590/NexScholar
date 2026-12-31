@@ -5,18 +5,20 @@ import tempfile
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Literal
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
-from app.deps import get_project_for
+from app.deps import get_project_for, note_activity
 from app.engine import engine_module, run_engine
 from app.errors import AppError, NotConfigured, NotFound
 from app.models import Project, User
 from app.modules.projects.service import reference_records
 from app.modules.registry import load
-from app.modules.thesis.models import Chapter, ChapterComment, ChapterVersion, Suggestion
+from app.modules.thesis.compare import number_changes
+from app.modules.thesis.models import Chapter, ChapterComment, ChapterSubmission, ChapterVersion, Suggestion
 
 AUTOSAVE_WINDOW = timedelta(minutes=10)
 UNNUMBERED = {"references", "appendices"}
@@ -26,7 +28,7 @@ def count_words(text: str) -> int:
     return len(re.findall(r"\b\w[\w'’-]*\b", text))
 
 
-async def get_chapter_for(user: User, chapter_id: uuid.UUID, session: AsyncSession, write: bool = False,
+async def get_chapter_for(user: User, chapter_id: uuid.UUID, session: AsyncSession, write: bool | Literal["team"] = False,  # noqa: E501
                           lock: bool = False) -> tuple[Chapter, Project]:
     query = select(Chapter).where(Chapter.id == chapter_id)
     chapter = await session.scalar(query.with_for_update() if lock else query)
@@ -68,6 +70,28 @@ async def save_content(session: AsyncSession, chapter: Chapter, content: str, au
         chapter.status = "draft"
 
 
+async def submit(session: AsyncSession, chapter: Chapter, user: User, note: str) -> ChapterSubmission:
+    """Give the text as it is now to the supervisors. An earlier submission that nobody decided on is withdrawn."""
+    if not chapter.content.strip():
+        raise AppError(422, "empty_chapter", "Write the chapter before you submit it.")
+    await close_submission(session, chapter, "withdrawn")
+    row = ChapterSubmission(chapter_id=chapter.id, project_id=chapter.project_id, title=chapter.title, content=chapter.content,  # noqa: E501
+                            revision=chapter.revision, word_count=chapter.word_count, note=note, submitted_by=user.id)
+    session.add(row)
+    await session.flush()
+    await note_activity(session, chapter.project_id, user, "chapter.submitted", chapter.title, chapter.id)
+    return row
+
+
+async def close_submission(session: AsyncSession, chapter: Chapter, status: str, user: User | None = None,
+                           note: str = "") -> None:
+    for row in await session.scalars(select(ChapterSubmission).where(
+            ChapterSubmission.chapter_id == chapter.id, ChapterSubmission.status == "submitted")):
+        row.status, row.decided_at, row.decision_note = status, datetime.now(UTC), note
+        if user:
+            row.decided_by, row.decided_by_name = user.id, user.name
+
+
 async def ai_assisted_ids(session: AsyncSession, chapter_ids: list[uuid.UUID]) -> set[uuid.UUID]:
     return set(await session.scalars(select(ChapterVersion.chapter_id).distinct().where(
         ChapterVersion.chapter_id.in_(chapter_ids), ChapterVersion.origin == "ai_assisted")))
@@ -107,6 +131,8 @@ ACTIONS = {
     "shorten": "Shorten the passage. Keep the meaning, citations and every number.",
     "expand": "Develop the argument further, using only what the material below supports.",
     "proofread": "Correct grammar, spelling and punctuation only.",
+    "respond": "Revise the passage so that it answers the supervisor's comments. Where a comment needs data, analysis or "  # noqa: E501
+               "a decision that is not in the material, write [researcher to add: ...] and do not make it up.",
     "critique": "Do not rewrite. List specific weaknesses and what the researcher could do about each.",
 }
 SYSTEM = """You help a doctoral researcher with one chapter of their own thesis. Your answer is shown to them as a \
@@ -122,7 +148,7 @@ Rules:
 MAX_CHAPTER_CHARS = 120_000
 
 
-def _prompt(project: Project, chapter: Chapter, references: list[str], data) -> str:
+def _prompt(project: Project, chapter: Chapter, references: list[str], data, comments: list[ChapterComment]) -> str:
     listed = lambda xs: "\n".join(f"- {x}" for x in xs) or "(none given)"  # noqa: E731
     return f"""<project>
 Title: {project.title}
@@ -148,6 +174,10 @@ Methodology: {project.methodology or "(not given)"}
 {data.selection or "(none: work on the chapter as a whole)"}
 </selected_passage>
 
+<comments>
+{listed([f"{c.author_name}: {c.body}" + (f" (about: {c.quote[:500]})" if c.quote else "") for c in comments])}
+</comments>
+
 Task: {ACTIONS[data.action]}
 The researcher's request: {data.instruction or "(no further request)"}"""
 
@@ -163,6 +193,13 @@ async def assist(session: AsyncSession, user: User, chapter: Chapter, project: P
         chapter_view = Chapter(title=chapter.title, content="(too long to include; see the selected passage)")
     else:
         chapter_view = chapter
+    comments = []
+    if data.action == "respond":
+        q = select(ChapterComment).where(ChapterComment.chapter_id == chapter.id)
+        q = q.where(ChapterComment.id.in_(data.comment_ids) if data.comment_ids else ChapterComment.resolved.is_(False))
+        comments = list(await session.scalars(q.order_by(ChapterComment.created_at).limit(20)))
+        if not comments:
+            raise AppError(409, "no_comments", "There is no open comment to answer in this chapter.")
     records = await reference_records(session, project.id)
     citations = engine_module("citations")
     references = await run_in_threadpool(
@@ -170,7 +207,7 @@ async def assist(session: AsyncSession, user: User, chapter: Chapter, project: P
     await session.commit()  # hold no database connection while the model works
     answer = await gateway.complete(
         user_id=user.id, project_id=project.id, skill_id="09-thesis-development", system=SYSTEM,
-        messages=[{"role": "user", "content": _prompt(project, chapter_view, references, data)}],
+        messages=[{"role": "user", "content": _prompt(project, chapter_view, references, data, comments)}],
         purpose="thesis")
     check = None
     if data.action != "critique":
@@ -178,7 +215,9 @@ async def assist(session: AsyncSession, user: User, chapter: Chapter, project: P
         check = {k: full[k] for k in ("citations_found", "missing_from_list", "year_mismatches", "ambiguous")}
     row = Suggestion(chapter_id=chapter.id, action=data.action, instruction=data.instruction,
                      selection=data.selection, text=answer.text, model=getattr(answer, "model", "") or "",
-                     citation_check=check)
+                     citation_check=check,
+                     number_check=None if data.action == "critique" else number_changes(
+                         data.selection, answer.text, chapter.content))
     session.add(row)
     await session.commit()
     await session.refresh(row)

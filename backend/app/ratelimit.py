@@ -1,7 +1,9 @@
 """Fixed-window rate limits in Redis.
 
 ``Depends(rate_limit("login", 10, 60))`` limits by user when signed in on a guarded route, else by
-IP address. When Redis is down, each process counts on its own, so limits stay on.
+IP address. ``shared_limit`` is for the whole API, where the user is not known yet: people behind one campus
+address each get their own allowance, under a higher ceiling for the address.
+When Redis is down, each process counts on its own, so limits stay on.
 """
 
 import logging
@@ -13,6 +15,7 @@ from redis.exceptions import RedisError
 
 from app.config import settings
 from app.errors import AppError
+from app.security import SESSION_COOKIE, hash_token
 
 log = logging.getLogger("nexscholar.ratelimit")
 _redis: Redis | None = None
@@ -62,5 +65,17 @@ def rate_limit(name: str, limit: int, window: int = 60):
     async def check(request: Request) -> None:
         user_id = getattr(request.state, "user_id", None)
         await hit(name, str(user_id or client_ip(request)), limit, window)
+
+    return check
+
+
+def shared_limit(name: str, each: int, address: int, window: int = 60):
+    async def check(request: Request) -> None:
+        token = request.cookies.get(SESSION_COOKIE)
+        ip = client_ip(request)
+        # A made-up cookie gives a fresh key, so the address itself is counted as well.
+        await hit(f"{name}-ip", ip, address if token else each, window)
+        if token:
+            await hit(name, hash_token(token), each, window)
 
     return check

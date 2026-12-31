@@ -3,7 +3,7 @@
 import uuid
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import Depends, Query, Request
 from sqlalchemy import and_, exists, or_, select
@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.db import get_session
 from app.errors import AppError, NotConfigured, NotFound
-from app.models import Project, ProjectSupervisor, User, UserSession
+from app.models import Project, ProjectActivity, ProjectMember, ProjectSupervisor, User, UserSession
 from app.modules.registry import load
 from app.security import SESSION_COOKIE, hash_token
 
@@ -97,20 +97,61 @@ def supervises(user: User):
                                ProjectSupervisor.status == "active"))
 
 
+def is_member(user: User, *roles: str):
+    """SQL condition: ``user`` works with the owner of the Project in the query, in one of the roles."""
+    return exists().where(and_(ProjectMember.project_id == Project.id, ProjectMember.user_id == user.id,
+                               ProjectMember.status == "active", ProjectMember.role.in_(roles or ("editor", "viewer"))))
+
+
 async def get_project_for(user: User, project_id: uuid.UUID, session: AsyncSession,
-                          write: bool = False) -> Project:
+                          write: bool | Literal["team"] = False) -> Project:
     """The project, or 404 when ``user`` may not see it.
 
-    Reading is open to the owner and to supervisors the owner has authorised. ``write=True`` is
-    for the owner only. Being an administrator gives no access to research content.
+    Reading is open to the owner, to supervisors the owner has authorised, and to team members.
+    ``write="team"`` is for the owner and team members who may edit, ``write=True`` for the owner only.
+    Being an administrator gives no access to research content.
     """
     allowed = Project.owner_id == user.id
-    if not write:
-        allowed = or_(allowed, supervises(user))
+    if write == "team":
+        allowed = or_(allowed, is_member(user, "editor"))
+    elif not write:
+        allowed = or_(allowed, supervises(user), is_member(user))
     project = await session.scalar(select(Project).where(Project.id == project_id, allowed))
     if project is None:
         raise NotFound("Project")
     return project
+
+
+async def access_to(user: User, project: Project, session: AsyncSession) -> str:
+    """owner, supervisor, co_supervisor, editor, viewer or none."""
+    if project.owner_id == user.id:
+        return "owner"
+    role = await session.scalar(select(ProjectSupervisor.role).where(
+        ProjectSupervisor.project_id == project.id, ProjectSupervisor.supervisor_id == user.id,
+        ProjectSupervisor.status == "active").order_by(ProjectSupervisor.role.desc()).limit(1))
+    return role or await session.scalar(select(ProjectMember.role).where(
+        ProjectMember.project_id == project.id, ProjectMember.user_id == user.id,
+        ProjectMember.status == "active").limit(1)) or "none"
+
+
+async def note_activity(session: AsyncSession, project_id: uuid.UUID, user: User | None, kind: str, text: str = "",
+                        ref: uuid.UUID | None = None, *, words: int = 0, private: bool = False) -> None:
+    """Add to the project's history. The caller commits. Never put the text of private notes or files in here."""
+    session.add(ProjectActivity(project_id=project_id, actor_id=user.id if user else None,
+                                actor_name=user.name if user else "NexScholar", kind=kind, text=text[:500], ref_id=ref,
+                                words=words, private=private))
+
+
+async def note_visit(session: AsyncSession, project: Project, user: User, what: str, ref: uuid.UUID | None = None) -> None:  # noqa: E501
+    """Tell the owner who looked at the project, at most once in an hour for the same thing. Commits."""
+    if project.owner_id == user.id:
+        return
+    recent = select(ProjectActivity.id).where(
+        ProjectActivity.project_id == project.id, ProjectActivity.actor_id == user.id, ProjectActivity.kind == "viewed",
+        ProjectActivity.ref_id == (ref or project.id), ProjectActivity.created_at > datetime.now(UTC) - timedelta(hours=1))  # noqa: E501
+    if not await session.scalar(recent.limit(1)):
+        await note_activity(session, project.id, user, "viewed", what, ref or project.id, private=True)
+        await session.commit()
 
 
 class Page:

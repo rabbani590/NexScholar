@@ -3,8 +3,10 @@ import uuid
 from fastapi import APIRouter, BackgroundTasks, Response
 from sqlalchemy import func, select
 
-from app.deps import CurrentUser, PageDep, SessionDep
+from app.crud import paged
+from app.deps import CurrentUser, PageDep, SessionDep, note_visit
 from app.errors import AppError, NotFound
+from app.models import Project, ProjectSupervisor, User
 from app.modules.billing.models import Subscription
 from app.modules.billing.service import seat_capacity
 from app.modules.institutions import service
@@ -261,3 +263,64 @@ async def remove_member(institution_id: uuid.UUID, member_id: uuid.UUID, user: C
 async def report(institution_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     await service.require_institution_admin(session, user, institution_id)
     return await service.report(session, institution_id)
+
+
+@router.get("/{institution_id}/progress")
+async def progress(institution_id: uuid.UUID, user: CurrentUser, session: SessionDep, page: PageDep):
+    """Projects whose owner chose to share progress. Figures only: no text, no files, no conversations.
+
+    A department administrator sees the members of their own department. Each look is in the project's history.
+    """
+    from app.modules.supervisor.router import progress_of
+
+    department = await service.require_oversight(session, user, institution_id)
+    query = (
+        select(Project)
+        .join(Membership, Membership.user_id == Project.owner_id)
+        .where(
+            Membership.institution_id == institution_id,
+            Membership.status == "active",
+            Project.share_progress,
+            Project.status != "archived",
+        )
+    )
+    if department:
+        query = query.where(Membership.department_id == department)
+    found = await paged(session, query.order_by(Project.title, Project.id), page)
+    projects, ids = found["items"], [p.id for p in found["items"]]
+    figures = await progress_of(session, ids)
+    owners = {
+        i: (name, dep)
+        for i, name, dep in await session.execute(
+            select(User.id, User.name, Department.name)
+            .join(Membership, (Membership.user_id == User.id) & (Membership.status == "active"))
+            .outerjoin(Department, Department.id == Membership.department_id)
+            .where(User.id.in_([p.owner_id for p in projects]))
+        )
+    }
+    supervisors = dict(
+        (
+            await session.execute(
+                select(ProjectSupervisor.project_id, func.count())
+                .where(ProjectSupervisor.project_id.in_(ids), ProjectSupervisor.status == "active")
+                .group_by(ProjectSupervisor.project_id)
+            )
+        )
+        .tuples()
+        .all()
+    )
+    items = [
+        {
+            "id": p.id,
+            "title": p.title,
+            "researcher": owners[p.owner_id][0],
+            "department": owners[p.owner_id][1],
+            "status": p.status,
+            "supervisors": supervisors.get(p.id, 0),
+            "progress": figures[p.id],
+        }
+        for p in projects
+    ]
+    for p in projects:
+        await note_visit(session, p, user, "Progress figures")
+    return {"items": items, "total": found["total"]}

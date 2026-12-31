@@ -27,6 +27,7 @@ class ChapterUpdate(BaseModel):
     base_revision: int | None = Field(None, description="The revision you edited. A newer one gives 409.")
     autosave: bool = Field(False, description="Autosaves within ten minutes share one version.")
     summary: Annotated[str, Field(max_length=300)] = ""
+    submit_note: Annotated[str, Field(max_length=5000)] = Field("", description="For the supervisors, with 'in_review'")
 
 
 class ChapterSummary(Out):
@@ -45,8 +46,26 @@ class ChapterOut(ChapterSummary):
 
 class ChapterDetail(ChapterOut):
     can_edit: bool
+    access: str
     ai_assisted: bool
     open_comments: int
+
+
+class SubmissionOut(Out):
+    chapter_id: uuid.UUID
+    title: str
+    revision: int
+    word_count: int
+    note: str
+    status: str
+    submitted_by: uuid.UUID | None
+    decided_by_name: str
+    decided_at: datetime | None
+    decision_note: str
+
+
+class SubmissionDetail(SubmissionOut):
+    content: str
 
 
 class VersionSummary(Out):
@@ -61,6 +80,13 @@ class VersionSummary(Out):
 
 class VersionOut(VersionSummary):
     content: str
+
+
+class CompareOut(BaseModel):
+    blocks: list[dict]
+    words_added: int
+    words_removed: int
+    numbers: dict | None
 
 
 class RestoreIn(BaseModel):
@@ -98,9 +124,11 @@ class ImageOut(Out):
 
 
 class AssistIn(BaseModel):
-    action: Literal["outline", "draft", "improve", "shorten", "expand", "proofread", "critique"]
+    action: Literal["outline", "draft", "improve", "shorten", "expand", "proofread", "critique", "respond"]
     instruction: Annotated[str, Field(max_length=4000)] = ""
     selection: Annotated[str, Field(max_length=60_000)] = ""
+    comment_ids: list[uuid.UUID] = Field(default=[], max_length=20, description="Comments that 'respond' answers. "
+                                                                              "Empty: every open one of this chapter.")
 
 
 class SuggestionOut(Out):
@@ -111,6 +139,7 @@ class SuggestionOut(Out):
     text: str
     model: str
     citation_check: dict | None
+    number_check: dict | None
     status: str
     decided_at: datetime | None
 
@@ -119,6 +148,7 @@ class AcceptIn(BaseModel):
     content: Content | None = Field(None, description="The whole chapter with the suggestion worked in. "
                                     "Left out: the selected passage is replaced, or the text is added at the end.")
     base_revision: int | None = None
+    confirm_numbers: bool = Field(False, description="The researcher has compared the figures that change and approves them.")  # noqa: E501
 
 
 class AcceptOut(BaseModel):

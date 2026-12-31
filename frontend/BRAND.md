@@ -14,7 +14,9 @@ NexScholar should feel intelligent, academic and trustworthy: white space, navy 
 | Logo as a component | `components/ui/logo.tsx` |
 | Logo files | `public/brand/`, built by `scripts/build-brand.py` and `scripts/build-brand-png.mjs` |
 
-Change a value in `app/tokens.css` and every page follows. Do not write hex values in components.
+Change a value in `app/tokens.css` and every page follows. Do not write hex values in components. Padding, margins and gaps are multiples of `--space-unit`.
+
+`app/tokens.test.ts` checks the exact palette, and the contrast of 27 text pairs and nine outlines in both themes.
 
 ## Palette
 
@@ -73,7 +75,7 @@ Keep clear space of one node around the logo, and use the mark alone below 100 p
 
 ## Components
 
-- **Buttons.** `default` is the one main action of a view. `outline` and `ghost` are secondary. `gold` is only for buying or managing Premium.
+- **Buttons.** Height and corners come from the `--button-*` tokens. `default` is the one main action of a view. `outline` and `ghost` are secondary. `gold` is only for buying or managing Premium.
 - **Badges.** `gold` marks Premium. `success`, `warning` and `destructive` always carry words, so colour is never the only signal.
 - **Cards.** White, Border Grey line, `shadow-card`, radius 10 px.
 - **Sidebar.** `bg-sidebar`; the active item is `bg-sidebar-primary text-sidebar-primary-foreground`, hover is `bg-sidebar-accent`.

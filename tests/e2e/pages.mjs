@@ -1,4 +1,4 @@
-// Opens every signed-in page in a real browser and reports script errors, failed API calls and
+// Opens every signed-in page in a real browser, walks the menu, and reports script errors, failed API calls and
 // pages wider than the screen. Run tests/e2e/acceptance.py --state state.json first, then:
 //   node tests/e2e/pages.mjs state.json [screenshot folder]
 import { createRequire } from "node:module";
@@ -61,15 +61,35 @@ async function open(page, path) {
   say(!page.problems.length, path, [...new Set(page.problems)].join("; "));
 }
 
+// A fresh load hides what goes wrong when one page gives way to the next, so walk the menu as well.
+async function walk(page) {
+  page.problems.length = 0;
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.goto(base + "/dashboard", { waitUntil: "load" });
+  const links = page.getByRole("navigation", { name: "Workspace" }).getByRole("link");
+  await links.first().waitFor();
+  const paths = await links.evaluateAll((list) => list.map((a) => a.getAttribute("href")));
+  for (const path of [...paths.slice(1), paths[0]]) {
+    await page.locator(`nav[aria-label=Workspace] a[href="${path}"]`).click();
+    await page.waitForURL(base + path);
+    await page.locator("main h1").first().waitFor().catch(() => page.problems.push(`${path} shows no heading`));
+    await page.waitForTimeout(500);
+  }
+  say(paths.length > 5 && !page.problems.length, `menu, ${paths.length} pages in one visit`, [...new Set(page.problems)].join("; "));
+}
+
 const only = (list) => list.filter(Boolean);
 const ann = await signIn(s.ann);
 for (const path of only(["/dashboard", "/projects", `/projects/${s.project}`, "/assistant", `/assistant?c=${s.chat}`, "/skills",
   "/skills/05-statistical-analysis", "/documents", `/documents/${s.paper}`, "/literature", "/statistics", "/thesis",
-  `/thesis/${s.project}`, "/usage", "/subscription", "/account", "/institution", "/supervisor"])) await open(ann, path);
+  `/thesis/${s.project}`, "/usage", "/subscription", "/account", "/institution", "/supervisor",
+  "/research", "/analysis", "/graph", "/gaps", "/team", "/alerts", "/proposals", "/journals", "/viva", "/planner", `/planner/${s.project}`,
+  "/collaboration", "/evidence", `/evidence/${s.project}`, "/reproducibility", `/reproducibility/${s.project}`, "/health", `/health/${s.project}`])) await open(ann, path);
+await walk(ann);
 const sup = await signIn(s.sup);
 for (const path of ["/dashboard", "/supervisor"]) await open(sup, path);
 const admin = await signIn(s.admin, true);
 await open(admin, "/admin");
 await browser.close();
-console.log(failed ? `${failed} pages have problems` : "every page opened cleanly");
+console.log(failed ? `${failed} checks have problems` : "every page opened cleanly");
 process.exit(failed ? 1 : 0);

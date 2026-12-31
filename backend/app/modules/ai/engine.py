@@ -196,6 +196,7 @@ class EngineSession:
     def _env(self) -> dict[str, str]:
         env = {k: os.environ[k] for k in _ENV if k in os.environ}
         for key, value in (
+            ("OPENALEX_API_KEY", settings.openalex_api_key),
             ("SEMANTIC_SCHOLAR_API_KEY", settings.semantic_scholar_api_key),
             ("NCBI_API_KEY", settings.ncbi_api_key),
             ("PHDRI_CONTACT_EMAIL", settings.contact_email),

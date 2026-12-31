@@ -7,7 +7,12 @@ import { site } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Pricing", description: `Premium Researcher costs $${site.premiumPriceUsd} per month. Universities receive custom annual pricing.` };
 
-const included = ["All 34 research skills", "All eight research disciplines", "AI research assistant", "Literature review intelligence", "Research paper analysis", "Research methodology", "Statistical analysis", "Systematic review", "Meta-analysis", "Qualitative analysis", "Citation verification", "Thesis development", "Research project management", "Document intelligence", "Evidence traceability", "Research exports", "Persistent project history"];
+const groups = [
+  { title: "The basis", items: ["All 34 research skills", "All eight research disciplines", "AI research assistant", "Document and paper analysis", "Citation verification", "Research exports", "Project history"] },
+  { title: "Discover", items: ["Literature search and review", "Multi-Paper Analysis", "Research Knowledge Graph", "Research Gap Discovery", "AI Research Team", "Research Alerts"] },
+  { title: "Analyse and check", items: ["Research methodology", "Statistical analysis", "Systematic review and meta-analysis", "Qualitative analysis", "Evidence Intelligence", "Reproducibility Lab", "Research Health"] },
+  { title: "Write and work together", items: ["Thesis Studio", "Proposal Builder", "Journal Finder", "Viva Simulator", "PhD Journey Planner", "Supervisor and team collaboration"] },
+];
 const institution = ["Department accounts", "Student and faculty seats", "Supervisor roles", "Central billing", "Institutional reporting", "Annual contract"];
 
 function Ticks({ items, className }: { items: string[]; className?: string }) {
@@ -24,7 +29,7 @@ export default function Page() {
           <p className="mt-3 font-heading text-5xl font-bold tracking-tight">${site.premiumPriceUsd}</p>
           <p className="mt-1 text-navy-muted">US dollars per month. Taxes may apply.</p>
           <Button asChild size="lg" className="mt-6 w-full sm:w-auto"><Link href={`/register?next=${encodeURIComponent("/subscription")}`}>Create account and subscribe</Link></Button>
-          <Ticks items={included} className="mt-8 grid gap-x-8 gap-y-2.5 border-t border-navy-border pt-7 sm:grid-cols-2" />
+          <div className="mt-8 grid gap-8 border-t border-navy-border pt-7 sm:grid-cols-2">{groups.map((g) => <div key={g.title}><h3 className="mb-3 font-semibold text-gold">{g.title}</h3><Ticks items={g.items} className="grid gap-2.5" /></div>)}</div>
         </section>
         <section className="rounded-lg border bg-card p-6 shadow-card md:p-9">
           <h2 className="text-lg font-semibold">Institution</h2>
@@ -39,6 +44,7 @@ export default function Page() {
         <div className="mt-10">
           <Ledger items={[
             { term: "AI use has a monthly allowance", text: "It is not unlimited. Your usage page shows what you have used by project and by skill, and tells you when you are close to the limit." },
+            { term: "Some features have a number of uses", text: "Work that needs much computing, such as building a graph or reading many papers, has a number of uses for each month. The usage page shows how many are left." },
             { term: "At the limit", text: "New AI requests pause until the next month. Your projects, documents and chapters stay open to you." },
             { term: "Cancelling", text: "Cancel from your account. You keep access until the end of the month you paid for." },
             { term: "Payment", text: "Cards and other methods are handled by a payment provider. NexScholar does not store your card number." },

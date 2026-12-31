@@ -19,6 +19,7 @@ ROLE_NAMES = {
     "student": "a student",
     "faculty": "a faculty member",
     "supervisor": "a supervisor",
+    "department_admin": "a department administrator",
     "admin": "an administrator",
 }
 ACCOUNT_ROLE = {"admin": "institution_admin", "supervisor": "supervisor"}
@@ -50,6 +51,18 @@ async def require_institution_admin(session: AsyncSession, user: User, instituti
     if institution is None:
         raise NotFound("Institution")
     return institution
+
+
+async def require_oversight(session: AsyncSession, user: User, institution_id: uuid.UUID) -> uuid.UUID | None:
+    """The department a department administrator may look at, or None for a university administrator, who sees them all."""  # noqa: E501
+    member = await membership_of(session, user.id, institution_id)
+    if member is None or not (await session.get(Institution, institution_id)).active:
+        raise NotFound("Institution")
+    if member.role == "admin":
+        return None
+    if member.role != "department_admin" or member.department_id is None:
+        raise NotFound("Institution")
+    return member.department_id
 
 
 async def lock(session: AsyncSession, institution_id: uuid.UUID) -> Institution:
@@ -153,7 +166,7 @@ async def mail_invitation(session: AsyncSession, tasks: BackgroundTasks, member:
         f"The invitation is waiting there for you to accept or decline:\n"
         f"{settings.frontend_url.rstrip('/')}/login\n\n"
         "Your institution sees seat numbers and usage totals, never your research, documents or "
-        "conversations.\n\nIf you did not expect this, ignore this message.",
+        "conversations. Progress figures of a project are shown only if you choose to share them.\n\nIf you did not expect this, ignore this message.",  # noqa: E501
     )
     return True
 

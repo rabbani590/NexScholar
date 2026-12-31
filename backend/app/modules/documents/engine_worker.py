@@ -5,6 +5,7 @@ Reads one job from stdin and writes reply.json. Input files are in in/, files to
 
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -130,6 +131,107 @@ def gaps(question="", expected=None, search_log=None, coding=None):
             s[k] = v
         s.pop("theory_mentions", None) if not s.get("theory_mentions") else None
     return {"analysis": gapengine.analyse(data), "evidence": data}
+
+
+def study(file):
+    """The coding sheet of one paper, with the structured record behind it."""
+    from phdri import gapengine, papers
+    from phdri.documents import load
+
+    d = gapengine.extract(IN)["evidence"]["studies"][0]
+    r = papers.analyse(IN / file)
+    head = "\n".join(p["text"] for p in load(IN / file)["pages"][:2])
+    m = re.search(
+        r"(?im)^\W*key\s?words?(?: and phrases)?\W*[:\u2014.-]?\s*"
+        r"(.{3,600}(?:\n(?![A-Z0-9 .]{0,6}(?:introduction|abstract)\b).{3,300}){0,2})",
+        head,
+    )
+    words = [w.strip(" .\n") for w in re.split(r"[;,\u00b7\u2022|]", m[1].replace("\n", " "))] if m else []
+    keep = ("abstract", "designs", "sample_sizes", "datasets", "data_links", "contributions", "warnings", "not_found")
+    return {"study": d, "record": {k: r[k] for k in keep}, "keywords": [w for w in words if 2 < len(w) < 60][:12]}
+
+
+def imported(file):
+    """References from a BibTeX, RIS or PubMed file."""
+    from phdri.sysreview import parse_records
+
+    records, warnings = parse_records(IN / file)
+    return {"records": records, "warnings": warnings}
+
+
+def graph(records, relations=None):
+    """The engine's knowledge graph of these records, with its groups, central nodes and contradictions."""
+    from phdri import kgraph as k
+
+    (IN / "records.json").write_text(json.dumps({"records": records, "relations": relations or []}), encoding="utf-8")
+    g = k.build([IN / "records.json"])["graph"]
+    return {"graph": g, "analysis": graph_views(g)["analysis"]}
+
+
+def graph_views(graph):
+    from phdri import kgraph as k
+    from phdri.common import PhdriError
+
+    def tried(fn, *a, **kw):
+        try:
+            return fn(graph, *a, **kw)
+        except PhdriError as exc:
+            return {"unavailable": exc.as_dict()["message"]}
+
+    return {
+        "analysis": {
+            "summary": k.stats(graph),
+            "communities": tried(k.communities, seed=1),
+            "central": {t: tried(k.central, type=t, top=8) for t in ("paper", "topic", "method", "dataset")},
+            "shared_methods": tried(k.shared, "method"),
+            "shared_datasets": tried(k.shared, "dataset"),
+            "coupling": tried(k.related, "coupling"),
+            "contradictions": k.contradictions(graph),
+            "themes": tried(k.themes, "topic"),
+        }
+    }
+
+
+def graph_layout(ids, links):
+    """Places for the nodes: each connected part is laid out on its own and the parts are set in rows."""
+    import networkx as nx
+
+    g = nx.Graph()
+    g.add_nodes_from(ids)
+    g.add_edges_from(links)
+    pos, x0, y0, row = {}, 0.0, 0.0, 0.0
+    parts = sorted(nx.connected_components(g), key=lambda c: (-len(c), min(c)))
+    wide = max(2.0, len(ids) ** 0.5 * 1.6)
+    for c in parts:
+        size = len(c) ** 0.5
+        if x0 and x0 + size > wide:
+            x0, y0, row = 0.0, y0 + row + 0.7, 0.0
+        q = (
+            nx.spring_layout(nx.Graph(g.subgraph(sorted(c))), seed=1, iterations=80, k=1.6 / size)
+            if len(c) > 1
+            else {next(iter(c)): (0, 0)}
+        )
+        for i, (a, b) in q.items():
+            pos[i] = [round(x0 + size * (float(a) + 1) / 2, 4), round(y0 + size * (float(b) + 1) / 2, 4)]
+        x0, row = x0 + size + 0.7, max(row, size)
+    return {"positions": pos}
+
+
+def graph_export(graph, fmt):
+    from phdri import kgraph as k
+
+    k.export(graph, OUT / f"knowledge-graph.{fmt}")
+    return {}
+
+
+def coded_gaps(evidence, fmt=None):
+    """Gaps in coded studies; with fmt, the engine's written report as well."""
+    from phdri import gapengine
+
+    analysis = gapengine.analyse(evidence)
+    if fmt:
+        gapengine.report(analysis, OUT / f"gap-report.{fmt}")
+    return {"analysis": analysis, "contradictions": gapengine.contradictions(evidence)}
 
 
 def references(action, bibtex=None, items=None, style="apa", text=""):
@@ -545,6 +647,40 @@ def qualitative(action, state=None, args=None, files=None):
     return {"result": res, "state": json.loads(q._file(folder).read_text(encoding="utf-8"))}
 
 
+# ---------- reproducibility. Files are read here and never executed.
+
+
+def data_versions(old, new, key=None, show_values=False):
+    """What changed between two versions of a dataset."""
+    from phdri import repro
+
+    a, b = (repro.add_dataset(IN, IN / f)["dataset"]["id"] for f in (old, new))
+    return repro.diff(IN, a, b, key=key or None, show_values=show_values)
+
+
+def data_shape(file):
+    from phdri.datasets import load_data
+
+    df = load_data(IN / file)
+    return {"rows": len(df), "columns": [str(c) for c in df.columns][:500]}
+
+
+def code_scan(files):
+    """Seeds, cell order and paths of one computer, read from the source text."""
+    from phdri import repro
+
+    out = repro.scan_seeds([IN / f for f in files])
+    out["notebooks"] = [repro.notebook(IN / f) for f in files if f.lower().endswith(".ipynb")]
+    return out
+
+
+def repro_record(file):
+    """The record that the plugin keeps on the researcher's own computer."""
+    from phdri.common import read_json, validate
+
+    return validate(read_json(IN / file), "repro")
+
+
 # ---------- reports
 
 
@@ -614,11 +750,22 @@ OPS = {
         diff,
         matrix,
         gaps,
+        study,
+        imported,
+        graph,
+        graph_views,
+        graph_layout,
+        graph_export,
+        coded_gaps,
         references,
         bibliometrics,
         statistics,
         power,
         qualitative,
+        data_versions,
+        data_shape,
+        code_scan,
+        repro_record,
         report,
         document,
     )

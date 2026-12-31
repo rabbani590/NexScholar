@@ -19,6 +19,7 @@ You need these accounts and keys. The app starts without the optional ones, and 
 | Anthropic API key | The assistant and every AI feature | Yes for AI |
 | Razorpay or Stripe keys and webhook secret | Selling subscriptions | One of them |
 | SMTP account (Amazon SES works) | Verification and password reset mail | Yes |
+| OpenAlex key (free) | Literature search and Research Alerts, which soon reach the limit without one | Recommended |
 | Google OAuth client | "Continue with Google" | No |
 | Sentry project | Error monitoring | Recommended |
 

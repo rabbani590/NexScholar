@@ -5,7 +5,7 @@ import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60 disabled:pointer-events-none disabled:opacity-55 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-(--button-radius) text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60 disabled:pointer-events-none disabled:opacity-55 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -18,11 +18,11 @@ const buttonVariants = cva(
         link: "text-link underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-8 gap-1.5 px-3",
-        lg: "h-12 px-6 text-base",
-        icon: "size-10",
-        "icon-sm": "size-8",
+        default: "h-(--button-height) px-4 py-2",
+        sm: "h-(--button-height-sm) gap-1.5 px-3",
+        lg: "h-(--button-height-lg) px-6 text-base",
+        icon: "size-(--button-height)",
+        "icon-sm": "size-(--button-height-sm)",
       },
     },
     defaultVariants: { variant: "default", size: "default" },

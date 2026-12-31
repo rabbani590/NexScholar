@@ -175,7 +175,7 @@ async def search(
 ):
     """Search scholarly services. Without a source, OpenAlex, Crossref and Semantic Scholar are tried in turn. Each search goes into the log."""  # noqa: E501
     if project_id:
-        await get_project_for(user, project_id, session, write=True)
+        await get_project_for(user, project_id, session, write="team")
     r = await service.search(q, source, limit, from_year)
     session.add(
         LiteratureSearch(
@@ -306,7 +306,7 @@ async def save_papers(body: SaveIn, user: PremiumUser, session: SessionDep):
 
 async def _save(papers: list[PaperIn], project_id, user, session) -> dict:
     if project_id:
-        await get_project_for(user, project_id, session, write=True)
+        await get_project_for(user, project_id, session, write="team")
     same = SavedPaper.project_id == project_id if project_id else SavedPaper.project_id.is_(None)
     have = set(
         await session.scalars(
@@ -476,22 +476,7 @@ async def gaps(body: GapsIn, user: PremiumUser, session: SessionDep):
     log = []
     if body.project_id:
         await get_project_for(user, body.project_id, session)
-        for s in await session.scalars(
-            select(LiteratureSearch)
-            .where(LiteratureSearch.project_id == body.project_id)
-            .order_by(LiteratureSearch.created_at)
-            .limit(200)
-        ):
-            log += [
-                {
-                    "database": service.NAMES.get(x["source"], x["source"]),
-                    "query": s.query,
-                    "date": s.created_at.date().isoformat(),
-                    "hits": x.get("hits_returned"),
-                }
-                for x in s.sources
-                if x["status"] == "ok"
-            ]
+        log = await service.search_log(session, body.project_id)
     named = documents.named_files([d for d in docs if d.ext not in documents.DATASETS])
     files = {n: await documents.get_bytes(d) for n, d in named.items()}
     coding = {n: body.coding[d.id] for n, d in named.items() if d.id in body.coding}
