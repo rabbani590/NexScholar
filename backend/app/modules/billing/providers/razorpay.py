@@ -89,7 +89,9 @@ class RazorpayProvider(PaymentProvider):
         )
         return data["id"]
 
-    async def create_checkout(self, *, plan_ref, plan_name, quantity, interval, reference, email, customer_name):
+    async def create_checkout(
+        self, *, plan_ref, plan_name, quantity, interval, reference, email, customer_name, phone=None
+    ):
         count = cfg.razorpay_total_count_yearly if interval == "year" else cfg.razorpay_total_count_monthly
         data = await self._call(
             "POST",

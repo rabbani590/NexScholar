@@ -88,7 +88,9 @@ class StripeProvider(PaymentProvider):
         )
         return data["id"]
 
-    async def create_checkout(self, *, plan_ref, plan_name, quantity, interval, reference, email, customer_name):
+    async def create_checkout(
+        self, *, plan_ref, plan_name, quantity, interval, reference, email, customer_name, phone=None
+    ):
         expires = datetime.now(UTC) + timedelta(hours=1)
         base = cfg.frontend_url.rstrip("/")
         data = await self._call(

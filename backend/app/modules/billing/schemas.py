@@ -4,6 +4,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+ProviderName = Literal["cashfree", "razorpay", "stripe"]
+
 
 class Out(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -35,15 +37,19 @@ class PlansOut(BaseModel):
 
 class CheckoutIn(BaseModel):
     plan_code: str = "premium_researcher"
-    provider: Literal["razorpay", "stripe"] | None = None
+    provider: ProviderName | None = None
     institution_id: uuid.UUID | None = None
     seats: int = Field(default=1, ge=1, le=10000)
+    phone: str | None = Field(
+        default=None, pattern=r"^\+?[0-9]{8,15}$", description="Cashfree only. Passed on, not stored"
+    )
 
 
 class CheckoutOut(BaseModel):
     subscription_id: uuid.UUID
     provider: str
-    # Razorpay: options for Razorpay Checkout. Stripe: {"redirect_url": ...}.
+    # Cashfree: {"cashfree_session_id": ..., "mode": ...}. Stripe: {"redirect_url": ...}.
+    # Razorpay: options for Razorpay Checkout.
     checkout: dict[str, Any]
 
 

@@ -1,5 +1,4 @@
 import uuid
-from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import case, func, select
@@ -24,6 +23,7 @@ from app.modules.billing.schemas import (
     PaymentList,
     PlanOut,
     PlansOut,
+    ProviderName,
     ProviderOut,
     SubscriptionOut,
     SubscriptionState,
@@ -58,6 +58,7 @@ async def checkout(data: CheckoutIn, user=Depends(current_user), session: AsyncS
         provider_name=data.provider,
         institution_id=data.institution_id,
         seats=data.seats,
+        phone=data.phone,
     )
     return CheckoutOut(
         subscription_id=subscription.id,
@@ -166,9 +167,7 @@ async def confirm_payment_method(
 
 
 @router.post("/webhooks/{provider}", responses=says(WebhookOut))
-async def webhook(
-    provider: Literal["razorpay", "stripe"], request: Request, session: AsyncSession = Depends(get_session)
-):
+async def webhook(provider: ProviderName, request: Request, session: AsyncSession = Depends(get_session)):
     """Called by the payment provider. Authenticated by signature, so it needs no session or CSRF token."""
     body = b""
     async for chunk in request.stream():

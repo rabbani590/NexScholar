@@ -32,7 +32,7 @@ export default function Page() {
           body: [
             "Anthropic receives the text needed to answer an AI request, including parts of documents you ask about.",
             "Academic services such as Crossref, OpenAlex, PubMed, Semantic Scholar and, if you connect it, Zotero receive your search terms or the identifiers being checked.",
-            "Payment providers (Razorpay, and Stripe where available) receive your billing details. We do not store card numbers.",
+            "Payment providers (Cashfree, Razorpay or Stripe, depending on what you choose) receive your billing details, including the phone number that Cashfree asks for. We do not keep that number. We do not store card numbers.",
             "Hosting, email and error-monitoring providers process data on our behalf.",
           ],
         },

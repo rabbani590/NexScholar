@@ -112,6 +112,7 @@ What works without keys:
 | Whole product on containers | The 16 release checks pass, with stand-ins for Claude and Razorpay |
 | 65 pages in a browser | No script errors, and no failures of the automated accessibility rules, in light and dark, on computer and phone sizes |
 | Real Claude answers: quality and cost | **Not tested** |
+| Payments with Cashfree, Razorpay or Stripe | Built and tested against stand-ins only |
 | Real payments, mail, Google sign-in and file storage | **Not tested** |
 | Online deployment | **Never done.** The AWS template passed a syntax check only |
 | Load, independent security review, screen reader, real researchers | **Not done** |

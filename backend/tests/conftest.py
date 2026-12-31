@@ -10,7 +10,8 @@ TEST_DB = os.environ.get("TEST_DATABASE_URL",
                          "postgresql+asyncpg://nexscholar:nexscholar@localhost:5432/nexscholar_test")
 os.environ.update(DATABASE_URL=TEST_DB, ENVIRONMENT="test", RATE_LIMIT_ENABLED="false",
                   FRONTEND_URL="http://localhost:3000", SMTP_HOST="", GOOGLE_CLIENT_ID="",
-                  ANTHROPIC_API_KEY="", RAZORPAY_KEY_ID="", STRIPE_SECRET_KEY="", S3_BUCKET="", SENTRY_DSN="")
+                  ANTHROPIC_API_KEY="", CASHFREE_APP_ID="", RAZORPAY_KEY_ID="",
+                  STRIPE_SECRET_KEY="", S3_BUCKET="", SENTRY_DSN="")
 
 import uuid  # noqa: E402
 from datetime import UTC, datetime, timedelta  # noqa: E402

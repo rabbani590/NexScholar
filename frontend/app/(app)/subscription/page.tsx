@@ -7,7 +7,9 @@ import {
   Card,
   Confirm,
   Empty,
+  Field,
   ErrorNote,
+  Input,
   LinkButton,
   Load,
   Notice,
@@ -26,11 +28,13 @@ export default function Subscription() {
     sub = useApi("/billing/subscription"),
     pays = useApi("/billing/payments?limit=50");
   const [provider, setProvider] = useState(""),
+    [phone, setPhone] = useState(""),
     [msg, setMsg] = useState<"" | "paid" | "waiting" | "closed">("");
   const ready = (plans.data?.providers ?? []).filter((p) => p.configured).map((p) => p.name);
+  const using = provider || ready[0];
   const buy = useAction(async (code: string) => {
     setMsg("");
-    const r = await checkout(code, provider || ready[0], me);
+    const r = await checkout(code, using, me, phone);
     if (r === "redirect") return;
     if (r === "closed") {
       setMsg("closed");
@@ -125,11 +129,24 @@ export default function Subscription() {
               )}
               {!d.premium && (
                 <>
-                  {s?.status === "past_due" && (
-                    <div className="mb-6">
+                  {s && (s.status === "past_due" || s.status === "unpaid") && (
+                    <div className="mb-6 space-y-3">
                       <Notice tone="warn" title="Your last payment did not go through">
-                        Update your payment with {label(s.provider)}, or start a new subscription below.
+                        {s.provider === "cashfree"
+                          ? "Cancel this subscription, then subscribe again below."
+                          : `Update your payment with ${label(s.provider)}, or cancel it and subscribe again below.`}
                       </Notice>
+                      <Confirm
+                        size="md"
+                        label="Cancel subscription"
+                        title="Cancel your subscription?"
+                        body="You will not be charged again. Your projects and documents stay in your account."
+                        confirmLabel="Cancel subscription"
+                        onConfirm={async () => {
+                          await api.post("/billing/cancel");
+                          sub.reload();
+                        }}
+                      />
                     </div>
                   )}
                   <Load q={plans} rows={4}>
@@ -148,11 +165,26 @@ export default function Subscription() {
                               <Select
                                 className="w-44"
                                 options={ready.map((x) => ({ value: x, label: label(x) }))}
-                                value={provider || ready[0]}
+                                value={using}
                                 onChange={(e) => setProvider(e.target.value)}
                               />
                             </label>
                           )
+                        )}
+                        {using === "cashfree" && (
+                          <Field
+                            className="mb-5 max-w-md"
+                            label="Phone number"
+                            hint="Cashfree needs it to set up the payment. We pass it on and do not keep it. You approve the plan today with a small amount that is given back, and the first payment follows in a day or two."
+                          >
+                            <Input
+                              type="tel"
+                              autoComplete="tel"
+                              placeholder="+91 99000 00000"
+                              value={phone}
+                              onChange={(e) => setPhone(e.target.value)}
+                            />
+                          </Field>
                         )}
                         <div className="grid items-start gap-6 lg:grid-cols-2">
                           {items(p).map((x) => {
@@ -214,7 +246,9 @@ export default function Subscription() {
                                     variant="gold"
                                     className="w-full"
                                     pending={buy.pending}
-                                    disabled={!ready.length}
+                                    disabled={
+                                      !ready.length || (using === "cashfree" && phone.replace(/\D/g, "").length < 8)
+                                    }
                                     onClick={() => buy.run(x.code)}
                                   >
                                     Subscribe

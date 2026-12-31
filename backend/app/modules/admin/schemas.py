@@ -15,7 +15,7 @@ from pydantic import (
 )
 
 from app.answers import Answer, shown
-from app.modules.billing.schemas import PaymentOut, PlanOut
+from app.modules.billing.schemas import PaymentOut, PlanOut, ProviderName
 from app.modules.institutions.schemas import InstitutionOut, MonthlyUse
 
 AccountRole = Literal["researcher", "supervisor", "institution_admin", "admin"]
@@ -221,7 +221,7 @@ class PlanPatch(BaseModel):
 
 
 class PublishIn(BaseModel):
-    provider: Literal["razorpay", "stripe"]
+    provider: ProviderName
 
 
 class SecretIn(BaseModel):

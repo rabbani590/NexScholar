@@ -26,6 +26,7 @@ from app.modules.billing.providers.base import (
     ProviderRefund,
     ProviderSubscription,
     SignatureError,
+    Unsupported,
 )
 from app.security import audit
 
@@ -226,6 +227,8 @@ def _provider(name: str) -> PaymentProvider:
 def provider_failure(exc: Exception):
     if isinstance(exc, NotConfigured):
         return api_error(503, "payments_not_configured", "This payment provider is not configured yet")
+    if isinstance(exc, Unsupported):
+        return api_error(409, "not_supported", str(exc))
     log.warning("payment provider error: %s", exc)
     return api_error(
         502,
@@ -242,6 +245,7 @@ async def start_checkout(
     provider_name: str | None,
     institution_id: uuid.UUID | None,
     seats: int,
+    phone: str | None = None,
 ) -> Subscription:
     if not user.email_verified:
         raise api_error(403, "email_not_verified", "Verify your email address before subscribing")
@@ -325,6 +329,7 @@ async def start_checkout(
             reference=str(subscription.id),
             email=user.email,
             customer_name=user.name or "",
+            phone=phone,
         )
     except (ProviderError, NotConfigured) as exc:
         await session.rollback()
@@ -392,6 +397,8 @@ async def sync(session: AsyncSession, subscription: Subscription) -> None:
     subscription.current_period_end = state.period_end or subscription.current_period_end
     if state.cancel_at_period_end is not None and state.status not in FINAL:
         subscription.cancel_at_period_end = state.cancel_at_period_end
+    if state.ended_by_customer and subscription.status not in FINAL:
+        subscription.cancel_at_period_end = True
     if state.status == "past_due":
         subscription.past_due_since = subscription.past_due_since or now()
     elif state.status == "active":
@@ -796,7 +803,10 @@ async def _apply_refund_event(session: AsyncSession, provider: PaymentProvider, 
     )
     if row is None:  # issued from the provider's own dashboard
         payment = await session.scalar(
-            select(Payment).where(Payment.provider == provider.name, Payment.refund_ref == event.payment_ref)
+            select(Payment).where(
+                Payment.provider == provider.name,
+                or_(Payment.refund_ref == event.payment_ref, Payment.provider_payment_id == event.payment_ref),
+            )
         )
         if payment is None:
             return False
@@ -805,7 +815,7 @@ async def _apply_refund_event(session: AsyncSession, provider: PaymentProvider, 
             payment_id=payment.id,
             provider=provider.name,
             amount_minor=event.amount_minor,
-            currency=event.currency,
+            currency=event.currency or payment.currency,
             status=event.status,
             reason="Issued outside NexScholar",
         )
