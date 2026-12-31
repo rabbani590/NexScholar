@@ -78,7 +78,11 @@ jobs:
       - run: curl -fsS http://localhost:8080/readyz && curl -fsS -o /dev/null http://localhost:8080/
       # The whole product on the real containers. Claude and the payment provider are stand-ins.
       - run: docker compose down -v
-      - run: docker compose -f docker-compose.yml -f tests/e2e/compose.e2e.yml up -d --wait --wait-timeout 240 db redis fakes api web proxy mailpit worker scheduler
+      # The workers have no health check, and some versions of compose refuse to wait for such a container.
+      - run: |
+          compose="docker compose -f docker-compose.yml -f tests/e2e/compose.e2e.yml"
+          $compose up -d --wait --wait-timeout 240 db redis fakes api web proxy mailpit
+          $compose up -d worker scheduler
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install httpx pyotp reportlab && python tests/e2e/acceptance.py --state state.json
