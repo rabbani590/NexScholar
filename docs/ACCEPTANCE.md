@@ -24,10 +24,18 @@ These checks use the API. `tests/e2e/pages.mjs` then opens each of the 21 signed
 
 The backend also has its own tests for every module, run against PostgreSQL, and the engine's own 1,547 tests pass on the vendored copy. One further engine test, about removing the Claude plugin, failed on the build machine because that machine had its own copy of the plugin.
 
+## Live literature services
+
+On 31 December 2026 the engine's own live check, `engine/scripts/live_check.py`, ran twice against the real services, without keys. It makes small real requests and sends no personal data. Every check passed in at least one run, except two:
+
+- **Passed:** Crossref (search, DOI check, a wrong title found as a mismatch, a retracted paper reported), doi.org (an invented DOI found missing), DataCite, PubMed (search and lookup by PMID), Semantic Scholar (search), Zotero (a public library), OpenAlex (citation links and funding awards), Grants.gov and NIH RePORTER.
+- **Limited, not failed:** OpenAlex search and the OpenAlex fetch for bibliometrics. OpenAlex refused them both times for too many requests, and Semantic Scholar did so once. Without a key these services allow only a small budget.
+
+The backend could not pass an OpenAlex key to the engine. It now reads `OPENALEX_API_KEY`, like the Semantic Scholar and NCBI keys. Set it in production, because OpenAlex is the first source a search tries. The check ran the engine directly, not through the API.
+
 ## Not tested, or not there
 
-- A run with real keys: Claude (including the quality of answers and what they cost), Razorpay or Stripe, Google, mail, S3.
-- Literature search against the live services (Crossref, OpenAlex, PubMed, Semantic Scholar, Zotero). The build machine could not reach them.
+- A run with real keys: Claude (including the quality of answers and what they cost), Razorpay or Stripe, Google, mail, S3, OpenAlex.
 - The AWS template passed a syntax check and has never been deployed. A backup was restored into an empty database here, but the scripts have not run against S3.
 - Load with many users at once.
 - Tax invoices.
