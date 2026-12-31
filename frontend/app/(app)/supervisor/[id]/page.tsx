@@ -1,10 +1,9 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarRange, FolderKanban, PenLine } from "lucide-react";
-import { api, useAction, useApi } from "@/components/app/client";
+import { api, type BodyOf, type Shape, useAction, useApi } from "@/components/app/client";
 import {
   Badge,
   Button,
@@ -25,14 +24,20 @@ import { Result } from "@/components/app/result";
 import { Markdown } from "@/components/app/markdown";
 import { date, dateTime, label, num, toLines } from "@/components/app/format";
 
+type FeedbackIn = BodyOf<`/supervisor/projects/${string}/feedback`, "post">;
+
 export default function Student({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
   const q = useApi(`/supervisor/projects/${id}`);
   const [f, setF] = useState({ area: "general", kind: "feedback", body: "" }),
-    [cites, setCites] = useState<any>(null);
+    [cites, setCites] = useState<Shape<"ThesisCheck"> | null>(null);
   const send = useAction(async () => {
-    await api.post(`/supervisor/projects/${id}/feedback`, f);
+    await api.post(`/supervisor/projects/${id}/feedback`, {
+      ...f,
+      area: f.area as FeedbackIn["area"],
+      kind: f.kind as FeedbackIn["kind"],
+    });
     setF({ ...f, body: "" });
     q.reload();
   });
@@ -77,7 +82,7 @@ export default function Student({ params }: { params: Promise<{ id: string }> })
                   <Empty title="No chapters yet" />
                 ) : (
                   <ul className="-my-3 divide-y divide-border">
-                    {p.chapters.map((x: any) => (
+                    {p.chapters.map((x) => (
                       <li key={x.id} className="flex items-center justify-between gap-3 py-3">
                         <Link href={`/thesis/${id}`} className="hover:text-link">
                           {x.title}
@@ -167,7 +172,7 @@ export default function Student({ params }: { params: Promise<{ id: string }> })
                   <p className="text-sm text-muted-foreground">None set.</p>
                 ) : (
                   <ul className="-my-3 divide-y divide-border">
-                    {p.milestones.map((x: any) => (
+                    {p.milestones.map((x) => (
                       <li key={x.id} className="flex items-start justify-between gap-3 py-3 text-sm">
                         <span>
                           {x.title}
@@ -184,7 +189,7 @@ export default function Student({ params }: { params: Promise<{ id: string }> })
                   <p className="text-sm text-muted-foreground">Nothing sent yet.</p>
                 ) : (
                   <ul className="-my-3 divide-y divide-border">
-                    {p.feedback.map((c: any) => (
+                    {p.feedback.map((c) => (
                       <li key={c.id} className="py-3 text-sm">
                         <p className="flex flex-wrap items-center gap-2">
                           <strong>{c.author_name}</strong>

@@ -8,6 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import case, func, select
 
+from app.answers import Listed, says, shown
 from app.crud import paged
 from app.deps import CurrentUser, PageDep, SessionDep, get_project_for
 from app.errors import AppError, NotFound
@@ -15,8 +16,10 @@ from app.models import User
 from app.modules.ai import gateway
 from app.modules.features.service import consume, feature
 from app.modules.jobs import service as jobs
+from app.modules.jobs.answers import JobOut
 from app.ratelimit import rate_limit
 
+from . import answers
 from .models import ThesisAlignment, ThesisFinding
 from .work import CHECKS
 
@@ -40,7 +43,7 @@ class FindingOut(BaseModel):
     statement: str
     why: str
     suggestion: str
-    quotes: list
+    quotes: shown(list, list[answers.ChapterQuote])
     absence: bool
     status: str
     note: str
@@ -53,7 +56,7 @@ class FindingPatch(BaseModel):
     note: str = Field("", max_length=4000)
 
 
-@router.post("/review", status_code=202, dependencies=[Depends(rate_limit("thesis-review", 10, 60))])
+@router.post("/review", status_code=202, dependencies=[Depends(rate_limit("thesis-review", 10, 60))], responses=says(JobOut, 202))
 async def start_review(project_id: uuid.UUID, body: ReviewIn, user: Allowed, session: SessionDep, tasks: BackgroundTasks):
     """Run the checks in the background. They only report; the thesis is not changed."""
     project = await get_project_for(user, project_id, session, write=True)
@@ -67,7 +70,7 @@ async def start_review(project_id: uuid.UUID, body: ReviewIn, user: Allowed, ses
                                          params={"checks": checks}, max_cost_usd=body.max_cost_usd))
 
 
-@router.get("/review")
+@router.get("/review", responses=says(answers.ReviewOut))
 async def read_review(project_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     project = await get_project_for(user, project_id, session, write=True)
     counts = await session.execute(select(ThesisFinding.check, func.count()).where(
@@ -78,7 +81,7 @@ async def read_review(project_id: uuid.UUID, user: CurrentUser, session: Session
             "alignment": [{k: getattr(a, k) for k in ("id", "kind", "text", "places", "comment", "updated_at")} for a in aims]}
 
 
-@router.get("/findings")
+@router.get("/findings", responses=says(Listed[FindingOut]))
 async def list_findings(project_id: uuid.UUID, user: CurrentUser, session: SessionDep, page: PageDep, check: str | None = None,
                         status: Literal["open", "resolved", "dismissed"] | None = "open"):
     project = await get_project_for(user, project_id, session, write=True)

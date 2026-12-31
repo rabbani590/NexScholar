@@ -1,8 +1,7 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { useEffect, useState } from "react";
 import { Building2, Plus } from "lucide-react";
-import { api, items, qs, useAction, useApi } from "@/components/app/client";
+import { type AnswerOf, api, type BodyOf, items, qs, type Shape, useAction, useApi } from "@/components/app/client";
 import {
   Badge,
   Bars,
@@ -29,6 +28,10 @@ import { Invitations } from "@/components/app/invitations";
 import { useMe } from "@/components/app/session";
 import { date, label, minor, money, num } from "@/components/app/format";
 
+type Member = AnswerOf<`/institutions/${string}/members`>["items"][number];
+type MemberIn = BodyOf<`/institutions/${string}/members`, "post">;
+type MemberForm = { id?: string; email?: string; role: string; department_id: string; has_seat: boolean };
+
 const ROLES = ["student", "faculty", "supervisor", "department_admin", "admin"].map((v) => ({
   value: v,
   label: v === "admin" ? "University administrator" : v === "department_admin" ? "Department administrator" : label(v),
@@ -52,15 +55,20 @@ function Members({ id, onSeats }: { id: string; onSeats: () => void }) {
     q.reload();
     onSeats();
   };
-  const [form, setForm] = useState<any>(null);
+  const [form, setForm] = useState<MemberForm | null>(null);
   const save = useAction(async () => {
-    const b = { role: form.role, department_id: form.department_id || null, has_seat: form.has_seat };
+    if (!form) return;
+    const b = {
+      role: form.role as MemberIn["role"],
+      department_id: form.department_id || null,
+      has_seat: form.has_seat,
+    };
     if (form.id) await api.patch(`/institutions/${id}/members/${form.id}`, b);
-    else await api.post(`/institutions/${id}/members`, { ...b, email: form.email });
+    else await api.post(`/institutions/${id}/members`, { ...b, email: form.email ?? "" });
     setForm(null);
     done();
   });
-  const open = (m?: any) => {
+  const open = (m?: Member) => {
     save.setError(null);
     setForm(
       m
@@ -297,7 +305,7 @@ function Report({ id }: { id: string }) {
               <Card title="Members by department">
                 <Bars
                   empty="No departments yet."
-                  data={r.departments.map((d: any) => ({ label: d.name, value: d.members }))}
+                  data={r.departments.map((d) => ({ label: d.name, value: d.members }))}
                 />
               </Card>
             </div>
@@ -369,7 +377,7 @@ function Progress({ id }: { id: string }) {
     </Card>
   );
 }
-function Details({ inst, reload }: { inst: any; reload: () => void }) {
+function Details({ inst, reload }: { inst: Shape<"InstitutionOut">; reload: () => void }) {
   const [f, setF] = useState({ name: inst.name, country: inst.country, billing_email: inst.billing_email }),
     [ok, setOk] = useState(false);
   const save = useAction(async () => {
@@ -379,7 +387,7 @@ function Details({ inst, reload }: { inst: any; reload: () => void }) {
   });
   const b = (k: keyof typeof f) => ({
     value: f[k],
-    onChange: (e: any) => {
+    onChange: (e: { target: { value: string } }) => {
       setOk(false);
       setF({ ...f, [k]: e.target.value });
     },
@@ -417,7 +425,7 @@ function Details({ inst, reload }: { inst: any; reload: () => void }) {
     </Card>
   );
 }
-function Manage({ inst, reload }: { inst: any; reload: () => void }) {
+function Manage({ inst, reload }: { inst: Shape<"InstitutionOut">; reload: () => void }) {
   const [tab, setTab] = useState("members");
   const seats = useApi(`/institutions/${inst.id}/seats`);
   return (
@@ -468,13 +476,13 @@ function Manage({ inst, reload }: { inst: any; reload: () => void }) {
                       key: "a",
                       label: "Price",
                       align: "right",
-                      render: (r: any) => `${minor(r.unit_amount_minor, r.currency)} per seat, per ${r.interval}`,
+                      render: (r) => `${minor(r.unit_amount_minor, r.currency)} per seat, per ${r.interval}`,
                     },
-                    { key: "s", label: "Status", render: (r: any) => <Status value={r.status} /> },
+                    { key: "s", label: "Status", render: (r) => <Status value={r.status} /> },
                     {
                       key: "p",
                       label: "Term",
-                      render: (r: any) => `${date(r.current_period_start)} to ${date(r.current_period_end)}`,
+                      render: (r) => `${date(r.current_period_start)} to ${date(r.current_period_end)}`,
                     },
                   ]}
                 />

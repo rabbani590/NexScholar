@@ -29,7 +29,9 @@ it("sends nothing to Claude until the reader turns it on and agrees", async () =
 
 it("asks the reader to approve figures that a suggestion changes", async () => {
   const approve = vi.fn();
-  render(<Figures changes={{ removed: ["41"], added: ["14"] }} approved={false} onChange={approve} />);
+  render(
+    <Figures changes={{ removed: ["41"], added: ["14"], reordered: false }} approved={false} onChange={approve} />,
+  );
   expect(screen.getByText("No longer there: 41")).toBeTruthy();
   expect(screen.getByText("New: 14")).toBeTruthy();
   await userEvent.click(screen.getByRole("checkbox"));
@@ -71,10 +73,19 @@ describe("ExportMenu", () => {
 });
 
 describe("JobStatus", () => {
+  const job = {
+    id: "1",
+    status: "running",
+    done: 2,
+    total: 6,
+    step: "Reading.",
+    cost_usd: 0.02,
+    max_cost_usd: 5,
+    error: null,
+  };
   it("looks again while work runs, and stops when it is done", () => {
     vi.useFakeTimers();
     const reload = vi.fn();
-    const job = { id: "1", status: "running", done: 2, total: 6, step: "Reading.", cost_usd: 0.02, max_cost_usd: 5 };
     const { rerender } = render(<JobStatus job={job} reload={reload} />);
     expect(screen.getByText(/2 of 6/)).toBeTruthy();
     act(() => void vi.advanceTimersByTime(5000));
@@ -86,7 +97,10 @@ describe("JobStatus", () => {
 
   it("gives the reason when work fails", () => {
     render(
-      <JobStatus job={{ status: "failed", error: { message: "The cost limit was reached." } }} reload={() => {}} />,
+      <JobStatus
+        job={{ ...job, status: "failed", error: { code: "cost", message: "The cost limit was reached." } }}
+        reload={() => {}}
+      />,
     );
     expect(screen.getByRole("alert").textContent).toContain("The cost limit was reached.");
   });

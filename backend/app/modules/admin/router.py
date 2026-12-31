@@ -3,7 +3,7 @@ Administrators see accounts, money and totals. They get no route to research con
 
 import uuid
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Response
 from pydantic import AwareDatetime
@@ -63,6 +63,7 @@ from app.modules.billing.models import BudgetOverride, Payment, Plan, Refund, Su
 from app.modules.institutions import service as institutions
 from app.modules.institutions.models import Institution
 from app.modules.institutions.schemas import InstitutionIn, InstitutionOut, InvitedOut, MemberOut
+from app.modules.institutions.schemas import ReportOut as InstitutionReport
 from app.modules.registry import load
 from app.ratelimit import hit
 from app.security import audit
@@ -486,8 +487,8 @@ async def invite_institution_admin(
     return InvitedOut(**MemberOut.model_validate(member).model_dump(), email_queued=queued)
 
 
-@router.get("/institutions/{institution_id}/report")
-async def institution_report(institution_id: uuid.UUID, session: SessionDep) -> dict[str, Any]:
+@router.get("/institutions/{institution_id}/report", response_model=InstitutionReport)
+async def institution_report(institution_id: uuid.UUID, session: SessionDep):
     if await session.get(Institution, institution_id) is None:
         raise NotFound("Institution")
     return await institutions.report(session, institution_id)

@@ -1,9 +1,9 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @next/next/no-img-element */
+/* eslint-disable @next/next/no-img-element */
 "use client";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChartScatter, Download, FileUp, Trash2 } from "lucide-react";
-import { api, items, qs, useAction, useApi } from "@/components/app/client";
+import { type AnswerOf, api, type BodyOf, items, qs, useAction, useApi } from "@/components/app/client";
 import {
   Badge,
   Button,
@@ -30,22 +30,29 @@ import { Result } from "@/components/app/result";
 import { useProjects } from "@/components/app/session";
 import { dateTime, label } from "@/components/app/format";
 
-type Param = {
-  name: string;
-  kind: "column" | "columns" | "select" | "boolean" | "integer" | "number" | "text" | "integers" | "numbers" | "value";
-  required: boolean;
-  label: string;
-  numeric?: boolean;
-  min?: number;
-  max?: number;
-  options?: string[];
-  default?: any;
-  help?: string;
-  length?: number;
+type Param = AnswerOf<"/statistics/tests">["items"][number]["params"][number];
+type Value = string | number | boolean | string[] | undefined;
+type Col = { column: string; kind: string; missing: number; unique: number; mean?: number; sd?: number };
+/** What the engine reads in a dataset. */
+type Profile = {
+  columns: Col[];
+  provenance?: { rows: number };
+  complete_rows: number;
+  duplicate_rows: number;
+  privacy_flags?: object[];
 };
-type Col = { column: string; kind: string };
 
-function ParamInput({ p, cols, value, onChange }: { p: Param; cols: Col[]; value: any; onChange: (v: any) => void }) {
+function ParamInput({
+  p,
+  cols,
+  value,
+  onChange,
+}: {
+  p: Param;
+  cols: Col[];
+  value: Value;
+  onChange: (v: Value) => void;
+}) {
   const fit = p.numeric ? cols.filter((c) => ["numeric", "binary"].includes(c.kind)) : cols;
   if (p.kind === "boolean")
     return (
@@ -57,13 +64,13 @@ function ParamInput({ p, cols, value, onChange }: { p: Param; cols: Col[]; value
               {p.help && <span className="block text-xs text-muted-foreground">{p.help}</span>}
             </>
           }
-          checked={value ?? p.default ?? false}
+          checked={!!(value ?? p.default)}
           onChange={(e) => onChange(e.target.checked)}
         />
       </div>
     );
   if (p.kind === "columns") {
-    const v: string[] = value ?? [];
+    const v = Array.isArray(value) ? value : [];
     return (
       <fieldset className="sm:col-span-2">
         <legend className="mb-1.5 text-sm font-medium">
@@ -94,33 +101,33 @@ function ParamInput({ p, cols, value, onChange }: { p: Param; cols: Col[]; value
   const name = p.required ? p.label : `${p.label} (optional)`,
     req = p.required;
   return (
-    <Field label={name} hint={p.help} className={p.kind === "text" ? "sm:col-span-2" : undefined}>
+    <Field label={name} hint={p.help ?? undefined} className={p.kind === "text" ? "sm:col-span-2" : undefined}>
       {p.kind === "column" ? (
         <Select
           required={req}
           placeholder={req ? "Choose a column" : "None"}
           options={fit.map((c) => c.column)}
-          value={value ?? ""}
+          value={String(value ?? "")}
           onChange={(e) => onChange(e.target.value)}
         />
       ) : p.kind === "select" ? (
         <Select
           required={req}
-          placeholder={p.default === undefined ? "Choose" : undefined}
+          placeholder={p.default == null ? "Choose" : undefined}
           options={p.options ?? []}
-          value={value ?? p.default ?? ""}
+          value={String(value ?? p.default ?? "")}
           onChange={(e) => onChange(e.target.value)}
         />
       ) : p.kind === "text" ? (
-        <Textarea required={req} rows={4} value={value ?? ""} onChange={(e) => onChange(e.target.value)} />
+        <Textarea required={req} rows={4} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} />
       ) : (
         <Input
           required={req}
           type={p.kind === "integer" || p.kind === "number" ? "number" : "text"}
           step={p.kind === "integer" ? 1 : "any"}
-          max={p.max}
+          max={p.max ?? undefined}
           placeholder={p.kind === "integers" || p.kind === "numbers" ? "Separate with commas" : undefined}
-          value={value ?? p.default ?? ""}
+          value={String(value ?? p.default ?? "")}
           onChange={(e) => onChange(e.target.value)}
         />
       )}
@@ -129,8 +136,8 @@ function ParamInput({ p, cols, value, onChange }: { p: Param; cols: Col[]; value
 }
 
 /** Only values the person set are sent, so the server's own defaults stay in force. */
-function pack(params: Param[], v: Record<string, any>) {
-  const out: Record<string, any> = {};
+function pack(params: Param[], v: Record<string, Value>) {
+  const out: Record<string, Value | number[]> = {};
   for (const p of params) {
     const x = v[p.name];
     if (x === undefined || x === "" || (Array.isArray(x) && !x.length)) continue;
@@ -153,7 +160,7 @@ const STATE: Record<string, { text: string; tone: "good" | "warn" | "neutral" }>
   not_testable: { text: "Could not be tested", tone: "neutral" },
 };
 
-function RunView({ r }: { r: any }) {
+function RunView({ r }: { r: AnswerOf<`/statistics/runs/${string}`> }) {
   const o = r.output,
     rep = o.reproducibility ?? {};
   const [lang, setLang] = useState("python");
@@ -161,7 +168,7 @@ function RunView({ r }: { r: any }) {
     const d = await api.post("/reports", { title: r.title, run_ids: [r.id], project_id: r.project_id });
     await api.download(`/reports/${d.id}/download?format=${format}`, `${r.title}.${format}`);
   });
-  const code = Object.entries<string>(rep.code ?? {}).filter(([k, v]) => k !== "note" && v);
+  const code = Object.entries(rep.code).flatMap(([k, v]) => (k !== "note" && v ? [[k, v] as const] : []));
   return (
     <div className="space-y-6">
       <Card
@@ -198,17 +205,17 @@ function RunView({ r }: { r: any }) {
           ))}
         </ul>
       </Card>
-      {o.tables.map((t: any, i: number) => (
+      {o.tables.map((t, i) => (
         <Card key={i} title={t.caption}>
           <div className="overflow-hidden rounded-lg border border-border">
             <Table
               caption={t.caption}
-              rows={t.rows.map((x: any[]) => Object.fromEntries(x.map((v, j) => [String(j), v])))}
+              rows={t.rows.map((x) => Object.fromEntries(x.map((v, j) => [String(j), v])))}
               rowKey={(_, j) => String(j)}
               columns={t.columns.map((c: string, j: number) => ({
                 key: String(j),
                 label: c,
-                render: (x: any) => show(x[String(j)]),
+                render: (x: Record<string, unknown>) => show(x[String(j)]),
               }))}
             />
           </div>
@@ -221,7 +228,7 @@ function RunView({ r }: { r: any }) {
       ))}
       {!!r.figures.length && (
         <div className={`grid gap-6 ${r.figures.length > 1 ? "xl:grid-cols-2" : ""}`}>
-          {r.figures.map((f: any, i: number) => (
+          {r.figures.map((f, i) => (
             <Card
               key={f.png}
               title={`Figure ${i + 1}`}
@@ -239,16 +246,16 @@ function RunView({ r }: { r: any }) {
           ))}
         </div>
       )}
-      {(o.chart_problems ?? []).map((x: any, i: number) => (
+      {(o.chart_problems ?? []).map((x, i) => (
         <Notice key={i} tone="warn">
-          {typeof x === "string" ? x : x.message}
+          {x}
         </Notice>
       ))}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Assumptions">
           {o.assumptions.length ? (
             <ul className="-my-3 divide-y divide-border">
-              {o.assumptions.map((a: any, i: number) => {
+              {o.assumptions.map((a, i) => {
                 const s = STATE[a.state] ?? { text: label(a.state), tone: "neutral" as const };
                 return (
                   <li key={i} className="py-3 text-sm">
@@ -260,11 +267,12 @@ function RunView({ r }: { r: any }) {
                     {a.values && (
                       <p className="mt-1 text-muted-foreground tabular-nums">
                         {Object.entries(a.values)
+                          .filter(([k, v]) => k !== "note" && v !== null)
                           .map(([k, v]) => `${k} = ${typeof v === "number" ? Number(v.toPrecision(3)) : v}`)
                           .join(", ")}
                       </p>
                     )}
-                    {a.note && <p className="mt-1 text-muted-foreground">{a.note}</p>}
+                    {!!a.values.note && <p className="mt-1 text-muted-foreground">{String(a.values.note)}</p>}
                   </li>
                 );
               })}
@@ -320,17 +328,20 @@ function NewRun({ onDone }: { onDone: (id: string) => void }) {
   const [family, setFamily] = useState("descriptive"),
     [test, setTest] = useState("descriptives"),
     [doc, setDoc] = useState(""),
-    [v, setV] = useState<Record<string, any>>({});
+    [v, setV] = useState<Record<string, Value>>({});
   const [alpha, setAlpha] = useState("0.05"),
     [project, setProject] = useState(""),
-    [profile, setProfile] = useState<any>(null),
+    [profile, setProfile] = useState<Profile | null>(null),
     file = useRef<HTMLInputElement>(null);
   const t = items(tests.data).find((x) => x.id === test);
   const data = items(docs.data).filter((d) => [".csv", ".xlsx"].includes(d.ext));
   const read = useAction(async (id: string) => {
     setProfile(null);
     setV({});
-    if (id) setProfile((await api.post(`/documents/${id}/analyse`, { kind: "dataset" })).result.profile);
+    if (id)
+      setProfile(
+        (await api.post(`/documents/${id}/analyse`, { kind: "dataset" })).result.profile as unknown as Profile,
+      );
   });
   const choose = (id: string) => {
     setDoc(id);
@@ -350,6 +361,7 @@ function NewRun({ onDone }: { onDone: (id: string) => void }) {
     else throw new Error(d.error?.message ?? "The file is still being read. Choose it from the list in a moment.");
   });
   const run = useAction(async () => {
+    if (!t) return;
     const r = await api.post("/statistics/run", {
       test,
       params: pack(t.params, v),
@@ -460,7 +472,7 @@ function NewRun({ onDone }: { onDone: (id: string) => void }) {
                     value={family}
                     onChange={(e) => {
                       setFamily(e.target.value);
-                      pick(items(d).find((x) => x.family === e.target.value)?.id);
+                      pick(items(d).find((x) => x.family === e.target.value)?.id ?? test);
                     }}
                   />
                 </Field>
@@ -483,7 +495,7 @@ function NewRun({ onDone }: { onDone: (id: string) => void }) {
                 </p>
               ) : (
                 <div className="grid gap-4 sm:grid-cols-2">
-                  {t?.params.map((p: Param) => (
+                  {t?.params.map((p) => (
                     <ParamInput
                       key={test + p.name}
                       p={p}
@@ -656,13 +668,13 @@ const DESIGNS: { id: string; label: string; fields: { name: string; label: strin
 function Power() {
   const [id, setId] = useState("t_independent"),
     [v, setV] = useState<Record<string, string>>({}),
-    [out, setOut] = useState<any>(null);
+    [out, setOut] = useState<AnswerOf<"/statistics/power", "post"> | null>(null);
   const d = DESIGNS.find((x) => x.id === id)!;
   const fields = [...d.fields, F.alpha, ...(id === "survey_proportion" ? [] : [F.power])];
   const run = useAction(async () =>
     setOut(
       await api.post("/statistics/power", {
-        design: id,
+        design: id as BodyOf<"/statistics/power", "post">["design"],
         options: Object.fromEntries(fields.map((f) => [f.name, Number(v[f.name] ?? f.value)])),
       }),
     ),

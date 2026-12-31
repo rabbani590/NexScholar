@@ -5,7 +5,7 @@ import { label } from "./format";
 
 export function Invitations({ onChange }: { onChange?: () => void }) {
   const q = useApi("/institutions/invitations");
-  const act = useAction(async (id: string, a: string) => {
+  const act = useAction(async (id: string, a: "accept" | "decline") => {
     await api.post(`/institutions/invitations/${id}/${a}`);
     q.reload();
     onChange?.();

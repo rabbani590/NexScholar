@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, or_, select
 
 from app import email
+from app.answers import Listed, says
 from app.config import settings
 from app.crud import apply_changes, paged
 from app.deps import CurrentUser, PageDep, SessionDep, access_to, get_project_for, is_member, note_activity
@@ -24,6 +25,7 @@ from app.modules.thesis.models import Chapter, ChapterVersion
 from app.ratelimit import rate_limit
 from app.security import audit
 
+from . import answers
 from .models import Discussion, DiscussionPost, SharedFile, SharedFileVersion
 
 router = APIRouter(tags=["research collaboration"])
@@ -87,6 +89,14 @@ class PostOut(Out):
     edited_at: datetime | None
 
 
+class DiscussionRow(DiscussionOut):
+    posts: int
+
+
+class DiscussionDetail(DiscussionOut):
+    items: list[PostOut]
+
+
 class FileIn(BaseModel):
     document_id: uuid.UUID
     name: str | None = Field(None, min_length=1, max_length=300)
@@ -102,7 +112,7 @@ class VersionIn(BaseModel):
 # --- members
 
 
-@router.get("/team/invitations")
+@router.get("/team/invitations", responses=says(Listed[answers.InvitationRow]))
 async def my_invitations(user: CurrentUser, session: SessionDep):
     rows = (await session.execute(
         select(ProjectMember, Project.title, User.name).join(Project, Project.id == ProjectMember.project_id).join(User, User.id == Project.owner_id)
@@ -136,7 +146,7 @@ async def decline(member_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     await _answer(member_id, "declined", user, session)
 
 
-@router.get("/team/projects")
+@router.get("/team/projects", responses=says(Listed[answers.TeamProject]))
 async def shared_projects(user: CurrentUser, session: SessionDep, page: PageDep):
     """Projects of others that this person works on, and own projects that others work on."""
     team = select(ProjectMember.project_id).where(ProjectMember.status == "active")
@@ -150,7 +160,7 @@ async def shared_projects(user: CurrentUser, session: SessionDep, page: PageDep)
                        "members": counts.get(p.id, 0) + 1, "access": await access_to(user, p, session)} for p in found["items"]], "total": found["total"]}
 
 
-@router.get("/projects/{project_id}/team")
+@router.get("/projects/{project_id}/team", responses=says(answers.Team))
 async def list_members(project_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     project = await get_project_for(user, project_id, session)
     access = await access_to(user, project, session)
@@ -165,7 +175,7 @@ async def list_members(project_id: uuid.UUID, user: CurrentUser, session: Sessio
             "items": items, "total": len(items)}
 
 
-@router.post("/projects/{project_id}/team", status_code=201, dependencies=[Depends(rate_limit("invite", 20, 3600))])
+@router.post("/projects/{project_id}/team", status_code=201, dependencies=[Depends(rate_limit("invite", 20, 3600))], responses=says(answers.Invited, 201))
 async def invite(project_id: uuid.UUID, body: MemberIn, user: Allowed, session: SessionDep, tasks: BackgroundTasks):
     project = await get_project_for(user, project_id, session, write=True)
     if body.email == user.email:
@@ -238,7 +248,7 @@ async def _discussion(user, project_id, discussion_id, session):
     return project, d
 
 
-@router.get("/projects/{project_id}/discussions")
+@router.get("/projects/{project_id}/discussions", responses=says(Listed[DiscussionRow]))
 async def list_discussions(project_id: uuid.UUID, user: CurrentUser, session: SessionDep, page: PageDep):
     _, q = await _talks(user, project_id, session)
     found = await paged(session, q.order_by(Discussion.last_post_at.desc(), Discussion.id), page)
@@ -247,7 +257,7 @@ async def list_discussions(project_id: uuid.UUID, user: CurrentUser, session: Se
     return {"items": [{**DiscussionOut.model_validate(d).model_dump(), "posts": counts.get(d.id, 0)} for d in found["items"]], "total": found["total"]}
 
 
-@router.post("/projects/{project_id}/discussions", status_code=201)
+@router.post("/projects/{project_id}/discussions", status_code=201, responses=says(DiscussionDetail, 201))
 async def open_discussion(project_id: uuid.UUID, body: DiscussionIn, user: CurrentUser, session: SessionDep):
     project = await get_project_for(user, project_id, session)
     supervisor = await access_to(user, project, session) in ("supervisor", "co_supervisor")
@@ -261,7 +271,7 @@ async def open_discussion(project_id: uuid.UUID, body: DiscussionIn, user: Curre
     return await read_discussion(project.id, d.id, user, session)
 
 
-@router.get("/projects/{project_id}/discussions/{discussion_id}")
+@router.get("/projects/{project_id}/discussions/{discussion_id}", responses=says(DiscussionDetail))
 async def read_discussion(project_id: uuid.UUID, discussion_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     _, d = await _discussion(user, project_id, discussion_id, session)
     posts = await session.scalars(select(DiscussionPost).where(DiscussionPost.discussion_id == d.id).order_by(DiscussionPost.created_at, DiscussionPost.id).limit(500))
@@ -351,14 +361,14 @@ async def _files(session, files: list[SharedFile]) -> list[dict]:
     return [{"id": f.id, "name": f.name, "description": f.description, "versions": versions.get(f.id, [])} for f in files]
 
 
-@router.get("/projects/{project_id}/library")
+@router.get("/projects/{project_id}/library", responses=says(Listed[answers.SharedFileOut]))
 async def list_files(project_id: uuid.UUID, user: CurrentUser, session: SessionDep, page: PageDep):
     project = await get_project_for(user, project_id, session)
     found = await paged(session, select(SharedFile).where(SharedFile.project_id == project.id).order_by(SharedFile.name), page)
     return {"items": await _files(session, found["items"]), "total": found["total"]}
 
 
-@router.post("/projects/{project_id}/library", status_code=201)
+@router.post("/projects/{project_id}/library", status_code=201, responses=says(answers.SharedFileOut, 201))
 async def share_file(project_id: uuid.UUID, body: FileIn, user: Allowed, session: SessionDep):
     project = await get_project_for(user, project_id, session, write="team")
     name = (body.name or (await get_document(session, user, body.document_id)).filename)[:300]
@@ -379,7 +389,7 @@ async def _file(session, project_id, file_id) -> SharedFile:
     return f
 
 
-@router.post("/projects/{project_id}/library/{file_id}/versions", status_code=201)
+@router.post("/projects/{project_id}/library/{file_id}/versions", status_code=201, responses=says(answers.SharedFileOut, 201))
 async def add_version(project_id: uuid.UUID, file_id: uuid.UUID, body: VersionIn, user: Allowed, session: SessionDep):
     project = await get_project_for(user, project_id, session, write="team")
     f = await _file(session, project.id, file_id)
@@ -401,7 +411,7 @@ async def unshare_file(project_id: uuid.UUID, file_id: uuid.UUID, user: CurrentU
 # --- history and contributions
 
 
-@router.get("/projects/{project_id}/activity")
+@router.get("/projects/{project_id}/activity", responses=says(Listed[answers.ActivityRow]))
 async def activity(project_id: uuid.UUID, user: CurrentUser, session: SessionDep, page: PageDep, kind: str | None = None):
     """What happened, newest first. The owner also sees who looked at the project."""
     project = await get_project_for(user, project_id, session)
@@ -415,7 +425,7 @@ async def activity(project_id: uuid.UUID, user: CurrentUser, session: SessionDep
             "total": found["total"]}
 
 
-@router.get("/projects/{project_id}/contributions")
+@router.get("/projects/{project_id}/contributions", responses=says(Listed[answers.Contribution]))
 async def contributions(project_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     """Counts from the records. They say how much was recorded, not how much a person contributed to the ideas."""
     project = await get_project_for(user, project_id, session)

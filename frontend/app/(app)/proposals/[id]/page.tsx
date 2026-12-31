@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
+import type { Shape } from "@/lib/routes";
 import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check as Tick, Database, Eye, History, Pencil, Plus, Sparkles, Trash2, X } from "lucide-react";
@@ -53,14 +53,14 @@ function Section({
   reload,
   onDirty,
 }: {
-  p: any;
-  s: any;
+  p: Shape<"ProposalDetail">;
+  s: Shape<"SectionOut">;
   edits: boolean;
   owner: boolean;
   reload: () => void;
   onDirty: (d: boolean) => void;
 }) {
-  const base = `/proposals/${p.id}/sections/${s.key}`,
+  const base = `/proposals/${p.id}/sections/${s.key}` as const,
     [text, setText] = useState<string>(s.content),
     [rev, setRev] = useState<number>(s.revision),
     [preview, setPreview] = useState(!edits);
@@ -78,7 +78,7 @@ function Section({
     addEventListener("beforeunload", f);
     return () => removeEventListener("beforeunload", f);
   }, [dirty, onDirty]);
-  const take = (x: any) => {
+  const take = (x: Shape<"SectionOut">) => {
     setText(x.content);
     setRev(x.revision);
     reload();
@@ -226,7 +226,7 @@ function Section({
           {!!g.citation_check.missing_from_list.length && (
             <div className="mt-4">
               <Notice tone="warn" title="These works are not in your references">
-                {g.citation_check.missing_from_list.map((x: any) => x.citation).join("; ")}
+                {g.citation_check.missing_from_list.map((x) => x.citation).join("; ")}
               </Notice>
             </div>
           )}
@@ -250,11 +250,11 @@ function Section({
           </div>
         </section>
       )}
-      {s.evidence.some((e: any) => e.passages) && (
+      {s.evidence.some((e) => e.passages) && (
         <div className="mt-6 space-y-4 border-t border-border pt-5">
           {s.evidence
-            .filter((e: any) => e.passages)
-            .map((e: any) => (
+            .filter((e) => e.passages)
+            .map((e) => (
               <Passages key={e.id} title={`Evidence for: ${e.title}`} rows={e.passages} />
             ))}
         </div>
@@ -319,8 +319,8 @@ function Section({
 }
 
 const ROW = { item: "", category: "", quantity: "1", unit_cost: "0", reason: "" };
-function Budget({ p, edits, reload }: { p: any; edits: boolean; reload: () => void }) {
-  const [rows, setRows] = useState<any[]>(p.budget),
+function Budget({ p, edits, reload }: { p: Shape<"ProposalDetail">; edits: boolean; reload: () => void }) {
+  const [rows, setRows] = useState<Shape<"BudgetLine">[]>(p.budget),
     [currency, setCurrency] = useState<string>(p.currency);
   const save = useAction(async () => {
     await api.patch(`/proposals/${p.id}`, { budget: rows, currency });
@@ -423,7 +423,7 @@ function Budget({ p, edits, reload }: { p: any; edits: boolean; reload: () => vo
   );
 }
 
-function Versions({ p, edits, done }: { p: any; edits: boolean; done: () => void }) {
+function Versions({ p, edits, done }: { p: Shape<"ProposalDetail">; edits: boolean; done: () => void }) {
   const q = useApi(`/proposals/${p.id}/versions?limit=50`),
     [note, setNote] = useState(""),
     keep = useAction(async () => {
@@ -512,10 +512,10 @@ export default function Proposal({ params }: { params: Promise<{ id: string }> }
       {(p) => {
         const owner = p.access === "owner",
           edits = owner || p.access === "editor",
-          s = p.sections.find((x: any) => x.key === key),
-          shown = p.sections.filter((x: any) => all || x.included || x.key === key),
-          here = p.check.problems.filter((x: any) => x.section === key),
-          count = (k: string) => p.check.problems.filter((x: any) => x.section === k && x.level !== "low").length;
+          s = p.sections.find((x) => x.key === key) ?? p.sections[0],
+          shown = p.sections.filter((x) => all || x.included || x.key === key),
+          here = p.check.problems.filter((x) => x.section === key),
+          count = (k: string) => p.check.problems.filter((x) => x.section === k && x.level !== "low").length;
         return (
           <>
             <PageHeader
@@ -555,7 +555,7 @@ export default function Proposal({ params }: { params: Promise<{ id: string }> }
                     <Select
                       aria-label="Section"
                       className="lg:hidden"
-                      options={shown.map((x: any) => ({
+                      options={shown.map((x) => ({
                         value: x.key,
                         label: `${x.title}${count(x.key) ? ` (${count(x.key)} open)` : ""}`,
                       }))}
@@ -563,7 +563,7 @@ export default function Proposal({ params }: { params: Promise<{ id: string }> }
                       onChange={(e) => go(e.target.value)}
                     />
                     <ul className="-mx-2 hidden lg:block">
-                      {shown.map((x: any) => (
+                      {shown.map((x) => (
                         <li key={x.key}>
                           <button
                             type="button"
@@ -604,9 +604,9 @@ export default function Proposal({ params }: { params: Promise<{ id: string }> }
                   </Notice>
                 )}
                 {!!here.length && (
-                  <Notice tone={here.some((x: any) => x.level === "high") ? "warn" : "info"} title="To do here">
+                  <Notice tone={here.some((x) => x.level === "high") ? "warn" : "info"} title="To do here">
                     <ul className="list-disc pl-5">
-                      {here.map((x: any) => (
+                      {here.map((x) => (
                         <li key={x.text}>{x.text}</li>
                       ))}
                     </ul>

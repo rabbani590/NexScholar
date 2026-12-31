@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
+import type { Shape } from "@/lib/routes";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { BellPlus, BellRing, BookmarkPlus, CheckCheck, RefreshCw, Trash2 } from "lucide-react";
@@ -36,7 +36,8 @@ const KINDS = [
   { value: "paper", label: "One paper" },
   { value: "references", label: "References and saved papers" },
 ];
-const WANTS: Record<string, { key: string; label: string }[]> = {
+type Want = Shape<"WatchOut">["wants"][number];
+const WANTS: Record<string, { key: Want; label: string }[]> = {
   topic: [
     { key: "paper", label: "New papers" },
     { key: "dataset", label: "New datasets" },
@@ -54,7 +55,7 @@ const OFTEN = [
   { value: "monthly", label: "Every month" },
 ];
 
-function Wants({ kind, value, onChange }: { kind: string; value: string[]; onChange: (v: string[]) => void }) {
+function Wants({ kind, value, onChange }: { kind: string; value: Want[]; onChange: (v: Want[]) => void }) {
   return (
     <fieldset className="space-y-2">
       <legend className="mb-1.5 text-sm font-medium">Tell me about</legend>
@@ -85,6 +86,8 @@ function NewWatch({ topic, project, done }: { topic: string; project: string; do
   const save = useAction(async () => {
     await api.post("/alerts/watches", {
       ...f,
+      kind: f.kind as Shape<"WatchIn">["kind"],
+      frequency: f.frequency as Shape<"WatchIn">["frequency"],
       doi: f.kind === "paper" ? f.doi : null,
       query: f.kind === "topic" ? f.query : "",
       project_id: f.project_id || null,
@@ -152,7 +155,7 @@ function NewWatch({ topic, project, done }: { topic: string; project: string; do
   );
 }
 
-function News({ a, name, reload }: { a: any; name: string; reload: () => void }) {
+function News({ a, name, reload }: { a: Shape<"AlertOut">; name: string; reload: () => void }) {
   const projects = useProjects(),
     [open, setOpen] = useState(false),
     [project, setProject] = useState(""),
@@ -162,9 +165,9 @@ function News({ a, name, reload }: { a: any; name: string; reload: () => void })
     reload();
   });
   const save = useAction(async () => {
-    const r: any = await api.post("/literature/papers", {
+    const r = await api.post("/literature/papers", {
       project_id: project || null,
-      papers: [{ ...a.paper, retrieved_at: a.retrieved_at }],
+      papers: [{ ...a.paper!, retrieved_at: a.retrieved_at } as Shape<"PaperIn">],
     });
     setSaved(r.total ? "Saved to your library." : "This paper is already in your library.");
     setOpen(false);
@@ -232,18 +235,16 @@ function News({ a, name, reload }: { a: any; name: string; reload: () => void })
   );
 }
 
-function covered(w: any): string {
+function covered(w: Shape<"WatchOut">): string {
   const s = w.state,
-    out = [];
-  for (const [k, t] of [
-    ["paper", "papers"],
-    ["dataset", "datasets"],
-    ["citation", "citing works"],
-  ])
-    if (s[`${k}_matches`] != null)
-      out.push(
-        `${num(s[`${k}_matches`])} ${t} matched${s[`${k}_matches`] > s[`${k}_shown`] ? `, the first ${s[`${k}_shown`]} were taken` : ""}`,
-      );
+    out: string[] = [];
+  for (const [t, all, taken] of [
+    ["papers", s.paper_matches, s.paper_shown],
+    ["datasets", s.dataset_matches, s.dataset_shown],
+    ["citing works", s.citation_matches, s.citation_shown],
+  ] as const)
+    if (all != null)
+      out.push(`${num(all)} ${t} matched${all > (taken ?? all) ? `, the first ${taken} were taken` : ""}`);
   if (s.dois != null)
     out.push(
       `${num(s.found)} of ${num(s.dois)} DOIs were found in the registries${s.left_out ? `, ${num(s.left_out)} were left out` : ""}`,
@@ -251,19 +252,19 @@ function covered(w: any): string {
   return out.join(". ");
 }
 
-function Watching({ w, reload }: { w: any; reload: () => void }) {
+function Watching({ w, reload }: { w: Shape<"WatchOut">; reload: () => void }) {
   const [open, setOpen] = useState(false),
     [f, setF] = useState({ name: w.name, wants: w.wants, frequency: w.frequency, email: w.email }),
     [note, setNote] = useState("");
   const look = useAction(async () => {
     try {
-      const r: any = await api.post(`/alerts/watches/${w.id}/check`);
+      const r = await api.post(`/alerts/watches/${w.id}/check`);
       setNote(r.new ? `${r.new} new.` : "Nothing new.");
     } finally {
       reload();
     }
   });
-  const save = useAction(async (body: any) => {
+  const save = useAction(async (body: Shape<"WatchPatch">) => {
     await api.patch(`/alerts/watches/${w.id}`, body);
     setOpen(false);
     reload();
@@ -328,7 +329,7 @@ function Watching({ w, reload }: { w: any; reload: () => void }) {
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            save.run(f);
+            save.run({ ...f, frequency: f.frequency as Shape<"WatchPatch">["frequency"] });
           }}
         >
           <Field label="Name">
@@ -370,7 +371,7 @@ export default function Alerts() {
     await api.post("/alerts/read", { all: true });
     q.reload();
   });
-  const d: any = q.data,
+  const d = q.data,
     watches = items(w.data);
   return (
     <>
@@ -413,7 +414,7 @@ export default function Alerts() {
                 setOffset(0);
               }}
             />
-            {d?.unread_total > 0 && (
+            {!!d?.unread_total && (
               <Button size="sm" variant="ghost" icon={CheckCheck} pending={all.pending} onClick={() => all.run()}>
                 Mark all as read
               </Button>
@@ -440,10 +441,10 @@ export default function Alerts() {
               </Empty>
             }
           >
-            {(x: any) => (
+            {(x) => (
               <>
                 <ul className="divide-y divide-border">
-                  {x.items.map((a: any) => (
+                  {x.items.map((a) => (
                     <News key={a.id} a={a} name={x.labels[a.kind] ?? label(a.kind)} reload={q.reload} />
                   ))}
                 </ul>
@@ -454,15 +455,15 @@ export default function Alerts() {
         </Card>
       ) : (
         <Card>
-          {w.data && !(w.data as any).email_ready && watches.some((x) => x.email) && (
+          {w.data && !w.data.email_ready && watches.some((x) => x.email) && (
             <Notice tone="warn">Email is not set up on this server, so news only appears here.</Notice>
           )}
           <Load q={w} empty={<Empty icon={BellRing} title="You watch nothing yet" />}>
-            {(x: any) => (
+            {(x) => (
               <>
                 <ul className="divide-y divide-border">
-                  {x.items.map((y: any) => (
-                    <Watching key={y.id + y.updated_at} w={y} reload={both} />
+                  {x.items.map((y) => (
+                    <Watching key={y.id} w={y} reload={both} />
                   ))}
                 </ul>
                 <p className="mt-3 text-sm text-muted-foreground">

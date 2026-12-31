@@ -1,17 +1,19 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { useState } from "react";
-import { api, items, useAction, useApi } from "@/components/app/client";
+import { type AnswerOf, api, items, useAction, useApi } from "@/components/app/client";
 import { Badge, Button, Card, Check, Field, Input, Load, Modal, Table } from "@/components/app/kit";
 import { label, num } from "@/components/app/format";
 import { Form } from "./shared";
 
+type Feature = AnswerOf<"/admin/features">["items"][number];
+
 export function Features() {
   const q = useApi("/admin/features"),
     plans = useApi("/admin/plans");
-  const [f, setF] = useState<any>(null),
+  const [f, setF] = useState<(Omit<Feature, "plans"> & { limit: string; some: boolean; plans: string[] }) | null>(null),
     codes = items(plans.data).map((p) => p.code as string);
   const save = useAction(async () => {
+    if (!f) return;
     await api.put(`/admin/features/${f.id}`, {
       enabled: f.enabled,
       monthly_limit: f.limit === "" ? null : Number(f.limit),
@@ -20,7 +22,7 @@ export function Features() {
     setF(null);
     q.reload();
   });
-  const open = (x: any) => {
+  const open = (x: Feature) => {
     save.setError(null);
     setF({
       ...x,

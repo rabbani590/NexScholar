@@ -1,8 +1,7 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { useState } from "react";
 import { KeyRound } from "lucide-react";
-import { api, items, useAction, useApi } from "./client";
+import { type AnswerOf, api, items, useAction, useApi } from "./client";
 import { Badge, Button, Card, Confirm, ErrorNote, Field, Input, Load, Notice } from "./kit";
 import { dateTime } from "./format";
 
@@ -22,15 +21,15 @@ export function Integrations() {
   );
 }
 
-function Provider({ first }: { first: any }) {
+function Provider({ first }: { first: AnswerOf<"/admin/integrations">["items"][number] }) {
   const [x, setX] = useState(first),
     [secret, setSecret] = useState(""),
     [saved, setSaved] = useState(false);
-  const path = `/admin/integrations/${x.provider}`;
+  const path = `/admin/integrations/${x.provider}` as const;
   const test = useAction(async () => {
     setSaved(false);
     const t = await api.post(`${path}/test`);
-    setX((o: any) => ({ ...o, last_test: t }));
+    setX((o) => ({ ...o, last_test: t }));
   });
   const save = useAction(async () => {
     setSaved(false);

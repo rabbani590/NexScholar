@@ -8,6 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 
+from app.answers import says
 from app.deps import CurrentUser, PageDep, SessionDep, get_project_for
 from app.errors import AppError, NotFound
 from app.models import Project, User
@@ -22,7 +23,7 @@ from app.modules.skills import catalog
 from app.modules.thesis.models import Chapter
 from app.ratelimit import rate_limit
 
-from . import service
+from . import answers, service
 from .models import VivaQuestion, VivaSession
 from .work import FEEDBACK, JUDGE, judge_request
 
@@ -77,7 +78,7 @@ async def _viva(session, user, viva_id) -> tuple[VivaSession, Project]:
     return v, project
 
 
-@router.get("/viva-sessions")
+@router.get("/viva-sessions", responses=says(answers.VivaList))
 async def list_sessions(user: CurrentUser, session: SessionDep, page: PageDep, project_id: uuid.UUID | None = None):
     n = select(func.count()).where(VivaQuestion.session_id == VivaSession.id)
     q = select(VivaSession, Project.title, n.scalar_subquery(), n.where(VivaQuestion.feedback.is_not(None)).scalar_subquery(), func.count().over()).join(Project, Project.id == VivaSession.project_id).where(Project.owner_id == user.id)
@@ -88,7 +89,7 @@ async def list_sessions(user: CurrentUser, session: SessionDep, page: PageDep, p
             "modes": service.MODES, "disciplines": {k: d["name"] for k, d in catalog.disciplines().items()}}
 
 
-@router.post("/projects/{project_id}/viva-sessions", status_code=202, dependencies=[Depends(rate_limit("viva", 10, 60))])
+@router.post("/projects/{project_id}/viva-sessions", status_code=202, dependencies=[Depends(rate_limit("viva", 10, 60))], responses=says(answers.VivaStart, 202))
 async def start(project_id: uuid.UUID, body: VivaIn, user: Allowed, session: SessionDep, tasks: BackgroundTasks):
     project = await get_project_for(user, project_id, session, write=True)
     if body.discipline not in catalog.disciplines():
@@ -111,7 +112,7 @@ async def start(project_id: uuid.UUID, body: VivaIn, user: Allowed, session: Ses
     return {**_out(v), "job": job}
 
 
-@router.get("/viva-sessions/{viva_id}")
+@router.get("/viva-sessions/{viva_id}", responses=says(answers.VivaDetail))
 async def read(viva_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     v, project = await _viva(session, user, viva_id)
     rows = await service.questions_of(session, v.id)
@@ -120,7 +121,7 @@ async def read(viva_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     return {**_out(v), "project_title": project.title, "job": await jobs.latest(session, v.id, "viva.prepare"), "note": service.NOTE, "criteria": service.CRITERIA, "questions": items, "summary": service.summary(rows)}
 
 
-@router.post("/viva-sessions/{viva_id}/questions/{question_id}/answer", dependencies=[Depends(rate_limit("viva-answer", 20, 60))])
+@router.post("/viva-sessions/{viva_id}/questions/{question_id}/answer", dependencies=[Depends(rate_limit("viva-answer", 20, 60))], responses=says(answers.VivaDetail))
 async def answer(viva_id: uuid.UUID, question_id: uuid.UUID, body: AnswerIn, user: Allowed, session: SessionDep):
     """Save the answer, then get feedback. Answering again keeps the earlier attempt. The answer stays saved when Claude cannot be reached."""
     v, project = await _viva(session, user, viva_id)
@@ -153,7 +154,7 @@ class StatusIn(BaseModel):
     status: Literal["active", "finished"]
 
 
-@router.patch("/viva-sessions/{viva_id}")
+@router.patch("/viva-sessions/{viva_id}", responses=says(answers.VivaDetail))
 async def set_status(viva_id: uuid.UUID, body: StatusIn, user: CurrentUser, session: SessionDep):
     v, _ = await _viva(session, user, viva_id)
     if v.status == "preparing":
@@ -170,7 +171,7 @@ async def delete(viva_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     await session.commit()
 
 
-@router.get("/viva-sessions/{viva_id}/report", dependencies=[Depends(rate_limit("viva-report", 20, 60))])
+@router.get("/viva-sessions/{viva_id}/report", dependencies=[Depends(rate_limit("viva-report", 20, 60))], response_class=Response)
 async def report(viva_id: uuid.UUID, user: CurrentUser, session: SessionDep, format: Literal["docx", "pdf", "md"] = "docx"):
     v, project = await _viva(session, user, viva_id)
     rows = await service.questions_of(session, v.id)

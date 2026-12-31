@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
+import type { Shape } from "@/lib/routes";
 import { use, useState } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw, Trash2 } from "lucide-react";
@@ -22,7 +22,7 @@ import { AiOptions, ExportMenu, JobStatus, doiLink, isRunning, useAiChoice } fro
 import { Markdown } from "@/components/app/markdown";
 import { label, money, num } from "@/components/app/format";
 
-const took = (t: any) => {
+const took = (t: Shape<"app__modules__agents__answers__TaskOut">) => {
   if (!t.started_at) return "—";
   const s = Math.max(
     0,
@@ -42,7 +42,7 @@ const list = (title: string, xs?: string[]) =>
     </div>
   );
 
-function Task({ t }: { t: any }) {
+function Task({ t }: { t: Shape<"app__modules__agents__answers__TaskOut"> }) {
   const [open, setOpen] = useState(false),
     h = t.handoff;
   return (
@@ -92,7 +92,7 @@ function Task({ t }: { t: any }) {
               <p className="text-sm">{h.summary}</p>
               {!!h.claims.length && (
                 <ul className="space-y-2 text-sm">
-                  {h.claims.map((c: any, i: number) => (
+                  {h.claims.map((c, i) => (
                     <li key={i} className="border-l-2 border-border pl-3">
                       {c.quote}{" "}
                       <Badge tone={c.basis === "source" ? "good" : "warn"}>
@@ -114,7 +114,7 @@ function Task({ t }: { t: any }) {
             <div>
               <h3 className="text-sm font-semibold">References</h3>
               <ul className="mt-1 space-y-1 text-sm">
-                {t.citations.map((c: any) => (
+                {t.citations.map((c) => (
                   <li key={c.doi}>
                     {doiLink(c.doi)} <Status value={c.status} /> {c.title}
                   </li>
@@ -126,7 +126,7 @@ function Task({ t }: { t: any }) {
             <details className="text-sm">
               <summary className="cursor-pointer font-medium">Tools it used</summary>
               <ul className="mt-2 space-y-1">
-                {t.tools.map((x: any, i: number) => (
+                {t.tools.map((x, i) => (
                   <li key={i}>
                     {x.title}
                     {x.summary ? `: ${x.summary}` : ""} ({x.status})
@@ -156,10 +156,10 @@ export default function Run({ params }: { params: Promise<{ id: string }> }) {
   return (
     <Load page={{ href: "/team", label: "AI Research Team" }} q={q} rows={6}>
       {(r) => {
-        const count = (s: string) => r.tasks.filter((t: any) => t.status === s).length,
+        const count = (s: string) => r.tasks.filter((t) => t.status === s).length,
           busy = isRunning(r.job),
           view = tab || (r.report ? "report" : "tasks"),
-          unfinished = !busy && (!r.report || r.tasks.some((t: any) => t.status !== "done"));
+          unfinished = !busy && (!r.report || r.tasks.some((t) => t.status !== "done"));
         return (
           <>
             <PageHeader
@@ -244,7 +244,7 @@ export default function Run({ params }: { params: Promise<{ id: string }> }) {
               <Card flush>
                 {r.understanding && <p className="px-5 pb-4 text-sm">{r.understanding}</p>}
                 <ul className="divide-y divide-border border-t border-border">
-                  {r.tasks.map((t: any) => (
+                  {r.tasks.map((t) => (
                     <Task key={t.id} t={t} />
                   ))}
                 </ul>
@@ -253,7 +253,7 @@ export default function Run({ params }: { params: Promise<{ id: string }> }) {
               <Card>
                 {r.conflicts.length ? (
                   <ul className="space-y-6">
-                    {r.conflicts.map((c: any, i: number) => (
+                    {r.conflicts.map((c, i) => (
                       <li key={i}>
                         <p className="font-medium">{c.conflict}</p>
                         <div className="mt-2 grid gap-4 text-sm sm:grid-cols-2">

@@ -8,6 +8,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, select
 
+from app.answers import shown
 from app.crud import apply_changes, paged
 from app.deps import (
     CurrentUser,
@@ -23,6 +24,7 @@ from app.errors import AppError, NotFound
 from app.models import Project, ProjectSupervisor, User
 from app.modules.projects.models import Milestone
 from app.modules.projects.schemas import Listed, MilestoneOut, Out, ProjectOut
+from app.modules.supervisor.answers import Progress
 from app.modules.supervisor.models import ProgressReport, ProjectFeedback
 from app.modules.thesis import service as thesis
 from app.modules.thesis.models import Chapter, ChapterComment
@@ -39,16 +41,6 @@ class InvitationOut(BaseModel):
     student_name: str
     role: str
     created_at: datetime
-
-
-class Progress(BaseModel):
-    chapters_total: int
-    chapters_approved: int
-    chapters_in_review: int
-    word_count: int
-    milestones_total: int
-    milestones_done: int
-    milestones_overdue: int
 
 
 class SupervisedOut(ProjectOut):
@@ -322,7 +314,7 @@ class ReportOut(Out):
     problems: str
     next_steps: str
     questions: str
-    figures: dict | None
+    figures: shown(dict | None, Progress | None)
     status: str
     submitted_at: datetime | None
     response: str

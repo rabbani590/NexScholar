@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
+import type { Shape } from "@/lib/routes";
 import { use, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpenText, FileUp, Plus, Trash2 } from "lucide-react";
@@ -41,26 +41,27 @@ import { DocumentList } from "@/components/app/documents";
 import { Markdown } from "@/components/app/markdown";
 import { dateTime, label, num, personName } from "@/components/app/format";
 
-const VALUES = ["topics", "method", "population", "setting", "data", "theory", "application"];
-const QUOTES = ["objectives", "findings", "limitations", "future_work"];
-const origin = (p: any) =>
+const VALUES = ["topics", "method", "population", "setting", "data", "theory", "application"] as const;
+const QUOTES = ["objectives", "findings", "limitations", "future_work"] as const;
+type Quote = Shape<"Passage-Output"> & Partial<Shape<"CodedFinding">>;
+const origin = (p: Shape<"ProfileOut">) =>
   p.checked_by ? (
     <Badge tone="good">Checked by {p.checked_by}</Badge>
   ) : (
     <Badge tone="warn">{p.origin === "ai" ? "Read by AI, not checked" : "Pattern-based draft, not checked"}</Badge>
   );
 
-function Papers({ c, reload }: { c: any; reload: () => void }) {
+function Papers({ c, reload }: { c: Shape<"CollectionDetail">; reload: () => void }) {
   const [adding, setAdding] = useState(false),
     [picked, setPicked] = useState<string[]>([]),
     [saved, setSaved] = useState<string[]>([]),
-    [open, setOpen] = useState<any>(null),
+    [open, setOpen] = useState<Shape<"StudyOut"> | null>(null),
     [note, setNote] = useState(""),
     file = useRef<HTMLInputElement>(null);
   const library = useApi(
     adding ? `/literature/papers?limit=100${c.project_id ? `&project_id=${c.project_id}` : ""}` : null,
   );
-  const told = (r: any) => {
+  const told = (r: Shape<"Added">) => {
     setNote(`${num(r.added)} added${r.skipped?.length ? `, ${r.skipped.length} already there or not usable` : ""}.`);
     setAdding(false);
     setPicked([]);
@@ -123,7 +124,7 @@ function Papers({ c, reload }: { c: any; reload: () => void }) {
       >
         {c.papers.length ? (
           <ul className="divide-y divide-border border-t border-border">
-            {c.papers.map((p: any) => (
+            {c.papers.map((p) => (
               <li key={p.id} className="flex items-start gap-3 px-5 py-4">
                 <div className="min-w-0 flex-1">
                   <button
@@ -243,13 +244,13 @@ function Papers({ c, reload }: { c: any; reload: () => void }) {
   );
 }
 
-function Sheet({ c, p, done }: { c: any; p: any; done: () => void }) {
-  const d = p.profile ?? {};
+function Sheet({ c, p, done }: { c: Shape<"CollectionDetail">; p: Shape<"StudyOut">; done: () => void }) {
+  const d = p.profile;
   const [v, setV] = useState<Record<string, string>>(
-      Object.fromEntries(VALUES.map((k) => [k, (d[k] ?? []).join("; ")])),
+      Object.fromEntries(VALUES.map((k) => [k, (d?.[k] ?? []).join("; ")])),
     ),
-    [size, setSize] = useState(d.sample_size ?? ""),
-    [q, setQ] = useState<Record<string, any[]>>(Object.fromEntries(QUOTES.map((k) => [k, d[k] ?? []])));
+    [size, setSize] = useState(d?.sample_size ?? ""),
+    [q, setQ] = useState<Record<string, Quote[]>>(Object.fromEntries(QUOTES.map((k) => [k, d?.[k] ?? []])));
   const save = useAction(async () => {
     await api.patch(`/collections/${c.id}/items/${p.id}/profile`, {
       ...Object.fromEntries(VALUES.map((k) => [k, lines(v[k])])),
@@ -258,7 +259,7 @@ function Sheet({ c, p, done }: { c: any; p: any; done: () => void }) {
     });
     done();
   });
-  if (!p.profile) return <Notice>This paper was not read yet.</Notice>;
+  if (!d) return <Notice>This paper was not read yet.</Notice>;
   return (
     <form
       className="space-y-5"
@@ -359,14 +360,14 @@ function Compare({ id }: { id: string }) {
                 }
               >
                 <Bars
-                  data={(d.frequencies[by] ?? []).slice(0, 10).map((x: any) => ({ label: x.value, value: x.count }))}
+                  data={(d.frequencies[by] ?? []).slice(0, 10).map((x) => ({ label: x.value, value: x.count }))}
                   empty="Nothing recorded for this yet."
                 />
               </Card>
               <Card title="Years">
                 <Columns
                   label="Papers in each year"
-                  data={d.years.map((y: any) => ({ label: String(y.year), value: y.count }))}
+                  data={d.years.map((y) => ({ label: String(y.year), value: y.count }))}
                 />
               </Card>
             </div>
@@ -379,7 +380,7 @@ function Compare({ id }: { id: string }) {
             <Card title="Limitations that repeat">
               {d.repeated_limitations.length ? (
                 <ul className="space-y-6">
-                  {d.repeated_limitations.map((x: any, i: number) => (
+                  {d.repeated_limitations.map((x, i) => (
                     <li key={i} className="space-y-3">
                       <p className="font-medium">{x.statement}</p>
                       <Passages rows={x.passages} />
@@ -428,7 +429,7 @@ function Compare({ id }: { id: string }) {
   );
 }
 
-function Ask({ c }: { c: any }) {
+function Ask({ c }: { c: Shape<"CollectionDetail"> }) {
   const q = useApi(`/collections/${c.id}/answers?limit=20`),
     [text, setText] = useState(""),
     [ok, setOk] = useState(false);
@@ -492,7 +493,7 @@ function Ask({ c }: { c: any }) {
                     <div>
                       <h3 className="mb-1 text-sm font-semibold">Sources</h3>
                       <ul className="space-y-1 text-sm">
-                        {a.sources.map((s: any) => (
+                        {a.sources.map((s) => (
                           <li key={s.label}>
                             [{s.label}] {s.title}
                             {s.year ? ` (${s.year})` : ""}

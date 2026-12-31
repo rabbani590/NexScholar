@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import undefer
 from starlette.concurrency import run_in_threadpool
 
+from app.answers import says
 from app.crud import apply_changes, paged
 from app.deps import (
     CurrentUser,
@@ -37,6 +38,8 @@ from app.modules.thesis.models import (
 )
 from app.ratelimit import rate_limit
 from app.security import audit
+
+from . import answers
 
 router = APIRouter(tags=["thesis"])
 
@@ -365,7 +368,7 @@ async def reject_suggestion(chapter_id: uuid.UUID, suggestion_id: uuid.UUID, use
 
 # --- whole thesis ---
 
-@router.get("/projects/{project_id}/thesis/check")
+@router.get("/projects/{project_id}/thesis/check", responses=says(answers.ThesisCheck))
 async def check_thesis(project_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> dict:
     """The engine's consistency check: numbering, objectives, acronyms, sample sizes and citations."""
     project = await get_project_for(user, project_id, session)
@@ -421,6 +424,6 @@ async def export_thesis(project_id: uuid.UUID, user: CurrentUser, session: Sessi
                     headers={"Content-Disposition": f'attachment; filename="{name}.{format}"'})
 
 
-@router.get("/thesis/chapter-kinds")
+@router.get("/thesis/chapter-kinds", responses=says(list[answers.ChapterKind]))
 async def chapter_kinds() -> list[dict[str, str]]:
     return [{"kind": k, "title": t} for k, t in KINDS.items()]

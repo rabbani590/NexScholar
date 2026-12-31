@@ -1,8 +1,7 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { useState } from "react";
 import { MessagesSquare, Plus, Trash2 } from "lucide-react";
-import { api, items, useAction, useApi } from "./client";
+import { type AnswerOf, api, items, type Shape, useAction, useApi } from "./client";
 import {
   Badge,
   Button,
@@ -21,6 +20,14 @@ import {
 } from "./kit";
 import { Result } from "./result";
 import { date, label } from "./format";
+
+type Base = `/statistics/qualitative/${string}`;
+type View = AnswerOf<Base>;
+type Code = Shape<"CodeRow">;
+type Theme = Exclude<View["data"]["themes"], number | null | undefined>[number];
+type BookCall = React.ComponentProps<typeof Load<View>>["q"];
+/** The server gives a number in the overview and the rows in the view of their own. */
+const rowsOf = <T,>(x: number | T[] | null | undefined): T[] => (Array.isArray(x) ? x : []);
 
 export function Qualitative() {
   const q = useApi("/statistics/qualitative?limit=100");
@@ -114,7 +121,7 @@ export function Qualitative() {
 }
 
 function Workspace({ id, back }: { id: string; back: () => void }) {
-  const base = `/statistics/qualitative/${id}`;
+  const base = `/statistics/qualitative/${id}` as const;
   const [tab, setTab] = useState("code"),
     [tick, setTick] = useState(0),
     [doc, setDoc] = useState("");
@@ -123,14 +130,14 @@ function Workspace({ id, back }: { id: string; back: () => void }) {
     docs = useApi("/documents?limit=100&status=ready");
   const bump = () => setTick((t) => t + 1);
   const [pick, setPick] = useState(""),
-    [done, setDone] = useState<any>(null);
+    [done, setDone] = useState<AnswerOf<`${Base}/transcripts`, "post"> | null>(null);
   const add = useAction(async () => {
     const r = await api.post(`${base}/transcripts`, { document_ids: [pick] });
     setDone(r);
     setPick("");
     bump();
   });
-  const codes = items(book.data?.data?.codes).filter((c) => c.status === "active");
+  const codes = rowsOf(book.data?.data.codes).filter((c) => c.status === "active");
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -156,7 +163,7 @@ function Workspace({ id, back }: { id: string; back: () => void }) {
               <div className="grid items-start gap-6 lg:grid-cols-[18rem_1fr]">
                 <Card title="Transcripts">
                   <ul className="mb-4 space-y-1">
-                    {s.data.documents.map((d: any) => (
+                    {(s.data.documents ?? []).map((d) => (
                       <li key={d.id}>
                         <button
                           type="button"
@@ -198,11 +205,11 @@ function Workspace({ id, back }: { id: string; back: () => void }) {
                   {done && (
                     <div className="mt-4 space-y-2">
                       {(done.documents ?? [])
-                        .filter((d: any) => Object.keys(d.possible_identifiers ?? {}).length)
-                        .map((d: any) => (
+                        .filter((d) => Object.keys(d.possible_identifiers ?? {}).length)
+                        .map((d) => (
                           <Notice key={d.id} tone="warn" title="Possible names or contact details">
                             Found in {d.name}:{" "}
-                            {Object.entries(d.possible_identifiers)
+                            {Object.entries(d.possible_identifiers ?? {})
                               .map(([k, n]) => `${label(k)} (${n})`)
                               .join(", ")}
                             . Replace them in the file before you share anything from it.
@@ -223,7 +230,7 @@ function Workspace({ id, back }: { id: string; back: () => void }) {
               </div>
             )}
             {tab === "book" && <Codebook base={base} q={book} onChange={bump} />}
-            {tab === "themes" && <Themes base={base} tick={tick} themes={s.data.themes} onChange={bump} />}
+            {tab === "themes" && <Themes base={base} tick={tick} themes={rowsOf(s.data.themes)} onChange={bump} />}
             {tab === "counts" && <Counts base={base} tick={tick} />}
           </>
         )}
@@ -232,7 +239,7 @@ function Workspace({ id, back }: { id: string; back: () => void }) {
   );
 }
 
-function Transcript({ base, doc, codes, onCoded }: { base: string; doc: string; codes: any[]; onCoded: () => void }) {
+function Transcript({ base, doc, codes, onCoded }: { base: Base; doc: string; codes: Code[]; onCoded: () => void }) {
   const q = useApi(`${base}/transcripts/${doc}`);
   const [sel, setSel] = useState<{ n: number; quote: string } | null>(null),
     [code, setCode] = useState(""),
@@ -264,7 +271,7 @@ function Transcript({ base, doc, codes, onCoded }: { base: string; doc: string; 
       <Load q={q}>
         {(d) => (
           <ol className="-my-3 divide-y divide-border">
-            {d.segments.map((s: any) => (
+            {d.segments.map((s) => (
               <li key={s.n} className="flex gap-4 py-3">
                 <span className="w-8 shrink-0 pt-0.5 text-right text-xs text-muted-foreground tabular-nums">{s.n}</span>
                 <div className="min-w-0 flex-1">
@@ -334,25 +341,28 @@ function Transcript({ base, doc, codes, onCoded }: { base: string; doc: string; 
   );
 }
 
-function Codebook({ base, q, onChange }: { base: string; q: any; onChange: () => void }) {
+function Codebook({ base, q, onChange }: { base: Base; q: BookCall; onChange: () => void }) {
   const blank = { name: "", definition: "", include: "", exclude: "", reason: "" };
-  const [f, setF] = useState<any>(blank),
+  const [f, setF] = useState(blank),
     [editing, setEditing] = useState(false);
   const save = useAction(async () => {
-    await api.post(`${base}/codes`, Object.fromEntries(Object.entries(f).filter(([, v]) => v)));
+    await api.post(`${base}/codes`, { ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)), name: f.name });
     setF(blank);
     setEditing(false);
     onChange();
   });
-  const bind = (k: string) => ({ value: f[k], onChange: (e: any) => setF({ ...f, [k]: e.target.value }) });
+  const bind = (k: keyof typeof blank) => ({
+    value: f[k],
+    onChange: (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value }),
+  });
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[1fr_22rem]">
       <Card title="Codes">
         <Load q={q}>
-          {(d: any) =>
-            d.data.codes.length ? (
+          {(d) =>
+            rowsOf(d.data.codes).length ? (
               <ul className="-my-3 divide-y divide-border">
-                {d.data.codes.map((c: any) => (
+                {rowsOf(d.data.codes).map((c) => (
                   <li key={c.code} className="flex items-start gap-3 py-3">
                     <div className="min-w-0 flex-1">
                       <p className="font-medium">{c.code}</p>
@@ -435,7 +445,7 @@ function Codebook({ base, q, onChange }: { base: string; q: any; onChange: () =>
   );
 }
 
-function Themes({ base, tick, themes, onChange }: { base: string; tick: number; themes: any[]; onChange: () => void }) {
+function Themes({ base, tick, themes, onChange }: { base: Base; tick: number; themes: Theme[]; onChange: () => void }) {
   const q = useApi(themes.length ? `${base}?view=trace&_=${tick}` : null);
   const [f, setF] = useState({ name: "", claim: "", support: "", contrary: "" });
   const ids = (s: string) => s.split(/[\s,]+/).filter(Boolean);
@@ -488,10 +498,10 @@ function Themes({ base, tick, themes, onChange }: { base: string; tick: number; 
   );
 }
 
-function Counts({ base, tick }: { base: string; tick: number }) {
+function Counts({ base, tick }: { base: Base; tick: number }) {
   const sat = useApi(`${base}?view=saturation&_=${tick}`);
-  const [by, setBy] = useState("document"),
-    [out, setOut] = useState<any>(null);
+  const [by, setBy] = useState<"document" | "speaker">("document"),
+    [out, setOut] = useState<AnswerOf<`${Base}/content-analysis`, "post"> | null>(null);
   const run = useAction(async () => setOut(await api.post(`${base}/content-analysis`, { by })));
   return (
     <div className="space-y-6">
@@ -507,7 +517,7 @@ function Counts({ base, tick }: { base: string; tick: number }) {
                 { value: "speaker", label: "By speaker" },
               ]}
               value={by}
-              onChange={(e) => setBy(e.target.value)}
+              onChange={(e) => setBy(e.target.value as typeof by)}
             />
             <Button size="sm" pending={run.pending} onClick={() => run.run()}>
               Count

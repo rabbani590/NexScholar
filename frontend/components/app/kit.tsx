@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
@@ -455,14 +454,11 @@ export function Load<T>({
   );
 }
 
-export type Column<T> = {
-  key: string;
-  label: string;
-  render?: (row: T) => React.ReactNode;
-  align?: "right";
-  className?: string;
-};
-export function Table<T extends Record<string, any>>({
+/** A column without render shows a field of the row, so its key must be one. */
+export type Column<T> = { label: string; align?: "right"; className?: string } & (
+  { key: string; render: (row: T) => React.ReactNode } | { key: Extract<keyof T, string>; render?: undefined }
+);
+export function Table<T extends object>({
   columns,
   rows,
   rowKey,
@@ -496,7 +492,7 @@ export function Table<T extends Record<string, any>>({
         <tbody>
           {rows.map((r, i) => (
             <tr
-              key={rowKey ? rowKey(r, i) : (r.id ?? i)}
+              key={rowKey ? rowKey(r, i) : "id" in r ? String(r.id) : i}
               className="border-b border-border last:border-0 hover:bg-muted/40"
             >
               {columns.map((c) => (
@@ -504,7 +500,7 @@ export function Table<T extends Record<string, any>>({
                   key={c.key}
                   className={cx("px-5 py-3 align-top", c.align === "right" && "text-right tabular-nums", c.className)}
                 >
-                  {c.render ? c.render(r) : show(r[c.key])}
+                  {c.render ? c.render(r) : show(r[c.key as keyof T])}
                 </td>
               ))}
             </tr>

@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { api, ApiError } from "@/components/app/client";
 import { ErrorNote, LinkButton, Notice, PageHeader, Skeleton } from "@/components/app/kit";
 import { useMe } from "@/components/app/session";
-import { waitForPremium, type SubscriptionState } from "@/components/app/checkout";
+import { waitForPremium } from "@/components/app/checkout";
 
 function Return() {
   const sp = useSearchParams(),
@@ -18,7 +18,7 @@ function Return() {
     if (once.current || !sub || !sid) return;
     once.current = true;
     api
-      .post<SubscriptionState>("/billing/verify", { subscription_id: sub, session_id: sid })
+      .post("/billing/verify", { subscription_id: sub, session_id: sid })
       .then(waitForPremium)
       .then((s) => {
         setState(s.premium ? "paid" : "waiting");

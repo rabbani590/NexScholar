@@ -14,8 +14,9 @@ from pydantic import (
     model_validator,
 )
 
+from app.answers import Answer, shown
 from app.modules.billing.schemas import PaymentOut, PlanOut
-from app.modules.institutions.schemas import InstitutionOut
+from app.modules.institutions.schemas import InstitutionOut, MonthlyUse
 
 AccountRole = Literal["researcher", "supervisor", "institution_admin", "admin"]
 Currency = Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
@@ -29,16 +30,92 @@ class Out(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class UserCounts(Answer):
+    total: int
+    by_role: dict[str, int]
+    suspended: int
+    new_this_month: int
+
+
+class SubscriptionCounts(Answer):
+    active: int
+    by_plan: dict[str, int]
+    past_due: int
+    ending_at_period_end: int
+    cancelled_this_month: int
+
+
+class Money(Answer):
+    currency: str
+    amount_minor: int
+
+
+class ProviderState(Answer):
+    payments: bool
+    webhooks: bool
+
+
+class PaymentCounts(Answer):
+    received_this_month: list[Money]
+    refunded_this_month: list[Money]
+    failed_this_month: int
+    refunds_needing_attention: int
+    unmatched_webhooks: int
+    providers: dict[str, ProviderState]
+
+
+class AiRow(MonthlyUse):
+    key: str | None
+    email: str | None = None
+
+
+class CostAlert(Answer):
+    user_id: uuid.UUID
+    email: str
+    cost_usd: float
+    budget_usd: float
+
+
+class AiUse(Answer):
+    """Without the figures when they could not be read."""
+
+    available: bool
+    requests: int | None = None
+    failed: int | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    cached_tokens: int | None = None
+    cost_usd: float | None = None
+    cost_per_user_usd: float | None = None
+    users_with_usage: int | None = None
+    by_model: list[AiRow] = []
+    by_skill: list[AiRow] = []
+    top_users: list[AiRow] = []
+    cost_alerts: list[CostAlert] = []
+
+
+class StorageUse(Answer):
+    available: bool
+    bytes: int | None = None
+    documents: int | None = None
+
+
+class InstitutionCounts(Answer):
+    total: int
+    active: int
+    seats: int
+
+
 class MetricsOut(BaseModel):
     generated_at: datetime
     period_start: datetime
-    users: dict[str, Any]
-    subscriptions: dict[str, Any]
-    mrr: list[dict[str, Any]]
-    payments: dict[str, Any]
-    ai: dict[str, Any]
-    storage: dict[str, Any]
-    institutions: dict[str, Any]
+    users: shown(dict[str, Any], UserCounts)
+    subscriptions: shown(dict[str, Any], SubscriptionCounts)
+    mrr: shown(list[dict[str, Any]], list[Money])
+    payments: shown(dict[str, Any], PaymentCounts)
+    ai: shown(dict[str, Any], AiUse)
+    storage: shown(dict[str, Any], StorageUse)
+    institutions: shown(dict[str, Any], InstitutionCounts)
 
 
 class UserRow(Out):
@@ -63,7 +140,7 @@ class UserList(BaseModel):
 class UserDetail(UserRow):
     premium: bool
     ai_budget_usd: float
-    ai_usage_this_month: dict[str, Any] | None
+    ai_usage_this_month: shown(dict[str, Any] | None, MonthlyUse | None)
     subscriptions: list["SubscriptionRow"]
 
 
@@ -175,11 +252,24 @@ class IntegrationList(BaseModel):
     total: int
 
 
+class PlanLimit(BaseModel):
+    id: uuid.UUID
+    code: str
+    ai_budget_usd: float
+
+
+class PersonalLimit(BaseModel):
+    user_id: uuid.UUID
+    email: str
+    ai_budget_usd: float
+    reason: str
+
+
 class LimitsOut(BaseModel):
     default_budget_usd: float
     alert_threshold_pct: int
-    plans: list[dict[str, Any]]
-    overrides: list[dict[str, Any]]
+    plans: list[PlanLimit]
+    overrides: list[PersonalLimit]
 
 
 class LimitsPatch(BaseModel):
@@ -195,7 +285,7 @@ class OverrideIn(BaseModel):
 class ModelsConfig(BaseModel):
     default: ModelId | None = None
     allowed: list[ModelId] = []
-    by_skill: dict[SkillId, ModelId] = {}
+    by_skill: shown(dict[SkillId, ModelId], dict[str, str]) = {}
 
     @model_validator(mode="after")
     def _known(self):

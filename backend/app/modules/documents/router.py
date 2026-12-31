@@ -11,12 +11,14 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Response, U
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, or_, select
 
+from app.answers import Listed, says, shown
 from app.config import settings
 from app.deps import CurrentUser, PageDep, PremiumUser, SessionDep, get_project_for
+from app.modules.jobs.answers import Problem
 from app.ratelimit import rate_limit
 from app.security import audit
 
-from . import service
+from . import answers, service
 from .config import research_settings
 from .errors import ResearchError
 from .models import Document, DocumentAnalysis
@@ -39,15 +41,15 @@ class DocumentOut(BaseModel):
     size_bytes: int
     sha256: str
     status: str
-    error: dict | None
+    error: shown(dict | None, Problem | None)
     title: str | None
     page_count: int | None
     char_count: int | None
     table_count: int | None
     used_ocr: bool
-    file_metadata: dict
-    warnings: list
-    injection_flags: list
+    file_metadata: shown(dict, dict[str, Any])
+    warnings: shown(list, list[str])
+    injection_flags: shown(list, list[answers.Flag])
     created_at: datetime
     updated_at: datetime
 
@@ -55,6 +57,10 @@ class DocumentOut(BaseModel):
 class DocumentList(BaseModel):
     items: list[DocumentOut]
     total: int
+
+
+class BatchUploaded(DocumentList):
+    failures: list[answers.RefusedFile]
 
 
 class AnalysisOut(BaseModel):
@@ -137,7 +143,8 @@ async def upload(
     return out
 
 
-@router.post("/batch", status_code=201, dependencies=[Depends(rate_limit("documents-batch", 10, 60))])
+@router.post("/batch", status_code=201, dependencies=[Depends(rate_limit("documents-batch", 10, 60))],
+             responses=says(BatchUploaded, 201))
 async def upload_batch(
     user: PremiumUser,
     session: SessionDep,
@@ -199,7 +206,8 @@ async def list_documents(
     }
 
 
-@router.post("/compare", dependencies=[Depends(rate_limit("documents-compare", 20, 60))])
+@router.post("/compare", dependencies=[Depends(rate_limit("documents-compare", 20, 60))],
+             responses=says(answers.DocumentsCompared))
 async def compare(body: CompareIn, user: PremiumUser, session: SessionDep):
     docs = await service.get_documents(session, user, body.document_ids)
     if len(docs) < 2:
@@ -212,7 +220,8 @@ async def compare(body: CompareIn, user: PremiumUser, session: SessionDep):
     return {"mode": body.mode, "documents": [{"id": d.id, "name": n} for n, d in named.items()], **r}
 
 
-@router.post("/batch-analyse", dependencies=[Depends(rate_limit("documents-batch", 10, 60))])
+@router.post("/batch-analyse", dependencies=[Depends(rate_limit("documents-batch", 10, 60))],
+             responses=says(answers.BatchAnalysis))
 async def batch_analyse(body: BatchIn, user: PremiumUser, session: SessionDep):
     """Analyse several papers. Earlier analyses are reused."""
     records, failures = await service.paper_records(
@@ -249,7 +258,7 @@ async def delete_document(document_id: uuid.UUID, user: CurrentUser, session: Se
     await session.commit()
 
 
-@router.get("/{document_id}/content")
+@router.get("/{document_id}/content", responses=says(answers.ContentAnswer))
 async def content(
     document_id: uuid.UUID,
     user: CurrentUser,
@@ -265,7 +274,7 @@ async def content(
     return {"items": items[offset : offset + limit], "total": len(items), "content_is_untrusted": True}
 
 
-@router.get("/{document_id}/download")
+@router.get("/{document_id}/download", response_class=Response)
 async def download(document_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     doc = await service.get_document(session, user, document_id)
     if doc.owner_id != user.id:
@@ -308,7 +317,7 @@ async def analyse(document_id: uuid.UUID, body: AnalyseIn, user: PremiumUser, se
     return row
 
 
-@router.get("/{document_id}/analyses")
+@router.get("/{document_id}/analyses", responses=says(Listed[AnalysisOut]))
 async def analyses(document_id: uuid.UUID, user: CurrentUser, session: SessionDep, page: PageDep):
     await service.get_document(session, user, document_id)
     where = DocumentAnalysis.document_id == document_id

@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
+import type { Shape } from "@/lib/routes";
 import Link from "next/link";
 import { use } from "react";
 import { CircleCheck, CircleDashed, CircleDot, Save } from "lucide-react";
@@ -14,7 +14,7 @@ const FORMATS = [
   { value: "md", label: "Markdown" },
 ];
 
-function Checks({ rows }: { rows: any[] }) {
+function Checks({ rows }: { rows: Shape<"HealthCheck">[] }) {
   return (
     <ul className="mt-3 space-y-3 text-sm">
       {rows.map((c) => {
@@ -40,7 +40,7 @@ function Checks({ rows }: { rows: any[] }) {
 
 export default function Health({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params),
-    base = `/projects/${id}/health`,
+    base = `/projects/${id}/health` as const,
     q = useApi(base);
   const keep = useAction(async () => {
     await api.post(`${base}/snapshots`);
@@ -48,7 +48,7 @@ export default function Health({ params }: { params: Promise<{ id: string }> }) 
   });
   return (
     <Load page={{ href: "/health", label: "Research Health" }} q={q} rows={6}>
-      {(d: any) => (
+      {(d) => (
         <>
           <PageHeader
             back={{ href: "/health", label: "Research Health" }}
@@ -68,7 +68,7 @@ export default function Health({ params }: { params: Promise<{ id: string }> }) 
           <ErrorNote error={keep.error} />
           <Notice title="Advice, not a verdict">{d.note}</Notice>
           <div className="mt-6 grid items-start gap-4 lg:grid-cols-2">
-            {d.areas.map((a: any) => (
+            {d.areas.map((a) => (
               <Card key={a.key}>
                 <div className="flex items-baseline justify-between gap-4">
                   <h2 className="font-semibold">{a.title}</h2>
@@ -90,7 +90,7 @@ export default function Health({ params }: { params: Promise<{ id: string }> }) 
                   <>
                     <h3 className="mt-4 text-sm font-medium">What you could do</h3>
                     <ul className="mt-1.5 space-y-1.5 text-sm">
-                      {a.recommendations.map((r: any) => (
+                      {a.recommendations.map((r) => (
                         <li key={r.text}>
                           {r.link ? (
                             <Link className="text-link underline underline-offset-2 hover:decoration-2" href={r.link}>
@@ -124,11 +124,11 @@ export default function Health({ params }: { params: Promise<{ id: string }> }) 
                   rowKey={(h) => h.taken_on}
                   columns={[
                     { key: "taken_on", label: "Date", className: "whitespace-nowrap", render: (h) => date(h.taken_on) },
-                    ...d.areas.map((a: any) => ({
+                    ...d.areas.map((a) => ({
                       key: a.key,
                       label: a.title,
                       align: "right" as const,
-                      render: (h: any) => h.scores[a.key] ?? "None",
+                      render: (h: Shape<"HealthDay">) => h.scores[a.key] ?? "None",
                     })),
                   ]}
                 />

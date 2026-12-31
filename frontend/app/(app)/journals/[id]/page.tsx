@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
+import type { Shape } from "@/lib/routes";
 import { use, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ExternalLink, Plus, RefreshCw, Trash2 } from "lucide-react";
@@ -43,7 +43,7 @@ const FORMATS = [
   { value: "md", label: "Markdown" },
 ];
 
-function value(v: any): React.ReactNode {
+function value(v: Shape<"Fact">["value"] | null | undefined): React.ReactNode {
   if (typeof v === "string" && /^https?:\/\//.test(v))
     return (
       <a
@@ -66,16 +66,29 @@ function value(v: any): React.ReactNode {
   return typeof v === "number" ? (v > 1900 && v < 2200 ? v : v.toLocaleString()) : String(v);
 }
 
-function Checks({ base, j, reload }: { base: string; j: any; reload: () => void }) {
+function Checks({
+  base,
+  j,
+  reload,
+}: {
+  base: `/journal-searches/${string}/journals/${string}`;
+  j: Shape<"CandidateOut">;
+  reload: () => void;
+}) {
   const q = useApi("/journal-searches/questions"),
-    [open, setOpen] = useState<any>(null),
+    [open, setOpen] = useState<Shape<"Question"> | null>(null),
     [f, setF] = useState({ answer: "yes", source: "", note: "" });
   const save = useAction(async () => {
-    await api.put(`${base}/checks/${open.id}`, { answer: f.answer, source: f.source || null, note: f.note });
+    if (!open) return;
+    await api.put(`${base}/checks/${open.id}`, {
+      answer: f.answer as "yes" | "no" | "unknown",
+      source: f.source || null,
+      note: f.note,
+    });
     setOpen(null);
     reload();
   });
-  const start = (x: any, c: any) => {
+  const start = (x: Shape<"Question">, c: Shape<"JournalCheck"> | undefined) => {
     save.setError(null);
     setF({ answer: c?.answer ?? "yes", source: c?.source ?? "", note: c?.note ?? "" });
     setOpen(x);
@@ -132,7 +145,7 @@ function Checks({ base, j, reload }: { base: string; j: any; reload: () => void 
       {(d) => (
         <ul className="divide-y divide-border">
           {items(d).map((x) => {
-            const c = j.checks.find((k: any) => k.id === x.id);
+            const c = j.checks.find((k) => k.id === x.id);
             return (
               <li key={x.id} className="flex items-start justify-between gap-3 py-3 text-sm">
                 <span className="min-w-0">
@@ -141,7 +154,7 @@ function Checks({ base, j, reload }: { base: string; j: any; reload: () => void 
                     <span className="mt-0.5 block text-muted-foreground">
                       <a
                         className="break-all text-link underline underline-offset-2 hover:decoration-2"
-                        href={c.source}
+                        href={c.source ?? undefined}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
@@ -176,15 +189,15 @@ function Journal({
   reload,
 }: {
   search: string;
-  j: any;
+  j: Shape<"CandidateOut">;
   labels: Record<string, string>;
   reload: () => void;
 }) {
-  const base = `/journal-searches/${search}/journals/${j.id}`,
+  const base = `/journal-searches/${search}/journals/${j.id}` as const,
     [open, setOpen] = useState<"" | "checks" | "notes">(""),
     [f, setF] = useState({ note: j.note, scope: j.scope_origin === "researcher" ? j.scope : "" });
   const status = useAction(async (s: string) => {
-    await api.patch(base, { status: s });
+    await api.patch(base, { status: s as "found" | "shortlisted" | "submitted" | "rejected" });
     reload();
   });
   const save = useAction(async () => {
@@ -217,10 +230,10 @@ function Journal({
           />
         </div>
         <ErrorNote error={status.error} />
-        {j.warnings.map((w: any, i: number) => (
+        {j.warnings.map((w, i) => (
           <Notice key={i} tone="warn">
             {w.text}{" "}
-            <a className="underline" href={w.url} target="_blank" rel="noopener noreferrer">
+            <a className="underline" href={w.url ?? undefined} target="_blank" rel="noopener noreferrer">
               {w.source}, {date(w.retrieved_at)}
             </a>
           </Notice>
@@ -244,7 +257,7 @@ function Journal({
               {(["for", "against"] as const).map((k) => (
                 <div key={k}>
                   <h3 className="font-semibold">{label(k)}</h3>
-                  {j.ai_fit[k].length ? (
+                  {j.ai_fit?.[k].length ? (
                     <ul className="mt-1 list-disc pl-5">
                       {j.ai_fit[k].map((x: string) => (
                         <li key={x}>{x}</li>
@@ -262,7 +275,7 @@ function Journal({
           <div className="text-sm">
             <h3 className="font-semibold">Similar papers it published</h3>
             <ul className="mt-1 space-y-1">
-              {j.similar.map((p: any) => (
+              {j.similar.map((p) => (
                 <li key={p.title}>
                   {p.title}
                   {p.year ? ` (${p.year})` : ""} {doiLink(p.doi)}
@@ -274,14 +287,14 @@ function Journal({
         <details className="text-sm">
           <summary className="cursor-pointer font-medium">All {j.facts.length} facts with their sources</summary>
           <dl className="mt-3 divide-y divide-border border-y border-border">
-            {j.facts.map((x: any, i: number) => (
+            {j.facts.map((x, i) => (
               <div key={i} className="grid gap-1 py-2 sm:grid-cols-[11rem_1fr_auto] sm:gap-4">
                 <dt className="text-muted-foreground">{labels[x.id] ?? label(x.id)}</dt>
                 <dd className="min-w-0 break-words">{value(x.value)}</dd>
                 <dd className="text-muted-foreground">
                   <a
                     className="inline-flex items-center gap-1 text-link underline underline-offset-2 hover:decoration-2"
-                    href={x.url}
+                    href={x.url ?? undefined}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
@@ -373,14 +386,9 @@ export default function Search({ params }: { params: Promise<{ id: string }> }) 
   return (
     <Load page={{ href: "/journals", label: "Journal Finder" }} q={q} rows={6}>
       {(x) => {
-        const of = (s: string) =>
-            x.journals.filter((j: any) => (s === "all" ? j.status !== "rejected" : j.status === s)),
+        const of = (s: string) => x.journals.filter((j) => (s === "all" ? j.status !== "rejected" : j.status === s)),
           rows = of(tab),
-          lost = [
-            ...new Set(
-              x.requests.filter((r: any) => !["ok", "not found"].includes(r.status)).map((r: any) => r.service),
-            ),
-          ];
+          lost = [...new Set(x.requests.filter((r) => !["ok", "not found"].includes(r.status)).map((r) => r.service))];
         return (
           <>
             <PageHeader
@@ -449,7 +457,7 @@ export default function Search({ params }: { params: Promise<{ id: string }> }) 
             )}
             <div className="space-y-4">
               {rows.length
-                ? rows.map((j: any) => <Journal key={j.id} search={id} j={j} labels={x.labels} reload={q.reload} />)
+                ? rows.map((j) => <Journal key={j.id} search={id} j={j} labels={x.labels} reload={q.reload} />)
                 : !isRunning(x.job) && (
                     <Card>
                       <Empty title={x.journals.length ? "None here" : "No journals found"}>

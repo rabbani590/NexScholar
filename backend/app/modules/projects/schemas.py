@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
+from app.answers import shown
 from app.modules.auth.schemas import Email
 
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
@@ -129,7 +130,7 @@ class FindingOut(Out):
     origin: str
     source_type: str | None
     source_id: uuid.UUID | None
-    evidence: list
+    evidence: shown(list, list[str])
 
 
 class Person(BaseModel):
@@ -179,8 +180,8 @@ class ReferenceCreate(ReferenceUpdate):
 class ReferenceOut(Out):
     ref_type: str
     title: str
-    authors: list
-    editors: list
+    authors: shown(list, list[Person])
+    editors: shown(list, list[Person])
     year: int | None
     venue: str
     volume: str

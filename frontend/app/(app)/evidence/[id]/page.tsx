@@ -1,8 +1,7 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { use, useState } from "react";
 import { ListPlus, Plus, RefreshCw, ScanSearch, Trash2 } from "lucide-react";
-import { api, items, qs, useAction, useApi } from "@/components/app/client";
+import { type AnswerOf, api, type BodyOf, items, qs, type Shape, useAction, useApi } from "@/components/app/client";
 import {
   Badge,
   Button,
@@ -26,6 +25,14 @@ import {
 import { STANDING, StandingBadge } from "@/components/app/evidence";
 import { Consent, ExportMenu, doiLink } from "@/components/app/research";
 import { date, dateTime, label, num } from "@/components/app/format";
+
+type Base = `/projects/${string}/evidence`;
+type LinkIn = BodyOf<`${Base}/claims/${string}/links`, "post">;
+type EditIn = BodyOf<`${Base}/claims/${string}`, "patch">;
+type ClaimIn = BodyOf<`${Base}/claims`, "post">;
+type JudgeIn = BodyOf<`${Base}/claims/${string}/judge`, "post">;
+type Looked = AnswerOf<`${Base}/claims/${string}/look`, "post">;
+type ClaimData = Shape<"ClaimOut">;
 
 const KIND = [
   { value: "evidence", label: "Fact from a source" },
@@ -53,13 +60,14 @@ const FROM = [
   { value: "finding", label: "Saved finding" },
   { value: "team", label: "AI Research Team report" },
 ];
-const LISTS: Record<string, (p: string) => string> = {
-  chapter: (p) => `/projects/${p}/chapters?limit=100`,
-  proposal: (p) => `/proposals?project_id=${p}&limit=100`,
-  gaps: (p) => `/gap-analyses?project_id=${p}&limit=100`,
-  finding: (p) => `/projects/${p}/findings?limit=100`,
-  team: (p) => `/team-runs?project_id=${p}&limit=100`,
-};
+const LISTS = {
+  chapter: (p: string) => `/projects/${p}/chapters?limit=100` as const,
+  proposal: (p: string) => `/proposals?project_id=${p}&limit=100` as const,
+  gaps: (p: string) => `/gap-analyses?project_id=${p}&limit=100` as const,
+  finding: (p: string) => `/projects/${p}/findings?limit=100` as const,
+  team: (p: string) => `/team-runs?project_id=${p}&limit=100` as const,
+} as const;
+type Source = keyof typeof LISTS;
 const FORMATS = [
   { value: "docx", label: "Word" },
   { value: "pdf", label: "PDF" },
@@ -78,14 +86,14 @@ const LINK = {
   page: "",
   quote: "",
 };
-function AddLink({ base, project, claim, done }: { base: string; project: string; claim: string; done: () => void }) {
+function AddLink({ base, project, claim, done }: { base: Base; project: string; claim: string; done: () => void }) {
   const [f, setF] = useState(LINK),
     refs = useApi(`/projects/${project}/references?limit=100`),
     docs = useApi(`/documents?project_id=${project}&limit=100`),
     set = (k: keyof typeof LINK) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const save = useAction(async () => {
     await api.post(`${base}/claims/${claim}/links`, {
-      relation: f.relation,
+      relation: f.relation as LinkIn["relation"],
       page: f.page,
       quote: f.quote,
       ...(f.from === "other"
@@ -165,19 +173,19 @@ function AddLink({ base, project, claim, done }: { base: string; project: string
   );
 }
 
-function Look({ base, project, claim, done }: { base: string; project: string; claim: string; done: () => void }) {
+function Look({ base, project, claim, done }: { base: Base; project: string; claim: string; done: () => void }) {
   const docs = useApi(`/documents?project_id=${project}&limit=100`),
     [picked, setPicked] = useState<string[]>([]),
     [agree, setAgree] = useState(false),
-    [res, setRes] = useState<any>(null),
+    [res, setRes] = useState<Looked | null>(null),
     [added, setAdded] = useState<number[]>([]);
   const run = useAction(async () => {
     setAdded([]);
     setRes(await api.post(`${base}/claims/${claim}/look`, { document_ids: picked, ai_consent: agree }));
   });
-  const add = useAction(async (x: any, i: number) => {
+  const add = useAction(async (x: Looked["passages"][number], i: number) => {
     await api.post(`${base}/claims/${claim}/links`, {
-      relation: x.relation,
+      relation: x.relation as LinkIn["relation"],
       document_id: x.document_id,
       page: x.page,
       quote: x.quote,
@@ -222,7 +230,7 @@ function Look({ base, project, claim, done }: { base: string; project: string; c
           </p>
           <ErrorNote error={add.error} />
           <ul className="space-y-3">
-            {res.passages.map((x: any, i: number) => (
+            {res.passages.map((x, i) => (
               <li key={i} className="rounded-lg border border-border p-3 text-sm">
                 <Badge tone={x.relation === "supports" ? "good" : "bad"}>
                   {x.relation === "supports" ? "Supports" : "Contradicts"}
@@ -251,7 +259,7 @@ function Look({ base, project, claim, done }: { base: string; project: string; c
   );
 }
 
-function Edit({ base, c, done }: { base: string; c: any; done: () => void }) {
+function Edit({ base, c, done }: { base: Base; c: ClaimData; done: () => void }) {
   const o = c.opposing_search ?? { where: "", date: "", result: "" },
     [f, setF] = useState({
       text: c.text,
@@ -266,8 +274,8 @@ function Edit({ base, c, done }: { base: string; c: any; done: () => void }) {
   const save = useAction(async () => {
     await api.patch(`${base}/claims/${c.label}`, {
       text: f.text,
-      kind: f.kind,
-      confidence: f.confidence || null,
+      kind: f.kind as EditIn["kind"],
+      confidence: (f.confidence || null) as EditIn["confidence"],
       why: f.why,
       based_on: f.based_on
         .split(/[\s,;]+/)
@@ -332,11 +340,11 @@ function Edit({ base, c, done }: { base: string; c: any; done: () => void }) {
   );
 }
 
-function Judge({ base, c, done }: { base: string; c: any; done: () => void }) {
-  const against = c.evidence.some((x: any) => x.relation === "contradicts"),
+function Judge({ base, c, done }: { base: Base; c: ClaimData; done: () => void }) {
+  const against = c.evidence.some((x) => x.relation === "contradicts"),
     [f, setF] = useState({ outcome: "supports", reason: "" });
   const save = useAction(async () => {
-    await api.post(`${base}/claims/${c.label}/judge`, f);
+    await api.post(`${base}/claims/${c.label}/judge`, { ...f, outcome: f.outcome as JudgeIn["outcome"] });
     done();
   });
   return (
@@ -387,9 +395,9 @@ function Claim({
   judges,
   reload,
 }: {
-  base: string;
+  base: Base;
   project: string;
-  c: any;
+  c: ClaimData;
   edits: boolean;
   judges: boolean;
   reload: () => void;
@@ -414,7 +422,7 @@ function Claim({
           <h2 className="leading-snug font-semibold">{c.text}</h2>
           {c.reason && <p className="mt-1 text-sm text-muted-foreground">{c.reason}</p>}
         </div>
-        {c.notes.map((n: any) => (
+        {c.notes.map((n) => (
           <Notice key={n.kind} tone="warn">
             {n.why} {n.text}
           </Notice>
@@ -427,7 +435,7 @@ function Claim({
         )}
         {!!c.evidence.length && (
           <ul className="space-y-3">
-            {c.evidence.map((x: any) => (
+            {c.evidence.map((x) => (
               <li key={x.id} className="rounded-lg border border-border p-3 text-sm">
                 <div className="flex items-start justify-between gap-3">
                   <p className="flex flex-wrap items-center gap-2">
@@ -438,7 +446,7 @@ function Claim({
                       {WHERE[x.location].text}
                       {x.location === "other_page" ? `: ${x.found_on.join(", ")}` : ""}
                     </Badge>
-                    {BAD.includes(x.source_status) && (
+                    {x.source_status && BAD.includes(x.source_status) && (
                       <Badge tone="bad">Source: {x.source_status.replace("_", " ")}</Badge>
                     )}
                     {x.source_status === "verified" && <Badge tone="good">Source checked</Badge>}
@@ -479,7 +487,7 @@ function Claim({
           </ul>
         )}
         {!!c.places.length && (
-          <p className="text-sm text-muted-foreground">Used in: {c.places.map((p: any) => p.title).join("; ")}</p>
+          <p className="text-sm text-muted-foreground">Used in: {c.places.map((p) => p.title).join("; ")}</p>
         )}
         <div className="flex flex-wrap gap-2">
           {edits && (
@@ -546,7 +554,7 @@ function Claim({
                     <div key={t}>
                       <h3 className="font-semibold">{t}</h3>
                       <ul className="mt-1 space-y-1">
-                        {l.map((x: any) => (
+                        {l.map((x) => (
                           <li key={x.label} className="flex flex-wrap items-center gap-2">
                             {x.label}. {x.text}
                             <StandingBadge value={x.standing} />
@@ -564,15 +572,15 @@ function Claim({
               )}
               <ul className="divide-y divide-border border-y border-border">
                 {[
-                  ...d.history.map((h: any) => ({
+                  ...d.history.map((h) => ({
                     at: h.at,
                     by: h.by,
                     what: h.why,
                     sub: Object.entries(h.changes)
-                      .map(([k, v]: any) => `${label(k)}: ${show(v[0])} to ${show(v[1])}`)
+                      .map(([k, v]) => `${label(k)}: ${show(v[0])} to ${show(v[1])}`)
                       .join(". "),
                   })),
-                  ...d.confirmations.map((h: any) => ({ at: h.at, by: h.by, what: label(h.outcome), sub: h.reason })),
+                  ...d.confirmations.map((h) => ({ at: h.at, by: h.by, what: label(h.outcome), sub: h.reason })),
                 ]
                   .sort((a, b) => b.at.localeCompare(a.at))
                   .map((h, i) => (
@@ -596,13 +604,15 @@ function Claim({
   );
 }
 
-function Collect({ base, project, done }: { base: string; project: string; done: () => void }) {
-  const [kind, setKind] = useState("chapter"),
+const titleOf = (x: { title?: string | null; question?: string; objective?: string }) =>
+  x.title || x.question || x.objective || "Untitled";
+function Collect({ base, project, done }: { base: Base; project: string; done: () => void }) {
+  const [kind, setKind] = useState<Source>("chapter"),
     [id, setId] = useState(""),
     list = useApi(LISTS[kind](project)),
     q = useApi(id ? `${base}/candidates${qs({ kind, id })}` : null),
     [picked, setPicked] = useState<string[]>([]),
-    [res, setRes] = useState<any>(null);
+    [res, setRes] = useState<AnswerOf<`${Base}/collect`, "post"> | null>(null);
   const go = useAction(async () => {
     setRes(await api.post(`${base}/collect`, { kind, id, keys: picked }));
     setPicked([]);
@@ -621,7 +631,7 @@ function Collect({ base, project, done }: { base: string; project: string; done:
             options={FROM}
             value={kind}
             onChange={(e) => {
-              setKind(e.target.value);
+              setKind(e.target.value as Source);
               setId("");
               setPicked([]);
               setRes(null);
@@ -635,7 +645,7 @@ function Collect({ base, project, done }: { base: string; project: string; done:
             }
             options={items(list.data).map((x) => ({
               value: x.id,
-              label: (x.title ?? x.question ?? x.objective ?? "Untitled").slice(0, 90),
+              label: titleOf(x).slice(0, 90),
             }))}
             value={id}
             onChange={(e) => {
@@ -716,18 +726,18 @@ function Collect({ base, project, done }: { base: string; project: string; done:
 
 export default function Record({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params),
-    base = `/projects/${id}/evidence`,
+    base = `/projects/${id}/evidence` as const,
     [tab, setTab] = useState("all"),
     [find, setFind] = useState(""),
     [offset, setOffset] = useState(0),
     [open, setOpen] = useState<"" | "add" | "collect">(""),
     [f, setF] = useState({ text: "", kind: "evidence" }),
-    [res, setRes] = useState<any>(null);
+    [res, setRes] = useState<AnswerOf<`${Base}/check`, "post"> | null>(null);
   const q = useApi(`${base}${qs({ standing: tab === "all" ? "" : tab, q: find, limit: 25, offset })}`),
-    [d, setD] = useState<any>(null);
+    [d, setD] = useState<AnswerOf<Base> | null>(null);
   if (q.data && q.data !== d) setD(q.data);
   const add = useAction(async () => {
-    await api.post(`${base}/claims`, f);
+    await api.post(`${base}/claims`, { ...f, kind: f.kind as ClaimIn["kind"] });
     setOpen("");
     setF({ text: "", kind: "evidence" });
     q.reload();
@@ -797,7 +807,7 @@ export default function Record({ params }: { params: Promise<{ id: string }> }) 
                       : ""}
                     {res.to_look_at.length ? (
                       <ul className="mt-1 list-disc pl-5">
-                        {res.to_look_at.map((n: any, i: number) => (
+                        {res.to_look_at.map((n, i) => (
                           <li key={i}>
                             {n.label}: {n.why} “{n.text}”
                           </li>
@@ -842,7 +852,7 @@ export default function Record({ params }: { params: Promise<{ id: string }> }) 
             )}
             <div className="space-y-4">
               {x.items.length ? (
-                x.items.map((c: any) => (
+                x.items.map((c) => (
                   <Claim
                     key={c.id}
                     base={base}

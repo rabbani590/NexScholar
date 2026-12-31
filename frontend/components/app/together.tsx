@@ -1,8 +1,7 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { useState } from "react";
 import { Eye, Plus } from "lucide-react";
-import { api, items, useAction, useApi } from "./client";
+import { api, type BodyOf, items, useAction, useApi } from "./client";
 import {
   Badge,
   Button,
@@ -210,14 +209,17 @@ const day = (n = 0) => {
   d.setDate(d.getDate() + n);
   return d.toISOString().slice(0, 10);
 };
+type ReportForm = BodyOf<`/projects/${string}/progress-reports`, "post"> & { id?: string };
 export function Reports({ project, access }: { project: string; access: string }) {
   const owner = access === "owner",
-    base = `/projects/${project}/progress-reports`,
+    base = `/projects/${project}/progress-reports` as const,
     q = useApi(`${base}?limit=50`),
-    [f, setF] = useState<any>(null),
+    [f, setF] = useState<ReportForm | null>(null),
     [answer, setAnswer] = useState<{ id: string; body: string } | null>(null);
   const save = useAction(async (send: boolean) => {
-    const body = Object.fromEntries(["period_start", "period_end", ...PARTS.map(([k]) => k)].map((k) => [k, f[k]]));
+    if (!f) return;
+    const { period_start, period_end, done, problems, next_steps, questions } = f;
+    const body = { period_start, period_end, done, problems, next_steps, questions };
     const r = f.id ? await api.patch(`${base}/${f.id}`, body) : await api.post(base, body);
     if (send) {
       setF({ ...f, id: r.id });
@@ -413,8 +415,9 @@ export function Reports({ project, access }: { project: string; access: string }
 }
 
 const DUE: Record<string, string> = { task: "Task", milestone: "Milestone", stage: "End of stage", meeting: "Meeting" };
+type Due = { id: string; kind: string; title: string; date: string; project?: string };
 /** Dates that are close or have passed. */
-export function DueList({ rows, today }: { rows: any[]; today?: string }) {
+export function DueList({ rows, today }: { rows: Due[]; today?: string }) {
   const now = today ?? day();
   return (
     <ul className="-my-3 divide-y divide-border">

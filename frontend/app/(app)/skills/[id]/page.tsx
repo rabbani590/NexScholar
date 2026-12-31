@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { use, useState } from "react";
 import Link from "next/link";
@@ -78,7 +77,7 @@ export default function Skill({ params }: { params: Promise<{ id: string }> }) {
               <Card title="Templates">
                 <ErrorNote error={err} />
                 <ul className="space-y-1">
-                  {s.templates.map((t: any) => (
+                  {s.templates.map((t) => (
                     <li key={t.id}>
                       <Button
                         size="sm"

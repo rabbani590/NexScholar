@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
+import type { Shape } from "@/lib/routes";
 import { use, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { api, useAction, useApi } from "@/components/app/client";
@@ -19,7 +19,7 @@ const FORMATS = [
 ];
 export default function Lab({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params),
-    base = `/projects/${id}/repro`,
+    base = `/projects/${id}/repro` as const,
     q = useApi(base),
     [tab, setTab] = useState("results"),
     pick = useRef<HTMLInputElement>(null);
@@ -30,7 +30,7 @@ export default function Lab({ params }: { params: Promise<{ id: string }> }) {
       q.reload();
       return r;
     }),
-    [got, setGot] = useState<any>(null);
+    [got, setGot] = useState<Shape<"TakenIn"> | null>(null);
   return (
     <Load page={{ href: "/reproducibility", label: "Reproducibility Lab" }} q={q} rows={6}>
       {(d) => {
@@ -63,7 +63,7 @@ export default function Lab({ params }: { params: Promise<{ id: string }> }) {
                         onChange={async (e) => {
                           const f = e.target.files?.[0];
                           e.target.value = "";
-                          if (f) setGot(await take.run(f));
+                          if (f) setGot((await take.run(f)) ?? null);
                         }}
                       />
                     </>
@@ -87,7 +87,7 @@ export default function Lab({ params }: { params: Promise<{ id: string }> }) {
               {!!s.to_do.length && (
                 <Card title="To do">
                   <ul className="list-disc space-y-1 pl-5 text-sm">
-                    {s.to_do.slice(0, 8).map((t: any, i: number) => (
+                    {s.to_do.slice(0, 8).map((t, i) => (
                       <li key={i}>
                         {t.label && <span className="font-medium">{t.label}. </span>}
                         {t.text}

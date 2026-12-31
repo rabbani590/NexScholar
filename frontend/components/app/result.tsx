@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { Markdown } from "./markdown";
 import { Table, show } from "./kit";
@@ -8,7 +7,7 @@ const flat = (v: unknown) =>
   v === null || typeof v !== "object" || (Array.isArray(v) && v.every((x) => x === null || typeof x !== "object"));
 
 /** Shows any structured result from the engine as readable tables and lists. Nothing is recalculated or rounded away here. */
-export function Result({ data, depth = 0, skip = [] }: { data: any; depth?: number; skip?: string[] }) {
+export function Result({ data, depth = 0, skip = [] }: { data: unknown; depth?: number; skip?: string[] }) {
   if (data === null || data === undefined) return null;
   if (typeof data === "string")
     return data.length > 80 || data.includes("\n") ? <Markdown text={data} /> : <p className="text-sm">{data}</p>;

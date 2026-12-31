@@ -8,6 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
+from app.answers import Listed, says
 from app.crud import paged
 from app.deps import CurrentUser, PageDep, SessionDep, get_project_for
 from app.errors import AppError, NotFound
@@ -20,9 +21,11 @@ from app.modules.documents.service import get_document
 from app.modules.documents.validation import MEDIA
 from app.modules.features.service import consume, feature
 from app.modules.jobs import service as jobs
+from app.modules.jobs.answers import JobOut
 from app.modules.skills import catalog
 from app.ratelimit import rate_limit
 
+from . import answers
 from .models import TeamRun, TeamTask
 from .team import AGENTS
 
@@ -71,7 +74,7 @@ async def _begin(session, tasks, user, r: TeamRun, cost: float) -> dict:
                                          params={"run_id": str(r.id)}, max_cost_usd=cost))
 
 
-@router.get("/agents")
+@router.get("/agents", responses=says(Listed[answers.AgentOut]))
 async def list_agents(user: CurrentUser, session: SessionDep):
     off, skills = await catalog.disabled_skills(session), catalog.all_skills()
     items = [{"id": a.id, "name": a.name, "purpose": a.purpose, "available": not set(a.skills) <= off,
@@ -79,7 +82,7 @@ async def list_agents(user: CurrentUser, session: SessionDep):
     return {"items": items, "total": len(items)}
 
 
-@router.get("")
+@router.get("", responses=says(Listed[answers.RunRow]))
 async def list_runs(user: CurrentUser, session: SessionDep, page: PageDep, project_id: uuid.UUID | None = None):
     q = select(TeamRun).where(TeamRun.owner_id == user.id)
     if project_id:
@@ -96,7 +99,7 @@ async def list_runs(user: CurrentUser, session: SessionDep, page: PageDep, proje
     return {"items": [{**_head(r), **counts.get(r.id, {"tasks": {}, "cost_usd": 0.0})} for r in found["items"]], "total": found["total"]}
 
 
-@router.post("", status_code=202, dependencies=[heavy])
+@router.post("", status_code=202, dependencies=[heavy], responses=says(answers.RunStart, 202))
 async def create_run(body: RunIn, user: Allowed, session: SessionDep, tasks: BackgroundTasks):
     if bad := [a for a in body.agents if a not in AGENTS]:
         raise AppError(422, "unknown_agent", f"There is no agent '{bad[0]}'.")
@@ -124,7 +127,7 @@ async def create_run(body: RunIn, user: Allowed, session: SessionDep, tasks: Bac
     return {**_head(r), "job": job}
 
 
-@router.post("/{run_id}/continue", status_code=202, dependencies=[heavy])
+@router.post("/{run_id}/continue", status_code=202, dependencies=[heavy], responses=says(JobOut, 202))
 async def continue_run(run_id: uuid.UUID, body: ContinueIn, user: Allowed, session: SessionDep, tasks: BackgroundTasks):
     """Try the tasks again that did not finish, and write the report anew. Finished tasks are not paid for twice."""
     r = await get_run(session, user, run_id, write=True)
@@ -140,7 +143,7 @@ async def _tasks(session, r: TeamRun) -> list[TeamTask]:
     return list(await session.scalars(select(TeamTask).where(TeamTask.run_id == r.id).order_by(TeamTask.number)))
 
 
-@router.get("/{run_id}")
+@router.get("/{run_id}", responses=says(answers.RunDetail))
 async def read_run(run_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     r = await get_run(session, user, run_id)
     fields = ("id", "number", "agent", "task", "needs", "status", "output", "handoff", "citations", "warnings", "tools", "error",
@@ -157,7 +160,7 @@ async def delete_run(run_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     await session.commit()
 
 
-@router.get("/{run_id}/export", dependencies=[heavy])
+@router.get("/{run_id}/export", dependencies=[heavy], response_class=Response)
 async def export_run(run_id: uuid.UUID, user: CurrentUser, session: SessionDep, format: Literal["docx", "pdf", "md"] = "docx"):
     r = await get_run(session, user, run_id)
     if not r.report:

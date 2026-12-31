@@ -8,22 +8,25 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import case, select
 
+from app.answers import Listed, says, shown
 from app.crud import paged
 from app.deps import CurrentUser, PageDep, SessionDep, get_project_for
 from app.errors import AppError, NotFound
 from app.models import User
 from app.modules.corpus import service as corpus
+from app.modules.corpus.answers import Quoted
 from app.modules.corpus.coding import CONSENT
 from app.modules.documents.router import attachment
 from app.modules.documents.sandbox import run_engine
 from app.modules.documents.validation import MEDIA
 from app.modules.features.service import consume, feature
 from app.modules.jobs import service as jobs
+from app.modules.jobs.answers import JobOut
 from app.modules.literature import service as literature
 from app.modules.literature.models import LiteratureSearch
 from app.ratelimit import rate_limit
 
-from . import service
+from . import answers, service
 from .models import GapAnalysis, ResearchGap
 
 router = APIRouter(prefix="/gap-analyses", tags=["research gaps"])
@@ -52,7 +55,7 @@ class AnalysisOut(BaseModel):
     project_id: uuid.UUID | None
     collection_id: uuid.UUID
     question: str
-    expected: dict
+    expected: shown(dict, dict[str, list[str]])
     analysed_at: datetime | None
     created_at: datetime
 
@@ -64,17 +67,26 @@ class GapOut(BaseModel):
     standing: str
     statement: str
     opportunity: str
-    questions: list
-    supporting: list
-    contradicting: list
+    questions: shown(list, list[str])
+    supporting: shown(list, list[Quoted])
+    contradicting: shown(list, list[Quoted])
     search_query: str
     confidence: str
-    confidence_detail: dict
+    confidence_detail: shown(dict, answers.Confidence)
     present: bool
     verification: str
     review_note: str
     reviewed_by: str | None
     reviewed_at: datetime | None
+
+
+class AnalysisDetail(AnalysisOut):
+    coverage: answers.Coverage
+    contradictions: answers.Contradictions
+    notes: list[str]
+    targeted: list[answers.Targeted]
+    gaps: list[GapOut]
+    job: JobOut | None
 
 
 class ReviewIn(BaseModel):
@@ -125,7 +137,7 @@ async def _start(session, tasks, user, a: GapAnalysis, body: RunIn) -> dict:
                                          max_cost_usd=body.max_cost_usd if body.ai else None))
 
 
-@router.get("")
+@router.get("", responses=says(Listed[AnalysisOut]))
 async def list_analyses(user: CurrentUser, session: SessionDep, page: PageDep, project_id: uuid.UUID | None = None):
     q = select(GapAnalysis).where(GapAnalysis.owner_id == user.id)
     if project_id:
@@ -135,7 +147,7 @@ async def list_analyses(user: CurrentUser, session: SessionDep, page: PageDep, p
     return {"items": [AnalysisOut.model_validate(a) for a in found["items"]], "total": found["total"]}
 
 
-@router.post("", status_code=202, dependencies=[heavy])
+@router.post("", status_code=202, dependencies=[heavy], responses=says(answers.GapAnalysisStart, 202))
 async def create_analysis(body: AnalysisIn, user: Allowed, session: SessionDep, tasks: BackgroundTasks):
     col = await corpus.get_collection(session, user, body.collection_id, write=True)
     a = GapAnalysis(owner_id=user.id, project_id=col.project_id, collection_id=col.id, question=body.question.strip(),
@@ -146,7 +158,7 @@ async def create_analysis(body: AnalysisIn, user: Allowed, session: SessionDep, 
     return {**AnalysisOut.model_validate(a).model_dump(), "job": job}
 
 
-@router.post("/{analysis_id}/run", status_code=202, dependencies=[heavy])
+@router.post("/{analysis_id}/run", status_code=202, dependencies=[heavy], responses=says(JobOut, 202))
 async def run_again(analysis_id: uuid.UUID, body: RunIn, user: Allowed, session: SessionDep, tasks: BackgroundTasks):
     """Analyse again after papers were added or checked. Your verdicts on gaps are kept."""
     return await _start(session, tasks, user, await get_analysis(session, user, analysis_id, write=True), body)
@@ -158,7 +170,7 @@ async def _gaps(session, a) -> list[ResearchGap]:
                                       .order_by(ResearchGap.standing.desc(), order, ResearchGap.key)))
 
 
-@router.get("/{analysis_id}")
+@router.get("/{analysis_id}", responses=says(AnalysisDetail))
 async def read_analysis(analysis_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     a = await get_analysis(session, user, analysis_id)
     return {**AnalysisOut.model_validate(a).model_dump(), "coverage": a.coverage, "contradictions": a.contradictions,
@@ -183,7 +195,7 @@ async def review_gap(analysis_id: uuid.UUID, gap_id: uuid.UUID, body: ReviewIn, 
     return g
 
 
-@router.post("/{analysis_id}/gaps/{gap_id}/search", dependencies=[Depends(rate_limit("literature-lookup", 40, 60))])
+@router.post("/{analysis_id}/gaps/{gap_id}/search", dependencies=[Depends(rate_limit("literature-lookup", 40, 60))], responses=says(answers.GapSearch))
 async def search_gap(analysis_id: uuid.UUID, gap_id: uuid.UUID, body: SearchIn, user: Allowed, session: SessionDep):
     """Look for work that already fills the gap. Read the results, then record the search."""
     a, _ = await _gap(session, user, analysis_id, gap_id)
@@ -209,7 +221,7 @@ async def record_search(analysis_id: uuid.UUID, gap_id: uuid.UUID, body: RecordS
     return g
 
 
-@router.get("/{analysis_id}/report", dependencies=[heavy])
+@router.get("/{analysis_id}/report", dependencies=[heavy], response_class=Response)
 async def gap_report(analysis_id: uuid.UUID, user: CurrentUser, session: SessionDep, format: Literal["docx", "pdf", "md"] = "docx"):
     a = await get_analysis(session, user, analysis_id)
     if not a.analysed_at:

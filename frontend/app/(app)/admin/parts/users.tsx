@@ -1,7 +1,6 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { useState } from "react";
-import { api, useAction, useApi } from "@/components/app/client";
+import { api, type BodyOf, type Shape, useAction, useApi } from "@/components/app/client";
 import { Check, Field, Input, Load, Select } from "@/components/app/kit";
 import { date, money } from "@/components/app/format";
 import { ROLES, iso, Form } from "./shared";
@@ -23,8 +22,9 @@ export function UserPanel({ id, onChange }: { id: string; onChange: () => void }
     </Load>
   );
 }
-function UserForms({ u, done }: { u: any; done: () => void }) {
-  const [role, setRole] = useState(u.role),
+type Role = NonNullable<BodyOf<`/admin/users/${string}`, "patch">["role"]>;
+function UserForms({ u, done }: { u: Shape<"UserDetail">; done: () => void }) {
+  const [role, setRole] = useState(u.role as Role),
     [active, setActive] = useState(u.is_active),
     [b, setB] = useState({ amount: String(u.ai_budget_usd), reason: "" }),
     [g, setG] = useState({ ends: "", reason: "" });
@@ -69,7 +69,7 @@ function UserForms({ u, done }: { u: any; done: () => void }) {
         <h3 className="mb-3 font-heading font-bold">Access</h3>
         <Form go={save}>
           <Field label="Role">
-            <Select options={ROLES} value={role} onChange={(e) => setRole(e.target.value)} />
+            <Select options={ROLES} value={role} onChange={(e) => setRole(e.target.value as Role)} />
           </Field>
           <Check label="This account can sign in" checked={active} onChange={(e) => setActive(e.target.checked)} />
           <p className="text-sm text-muted-foreground">Any change signs the person out on every device.</p>

@@ -5,6 +5,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import delete, select
 
 from app import email
+from app.answers import Answer, says
 from app.config import settings
 from app.deps import AdminUser, CurrentUser, SessionDep, SessionRecordDep
 from app.errors import AppError, NotFound
@@ -12,6 +13,11 @@ from app.models import User, UserSession
 from app.modules.auth import oidc, schemas, service
 from app.ratelimit import hit, rate_limit
 from app.security import audit, csrf_for, hash_password
+
+
+class CsrfOut(Answer):
+    csrf_token: str
+
 
 router = APIRouter(tags=["auth"])
 public = Depends(rate_limit("auth", 30, 60))
@@ -138,7 +144,7 @@ async def mfa_setup(user: CurrentUser, session: SessionDep):
     return result
 
 
-@router.post("/auth/mfa/verify", response_model=schemas.MfaVerifyOut, response_model_exclude_none=True)
+@router.post("/auth/mfa/verify", response_model=schemas.MfaVerifyOut, response_model_exclude_unset=True)
 async def mfa_verify(data: schemas.MfaCodeIn, request: Request, response: Response,
                      record: SessionRecordDep, session: SessionDep):
     """Finishes setup when two-step sign-in is off, or the second step of a login when it is on."""
@@ -165,7 +171,7 @@ async def mfa_verify(data: schemas.MfaCodeIn, request: Request, response: Respon
     token = await service.open_session(session, request, user, mfa_passed=True)
     await session.commit()
     service.set_cookies(response, token)
-    return {"user": user, "recovery_codes": codes}
+    return {"status": "ok", "user": user} | ({"recovery_codes": codes} if codes else {})
 
 
 @router.post("/auth/mfa/disable", response_model=schemas.Message)
@@ -284,7 +290,7 @@ async def delete_me(data: schemas.DeleteMeIn, response: Response, user: CurrentU
     return {"message": "Your account and research data are deleted."}
 
 
-@router.get("/auth/csrf")
+@router.get("/auth/csrf", responses=says(CsrfOut))
 async def csrf(request: Request, _: SessionRecordDep):
     return {"csrf_token": csrf_for(request.cookies[service.SESSION_COOKIE])}
 

@@ -1,8 +1,7 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { use, useState } from "react";
 import { CalendarRange, Pencil, Plus, Trash2 } from "lucide-react";
-import { api, items, useAction, useApi } from "@/components/app/client";
+import { type AnswerOf, api, type BodyOf, items, type Shape, useAction, useApi } from "@/components/app/client";
 import {
   Badge,
   Button,
@@ -27,6 +26,14 @@ import { DueList, History, isReviewer } from "@/components/app/together";
 import { date, dateTime, label } from "@/components/app/format";
 import { cn } from "@/lib/utils";
 
+type PlanData = AnswerOf<`/projects/${string}/plan`>;
+type Task = AnswerOf<`/projects/${string}/tasks`>["items"][number];
+type TaskIn = BodyOf<`/projects/${string}/tasks`, "post">;
+type StageKey = NonNullable<BodyOf<`/projects/${string}/plan`, "put">["stages"]>[number];
+type StageIn = BodyOf<`/projects/${string}/plan/stages/${string}`, "patch">;
+type Meeting = AnswerOf<`/projects/${string}/meetings`>["items"][number];
+type Dated = Shape<"StageRow"> & { start_date: string; end_date: string };
+
 const STAGE = [
   { value: "not_started", label: "Not started" },
   { value: "in_progress", label: "In progress" },
@@ -38,7 +45,7 @@ const TASK = [
   { value: "in_progress", label: "In progress" },
   { value: "done", label: "Done" },
 ];
-const KEYS = [
+const KEYS: StageKey[] = [
   "topic",
   "proposal",
   "literature",
@@ -78,21 +85,20 @@ const BAR: Record<string, string> = {
 };
 
 /** Stages against time. Every bar carries its name and dates in the list below, so colour is only a help. */
-function Timeline({ d, onPick }: { d: any; onPick?: (s: any) => void }) {
-  const dated = d.stages.filter((s: any) => s.start_date && s.end_date);
+function Timeline({ d, onPick }: { d: PlanData; onPick?: (s: Shape<"StageRow">) => void }) {
+  const dated = d.stages.filter((s): s is Dated => !!s.start_date && !!s.end_date);
+  const marks = d.milestones.filter((m): m is typeof m & { due_date: string } => !!m.due_date);
   const points = [
-    d.plan.start_date,
-    d.plan.end_date,
-    ...dated.flatMap((s: any) => [s.start_date, s.end_date]),
-    ...d.milestones.map((m: any) => m.due_date).filter(Boolean),
+    ...(d.plan ? [d.plan.start_date, d.plan.end_date] : []),
+    ...dated.flatMap((s) => [s.start_date, s.end_date]),
+    ...marks.map((m) => m.due_date),
   ].map(at);
   const a = Math.min(...points),
     b = Math.max(...points),
     pos = (x: string) => ((at(x) - a) / (b - a || 1)) * 100;
   const years: number[] = [];
   for (let y = new Date(a).getUTCFullYear() + 1; Date.UTC(y, 0, 1) <= b; y++) years.push(y);
-  const today = pos(d.today),
-    marks = d.milestones.filter((m: any) => m.due_date);
+  const today = pos(d.today);
   return (
     <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Timeline">
       <div className="min-w-[40rem] pr-2 pb-1">
@@ -118,7 +124,7 @@ function Timeline({ d, onPick }: { d: any; onPick?: (s: any) => void }) {
             )}
           </div>
           <ul>
-            {dated.map((s: any) => {
+            {dated.map((s) => {
               const name = `${s.title}: ${date(s.start_date)} to ${date(s.end_date)}, ${STAGE.find((x) => x.value === s.status)?.label.toLowerCase()}`;
               const bar = <span className={cn("block h-4 rounded-sm", BAR[s.status])} />;
               return (
@@ -160,7 +166,7 @@ function Timeline({ d, onPick }: { d: any; onPick?: (s: any) => void }) {
               <li className="grid grid-cols-[10rem_1fr] items-center gap-x-3 py-1.5 text-sm">
                 <span>Milestones</span>
                 <span className="relative h-4">
-                  {marks.map((m: any) => (
+                  {marks.map((m) => (
                     <span
                       key={m.id}
                       role="img"
@@ -192,13 +198,11 @@ function Timeline({ d, onPick }: { d: any; onPick?: (s: any) => void }) {
   );
 }
 
-function PlanForm({ id, d, onDone }: { id: string; d: any; onDone: (d: any) => void }) {
+function PlanForm({ id, d, onDone }: { id: string; d: PlanData; onDone: (d: PlanData) => void }) {
   const [f, setF] = useState({
     start_date: d.plan?.start_date ?? iso(0),
     end_date: d.plan?.end_date ?? iso(3),
-    stages: (d.stages.length
-      ? d.stages.map((s: any) => s.key).filter((k: string) => k !== "custom")
-      : KEYS) as string[],
+    stages: (d.stages.length ? d.stages.map((s) => s.key).filter((k: string) => k !== "custom") : KEYS) as StageKey[],
   });
   const run = useAction(async () => onDone(await api.put(`/projects/${id}/plan`, f)));
   return (
@@ -259,28 +263,36 @@ const blankTask = {
   assignee_id: "",
   stage_id: "",
 };
-function Tasks({ id, d, onChange }: { id: string; d: any; onChange: () => void }) {
-  const base = `/projects/${id}/tasks`,
+type TaskForm = typeof blankTask & { id?: string };
+function Tasks({ id, d, onChange }: { id: string; d: PlanData; onChange: () => void }) {
+  const base = `/projects/${id}/tasks` as const,
     [show, setShow] = useState("open"),
     q = useApi(
       `${base}?limit=100&${show === "mine" ? "status=open&mine=true" : show === "all" ? "" : `status=${show}`}`,
     ),
-    [f, setF] = useState<any>(null),
+    [f, setF] = useState<TaskForm | null>(null),
     edit = d.access !== "viewer";
   const again = () => {
     q.reload();
     onChange();
   };
   const save = useAction(async () => {
-    const b = Object.fromEntries(
-      Object.keys(blankTask).map((k) => [k, ["due_date", "assignee_id", "stage_id"].includes(k) ? f[k] || null : f[k]]),
-    );
+    if (!f) return;
+    const b = {
+      title: f.title,
+      description: f.description,
+      status: f.status as TaskIn["status"],
+      priority: f.priority as TaskIn["priority"],
+      due_date: f.due_date || null,
+      assignee_id: f.assignee_id || null,
+      stage_id: f.stage_id || null,
+    };
     if (f.id) await api.patch(`${base}/${f.id}`, b);
     else await api.post(base, b);
     setF(null);
     again();
   });
-  const move = useAction(async (t: any, status: string) => {
+  const move = useAction(async (t: Task, status: TaskIn["status"]) => {
     await api.patch(`${base}/${t.id}`, { status });
     again();
   });
@@ -336,7 +348,7 @@ function Tasks({ id, d, onChange }: { id: string; d: any; onChange: () => void }
                       {[
                         t.assignee ? `For ${t.assignee}` : "Not given to anyone",
                         t.due_date && `due ${date(t.due_date)}`,
-                        d.stages.find((s: any) => s.id === t.stage_id)?.title,
+                        d.stages.find((s) => s.id === t.stage_id)?.title,
                       ]
                         .filter(Boolean)
                         .join(", ")}
@@ -347,7 +359,7 @@ function Tasks({ id, d, onChange }: { id: string; d: any; onChange: () => void }
                     className="w-36"
                     options={TASK}
                     value={t.status}
-                    onChange={(e) => move.run(t, e.target.value)}
+                    onChange={(e) => move.run(t, e.target.value as TaskIn["status"])}
                   />
                   {edit && (
                     <span className="flex">
@@ -405,7 +417,7 @@ function Tasks({ id, d, onChange }: { id: string; d: any; onChange: () => void }
               <Field label="Who">
                 <Select
                   placeholder="Nobody yet"
-                  options={d.people.map((p: any) => ({ value: p.id, label: p.name }))}
+                  options={d.people.map((p) => ({ value: p.id, label: p.name }))}
                   value={f.assignee_id}
                   onChange={(e) => setF({ ...f, assignee_id: e.target.value })}
                 />
@@ -416,7 +428,7 @@ function Tasks({ id, d, onChange }: { id: string; d: any; onChange: () => void }
               <Field label="Stage">
                 <Select
                   placeholder="No stage"
-                  options={d.stages.map((s: any) => ({ value: s.id, label: s.title }))}
+                  options={d.stages.map((s) => ({ value: s.id, label: s.title }))}
                   value={f.stage_id}
                   onChange={(e) => setF({ ...f, stage_id: e.target.value })}
                 />
@@ -442,19 +454,24 @@ function Tasks({ id, d, onChange }: { id: string; d: any; onChange: () => void }
   );
 }
 
+type Blank = { at: string; minutes: number | string } & Pick<
+  Meeting,
+  "title" | "place" | "agenda" | "notes" | "decisions"
+>;
 const local = (s: string) => {
   const d = new Date(s);
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
 function Meetings({ id, owner, onChange }: { id: string; owner: boolean; onChange: () => void }) {
-  const base = `/projects/${id}/meetings`,
+  const base = `/projects/${id}/meetings` as const,
     q = useApi(`${base}?limit=100`),
-    [f, setF] = useState<any>(null),
+    [f, setF] = useState<(Omit<Partial<Meeting>, "minutes"> & Blank) | null>(null),
     again = () => {
       q.reload();
       onChange();
     };
   const save = useAction(async () => {
+    if (!f) return;
     const b = {
       title: f.title,
       held_at: new Date(f.at).toISOString(),
@@ -529,11 +546,13 @@ function Meetings({ id, owner, onChange }: { id: string; owner: boolean; onChang
                     />
                   )}
                 </div>
-                {[
-                  ["agenda", "Agenda"],
-                  ["notes", "Notes"],
-                  ["decisions", "Decisions"],
-                ].map(
+                {(
+                  [
+                    ["agenda", "Agenda"],
+                    ["notes", "Notes"],
+                    ["decisions", "Decisions"],
+                  ] as const
+                ).map(
                   ([k, l]) =>
                     m[k] && (
                       <div key={k}>
@@ -582,11 +601,13 @@ function Meetings({ id, owner, onChange }: { id: string; owner: boolean; onChang
                 <Input value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} />
               </Field>
             </div>
-            {[
-              ["agenda", "Agenda"],
-              ["notes", "Notes"],
-              ["decisions", "Decisions"],
-            ].map(([k, l]) => (
+            {(
+              [
+                ["agenda", "Agenda"],
+                ["notes", "Notes"],
+                ["decisions", "Decisions"],
+              ] as const
+            ).map(([k, l]) => (
               <Field key={k} label={l}>
                 <Textarea rows={3} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
               </Field>
@@ -604,19 +625,26 @@ function Meetings({ id, owner, onChange }: { id: string; owner: boolean; onChang
   );
 }
 
+type StageForm = Pick<Shape<"StageRow">, "title" | "note" | "status"> & {
+  id?: string;
+  key?: string;
+  start_date?: string | null;
+  end_date?: string | null;
+};
 export default function Plan({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params),
     q = useApi(`/projects/${id}/plan`),
     [tab, setTab] = useState("timeline"),
-    [s, setS] = useState<any>(null),
+    [s, setS] = useState<StageForm | null>(null),
     [again, setAgain] = useState(false);
   const save = useAction(async () => {
+    if (!s) return;
     const b = {
       title: s.title,
       start_date: s.start_date || null,
       end_date: s.end_date || null,
       note: s.note,
-      status: s.status,
+      status: s.status as StageIn["status"],
     };
     if (s.id) await api.patch(`/projects/${id}/plan/stages/${s.id}`, b);
     else
@@ -628,7 +656,7 @@ export default function Plan({ params }: { params: Promise<{ id: string }> }) {
     await api.patch(`/projects/${id}/plan`, { reminders: on });
     q.reload();
   });
-  const pick = (x: any) => {
+  const pick = (x: StageForm) => {
     save.setError(null);
     setS({ ...x, start_date: x.start_date ?? "", end_date: x.end_date ?? "" });
   };
@@ -709,7 +737,7 @@ export default function Plan({ params }: { params: Promise<{ id: string }> }) {
                     <Stat
                       label="Behind the plan"
                       value={p.late.length}
-                      hint={p.late.map((x: any) => x.title).join(", ") || "No stage is late."}
+                      hint={p.late.map((x) => x.title).join(", ") || "No stage is late."}
                     />
                   </div>
                   <Card title="Timeline">
@@ -732,7 +760,7 @@ export default function Plan({ params }: { params: Promise<{ id: string }> }) {
                       }
                     >
                       <ul className="-my-3 divide-y divide-border">
-                        {d.stages.map((x: any) => (
+                        {d.stages.map((x) => (
                           <li key={x.id} className="flex items-start gap-3 py-3 text-sm">
                             <div className="min-w-0 flex-1">
                               <p className="font-medium">{x.title}</p>
@@ -810,14 +838,14 @@ export default function Plan({ params }: { params: Promise<{ id: string }> }) {
                     <Field label="Start">
                       <Input
                         type="date"
-                        value={s.start_date}
+                        value={s.start_date ?? ""}
                         onChange={(e) => setS({ ...s, start_date: e.target.value })}
                       />
                     </Field>
                     <Field label="End">
                       <Input
                         type="date"
-                        value={s.end_date}
+                        value={s.end_date ?? ""}
                         onChange={(e) => setS({ ...s, end_date: e.target.value })}
                       />
                     </Field>

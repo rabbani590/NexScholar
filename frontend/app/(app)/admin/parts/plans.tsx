@@ -1,8 +1,7 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import { api, ApiError, items, useAction, useApi } from "@/components/app/client";
+import { api, ApiError, type BodyOf, items, type Shape, useAction, useApi } from "@/components/app/client";
 import {
   Badge,
   Button,
@@ -20,15 +19,36 @@ import {
 import { label, minor, money, toMinor } from "@/components/app/format";
 import { PROVIDERS, Form } from "./shared";
 
+type PlanIn = BodyOf<"/admin/plans", "post">;
+type Draft = {
+  id?: string;
+  code: string;
+  name: string;
+  description: string;
+  kind: PlanIn["kind"];
+  currency: string;
+  interval: PlanIn["interval"];
+  price: string;
+  text: string;
+  ai_budget_usd: number | string;
+  active: boolean;
+};
+
 export function Plans() {
   const q = useApi("/admin/plans");
-  const [p, setP] = useState<any>(null),
+  const [p, setP] = useState<Draft | null>(null),
     [err, setErr] = useState<ApiError | null>(null);
-  const open = (x?: any) => {
+  const open = (x?: Shape<"PlanAdminOut">) => {
     save.setError(null);
     setP(
       x
-        ? { ...x, price: x.amount_minor === null ? "" : String(x.amount_minor / 100), text: x.features.join("\n") }
+        ? {
+            ...x,
+            kind: x.kind as Draft["kind"],
+            interval: x.interval as Draft["interval"],
+            price: x.amount_minor === null ? "" : String(x.amount_minor / 100),
+            text: x.features.join("\n"),
+          }
         : {
             code: "",
             name: "",
@@ -44,6 +64,7 @@ export function Plans() {
     );
   };
   const save = useAction(async () => {
+    if (!p) return;
     const b = {
       name: p.name,
       description: p.description,
@@ -60,7 +81,7 @@ export function Plans() {
     setP(null);
     q.reload();
   });
-  const set = (k: string) => (e: any) => setP({ ...p, [k]: e.target.value });
+  const set = (k: string) => (e: { target: { value: string } }) => p && setP({ ...p, [k]: e.target.value });
   return (
     <>
       <div className="mb-4">
@@ -126,7 +147,9 @@ export function Plans() {
                               onClick={async () => {
                                 setErr(null);
                                 try {
-                                  await api.post(`/admin/plans/${x.id}/publish`, { provider: n });
+                                  await api.post(`/admin/plans/${x.id}/publish`, {
+                                    provider: n as "stripe" | "razorpay",
+                                  });
                                   q.reload();
                                 } catch (e) {
                                   setErr(e as ApiError);

@@ -10,6 +10,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from app import errors
+from app.answers import Answer, says
 from app.config import settings
 from app.db import SessionLocal
 from app.modules.registry import MODULES, import_all_models, load
@@ -67,6 +68,12 @@ class GuardMiddleware:
         return None
 
 
+class Ready(Answer):
+    status: str
+    checks: dict[str, str]
+    modules: list[str]
+
+
 def create_app() -> FastAPI:
     if settings.sentry_dsn:
         import sentry_sdk
@@ -92,12 +99,12 @@ def create_app() -> FastAPI:
                                dependencies=[Depends(shared_limit("api", 600, 12_000))])
             app.state.modules.append(name)
 
-    @app.get("/healthz", tags=["health"])
+    @app.get("/healthz", tags=["health"], responses=says(dict[str, str]))
     async def healthz():
         return {"status": "ok"}
 
-    @app.get("/readyz", tags=["health"])
-    @app.get(f"{settings.api_prefix}/health", tags=["health"])
+    @app.get("/readyz", tags=["health"], responses=says(Ready))
+    @app.get(f"{settings.api_prefix}/health", tags=["health"], responses=says(Ready))
     async def readyz():
         checks = {}
         try:

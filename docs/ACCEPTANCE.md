@@ -54,5 +54,4 @@ The backend could not pass an OpenAlex key to the engine. It now reads `OPENALEX
 - Load with many users at once.
 - Tax invoices.
 - Pillow 13.0.0 has a known crash in `ImageMath` (CVE-2026-137940). Nothing here and no installed library uses `ImageMath`, so it cannot be reached. Move to 13.1.0 once it is on PyPI.
-- Types for the API answers. Most workspace screens read them as `any`, so a renamed field is found by the browser tests and not by the compiler.
 - An independent security review. The privacy policy and terms are drafts that need your company details and a lawyer.

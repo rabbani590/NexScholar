@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { items, useApi } from "@/components/app/client";
 import { Badge, Bars, Card, Load, Notice, Stat } from "@/components/app/kit";
@@ -48,14 +47,7 @@ export function Metrics() {
               value={m.ai.available ? num(m.ai.failed) : "Unknown"}
               hint={m.ai.available ? `of ${num(m.ai.requests)} this month` : undefined}
             />
-            <Stat
-              label="Storage"
-              value={
-                m.storage.available
-                  ? bytes(m.storage.bytes ?? m.storage.total_bytes ?? m.storage.size_bytes)
-                  : "Unknown"
-              }
-            />
+            <Stat label="Storage" value={m.storage.available ? bytes(m.storage.bytes) : "Unknown"} />
             <Stat label="Payments received" value={sums(m.payments.received_this_month)} hint="This month" />
             <Stat label="Refunded" value={sums(m.payments.refunded_this_month)} hint="This month" />
             <Stat label="Failed payments" value={num(m.payments.failed_this_month)} hint="This month" />
@@ -71,7 +63,7 @@ export function Metrics() {
               </Card>
               <Card title="Highest AI cost by user">
                 <Bars
-                  data={(m.ai.top_users ?? []).map((u: any) => ({
+                  data={(m.ai.top_users ?? []).map((u) => ({
                     label: u.email ?? "Deleted account",
                     value: u.cost_usd,
                   }))}
@@ -83,7 +75,7 @@ export function Metrics() {
                   <p className="text-sm text-muted-foreground">Nobody.</p>
                 ) : (
                   <ul className="-my-2 divide-y divide-border">
-                    {m.ai.cost_alerts.map((a: any) => (
+                    {m.ai.cost_alerts.map((a) => (
                       <li key={a.user_id} className="flex justify-between gap-3 py-2 text-sm">
                         <span className="truncate">{a.email}</span>
                         <span className="tabular-nums">
@@ -98,7 +90,7 @@ export function Metrics() {
           )}
           <Card title="Payment providers">
             <ul className="grid gap-3 sm:grid-cols-2">
-              {Object.entries<any>(m.payments.providers).map(([n, p]) => (
+              {Object.entries(m.payments.providers).map(([n, p]) => (
                 <li key={n} className="flex items-center gap-2 text-sm">
                   <strong className="mr-1">{label(n)}</strong>
                   <Badge tone={p.payments ? "good" : "neutral"}>

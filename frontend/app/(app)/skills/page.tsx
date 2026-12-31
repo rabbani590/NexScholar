@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import Link from "next/link";
 import { useState } from "react";
@@ -13,7 +12,7 @@ export default function Skills() {
   const [term, setTerm] = useState(""),
     [cat, setCat] = useState("");
   const all = items(q.data);
-  const cats: any[] = q.data?.categories ?? [];
+  const cats = q.data?.categories ?? [];
   const shown = all.filter(
     (s) =>
       (!cat || s.category === cat) &&

@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from starlette.concurrency import run_in_threadpool
 
+from app.answers import Listed, says, shown
 from app.crud import apply_changes, paged
 from app.deps import CurrentUser, PageDep, SessionDep, access_to, get_project_for, note_activity
 from app.engine import engine_module, run_engine
@@ -26,7 +27,7 @@ from app.modules.skills import catalog
 from app.modules.thesis.compare import number_changes
 from app.ratelimit import rate_limit
 
-from . import service, templates
+from . import answers, service, templates
 from .models import Proposal, ProposalSection, ProposalVersion
 
 router = APIRouter(tags=["proposal builder"])
@@ -98,8 +99,8 @@ class SectionOut(BaseModel):
     status: str
     revision: int
     ai_assisted: bool
-    evidence: list
-    suggestion: dict | None
+    evidence: shown(list, list[answers.SectionEvidence])
+    suggestion: shown(dict | None, answers.SectionSuggestion | None)
     updated_at: datetime
 
 
@@ -112,9 +113,22 @@ class ProposalOut(BaseModel):
     approach: str
     citation_style: str
     currency: str
-    budget: list
+    budget: shown(list, list[answers.BudgetLine])
     created_at: datetime
     updated_at: datetime
+
+
+class ProposalRow(ProposalOut):
+    project_title: str
+
+
+class ProposalDetail(ProposalRow):
+    access: str
+    field: str
+    sections: list[SectionOut]
+    budget_total: str
+    references: str
+    check: answers.ProposalCheck
 
 
 async def _proposal(session, user, proposal_id, write=False) -> tuple[Proposal, Project]:
@@ -144,13 +158,13 @@ def _put(s: ProposalSection, content: str) -> None:
         s.content, s.revision, s.status = content, s.revision + 1, "draft" if content.strip() else "empty"
 
 
-@router.get("/proposal-templates")
+@router.get("/proposal-templates", responses=says(answers.Templates))
 async def list_templates(user: CurrentUser):
     items = [{"id": k, "name": v["name"], "subfields": v.get("subfields", []), "approaches": v.get("default_approaches", [])} for k, v in catalog.disciplines().items()]
     return {"items": items, "total": len(items), "approaches": templates.APPROACHES}
 
 
-@router.get("/proposals")
+@router.get("/proposals", responses=says(Listed[ProposalRow]))
 async def list_proposals(user: CurrentUser, session: SessionDep, page: PageDep, project_id: uuid.UUID | None = None):
     q = select(Proposal, Project.title, func.count().over()).join(Project, Project.id == Proposal.project_id)
     if project_id:
@@ -162,7 +176,7 @@ async def list_proposals(user: CurrentUser, session: SessionDep, page: PageDep, 
     return {"items": [{**ProposalOut.model_validate(p).model_dump(), "project_title": t} for p, t, _ in rows], "total": rows[0][2] if rows else 0}
 
 
-@router.post("/projects/{project_id}/proposals", status_code=201)
+@router.post("/projects/{project_id}/proposals", status_code=201, responses=says(ProposalDetail, 201))
 async def create_proposal(project_id: uuid.UUID, body: ProposalIn, user: Allowed, session: SessionDep):
     project = await get_project_for(user, project_id, session, write=True)
     if body.discipline not in catalog.disciplines():
@@ -178,7 +192,7 @@ async def create_proposal(project_id: uuid.UUID, body: ProposalIn, user: Allowed
     return await read_proposal(p.id, user, session)
 
 
-@router.get("/proposals/{proposal_id}")
+@router.get("/proposals/{proposal_id}", responses=says(ProposalDetail))
 async def read_proposal(proposal_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     p, project = await _proposal(session, user, proposal_id)
     rows = await service.sections_of(session, p.id)
@@ -320,14 +334,14 @@ def _version(v: ProposalVersion) -> dict:
     return {k: getattr(v, k) for k in ("id", "number", "note", "author_name", "saved_at")}
 
 
-@router.get("/proposals/{proposal_id}/versions")
+@router.get("/proposals/{proposal_id}/versions", responses=says(Listed[answers.ProposalVersionOut]))
 async def list_versions(proposal_id: uuid.UUID, user: CurrentUser, session: SessionDep, page: PageDep):
     p, _ = await _proposal(session, user, proposal_id)
     found = await paged(session, select(ProposalVersion).where(ProposalVersion.proposal_id == p.id).order_by(ProposalVersion.number.desc()), page)
     return {"items": [_version(v) for v in found["items"]], "total": found["total"]}
 
 
-@router.post("/proposals/{proposal_id}/versions", status_code=201)
+@router.post("/proposals/{proposal_id}/versions", status_code=201, responses=says(answers.ProposalVersionOut, 201))
 async def keep_version(proposal_id: uuid.UUID, body: VersionIn, user: Allowed, session: SessionDep):
     p, _ = await _proposal(session, user, proposal_id, write=True)
     await session.execute(select(Proposal.id).where(Proposal.id == p.id).with_for_update())
@@ -336,7 +350,7 @@ async def keep_version(proposal_id: uuid.UUID, body: VersionIn, user: Allowed, s
     return _version(v)
 
 
-@router.post("/proposals/{proposal_id}/versions/{number}/restore")
+@router.post("/proposals/{proposal_id}/versions/{number}/restore", responses=says(ProposalDetail))
 async def restore_version(proposal_id: uuid.UUID, number: int, user: Allowed, session: SessionDep):
     """Put an earlier version back. The text of today is kept as a version first."""
     p, _ = await _proposal(session, user, proposal_id, write=True)
@@ -354,7 +368,7 @@ async def restore_version(proposal_id: uuid.UUID, number: int, user: Allowed, se
     return await read_proposal(p.id, user, session)
 
 
-@router.get("/proposals/{proposal_id}/export", dependencies=[Depends(rate_limit("proposal-export", 20, 60))])
+@router.get("/proposals/{proposal_id}/export", dependencies=[Depends(rate_limit("proposal-export", 20, 60))], response_class=Response)
 async def export(proposal_id: uuid.UUID, user: CurrentUser, session: SessionDep, format: Literal["docx", "pdf", "md"] = "docx"):
     p, project = await _proposal(session, user, proposal_id)
     owner = await session.get(User, project.owner_id)

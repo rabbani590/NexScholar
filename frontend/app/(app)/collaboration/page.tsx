@@ -10,7 +10,7 @@ export default function Collaboration() {
   const q = useApi("/team/projects?limit=100"),
     inv = useApi("/team/invitations"),
     mine = useProjects();
-  const act = useAction(async (id: string, a: string) => {
+  const act = useAction(async (id: string, a: "accept" | "decline") => {
     await api.post(`/team/invitations/${id}/${a}`);
     inv.reload();
     q.reload();

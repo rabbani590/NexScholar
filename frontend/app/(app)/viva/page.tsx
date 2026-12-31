@@ -3,7 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Mic } from "lucide-react";
-import { api, items, useAction, useApi } from "@/components/app/client";
+import { api, type BodyOf, items, useAction, useApi } from "@/components/app/client";
 import {
   Button,
   Card,
@@ -22,6 +22,8 @@ import {
 import { Allowance, Consent } from "@/components/app/research";
 import { useProjects } from "@/components/app/session";
 import { date, label, num } from "@/components/app/format";
+
+type VivaIn = BodyOf<`/projects/${string}/viva-sessions`, "post">;
 
 const MODES = {
   basic: "Basic viva",
@@ -86,6 +88,8 @@ export default function Viva() {
       ids = (k: string) => picked.filter((x) => x.startsWith(k)).map((x) => x.slice(2));
     const v = await api.post(`/projects/${project}/viva-sessions`, {
       ...body,
+      mode: body.mode as VivaIn["mode"],
+      style: body.style as VivaIn["style"],
       chapter_ids: ids("c:"),
       document_ids: ids("d:"),
       ai_consent: agree,

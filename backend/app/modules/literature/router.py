@@ -11,7 +11,9 @@ from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from sqlalchemy import func, or_, select
 
+from app.answers import Listed, says, shown
 from app.deps import CurrentUser, PageDep, PremiumUser, SessionDep, get_project_for
+from app.modules.corpus.answers import Person
 from app.modules.documents import service as documents
 from app.modules.documents.errors import ResearchError
 from app.modules.documents.router import attachment
@@ -19,7 +21,7 @@ from app.modules.documents.sandbox import run_engine
 from app.modules.documents.validation import MEDIA
 from app.ratelimit import rate_limit
 
-from . import service
+from . import answers, service
 from .models import LiteratureSearch, SavedPaper
 
 router = APIRouter(prefix="/literature", tags=["literature"])
@@ -74,19 +76,29 @@ class PaperOut(BaseModel):
     id: uuid.UUID
     project_id: uuid.UUID | None
     title: str
-    authors: list
+    authors: shown(list, list[Person])
     year: int | None
     container: str | None
     doi: str | None
     abstract: str | None
     source: str
     retrieved_at: datetime
-    record: dict[str, Any]
+    record: shown(dict[str, Any], answers.PaperRecord)
     doi_status: str | None
     doi_checked_at: datetime | None
     notes: str
-    tags: list
+    tags: shown(list, list[str])
     created_at: datetime
+
+
+class SavedPapers(BaseModel):
+    items: list[PaperOut]
+    total: int
+    skipped_duplicates: int
+
+
+class ImportedPapers(SavedPapers):
+    warnings: list[str]
 
 
 class PaperPatch(BaseModel):
@@ -163,7 +175,7 @@ class ZoteroIn(BaseModel):
 # ---------- lookups
 
 
-@router.get("/search", dependencies=[outside])
+@router.get("/search", dependencies=[outside], responses=says(answers.SearchAnswer))
 async def search(
     user: PremiumUser,
     session: SessionDep,
@@ -195,7 +207,7 @@ async def search(
     }
 
 
-@router.get("/searches")
+@router.get("/searches", responses=says(Listed[answers.SearchRow]))
 async def searches(user: CurrentUser, session: SessionDep, page: PageDep, project_id: uuid.UUID | None = None):
     if project_id:
         await get_project_for(user, project_id, session)
@@ -216,13 +228,13 @@ async def searches(user: CurrentUser, session: SessionDep, page: PageDep, projec
     }
 
 
-@router.get("/metadata", dependencies=[outside])
+@router.get("/metadata", dependencies=[outside], responses=says(answers.RecordFound))
 async def metadata(user: PremiumUser, identifier: Annotated[str, Query(min_length=3, max_length=300)]):
     """Metadata and, where the service has it, the abstract, for a DOI or PMID:12345."""
     return await service.metadata(identifier)
 
 
-@router.get("/trends", dependencies=[outside])
+@router.get("/trends", dependencies=[outside], responses=says(answers.Trends))
 async def trends(
     user: PremiumUser,
     q: Annotated[str, Query(min_length=2, max_length=500)],
@@ -232,13 +244,13 @@ async def trends(
     return await service.trends(q, from_year, to_year)
 
 
-@router.post("/zotero", dependencies=[outside])
+@router.post("/zotero", dependencies=[outside], responses=says(answers.ZoteroAnswer))
 async def zotero(body: ZoteroIn, user: PremiumUser):
     r = await service.zotero(body.library, body.api_key.get_secret_value(), body.q, body.limit)
     return {"items": r["papers"], "total": len(r["papers"]), "retrieved_at": r["retrieved_at"]}
 
 
-@router.post("/verify-doi", dependencies=[outside])
+@router.post("/verify-doi", dependencies=[outside], responses=says(answers.DoiCheck))
 async def verify_doi(body: DoiIn, user: PremiumUser, session: SessionDep):
     """Status is verified, mismatch, not_found, retracted, resolved (exists, nothing to compare) or unverified (could not be checked)."""  # noqa: E501
     paper = await service.get_paper(session, user, body.paper_id, write=True) if body.paper_id else None
@@ -275,7 +287,8 @@ async def _references(body: ReferencesIn, user, session) -> tuple[list[dict], li
     return refs, warnings
 
 
-@router.post("/verify-references", dependencies=[Depends(rate_limit("literature-verify-list", 6, 60))])
+@router.post("/verify-references", dependencies=[Depends(rate_limit("literature-verify-list", 6, 60))],
+             responses=says(answers.ReferenceChecks))
 async def verify_references(body: VerifyIn, user: PremiumUser, session: SessionDep):
     """Check up to 50 references. One without a DOI stays unverified, which does not mean that it is false."""
     refs, warnings = await _references(body, user, session)
@@ -284,7 +297,7 @@ async def verify_references(body: VerifyIn, user: PremiumUser, session: SessionD
     return {**await service.verify_references(refs), "warnings": warnings}
 
 
-@router.post("/check-citations", dependencies=[heavy])
+@router.post("/check-citations", dependencies=[heavy], responses=says(answers.CitationsAnswer))
 async def check_citations(body: CitationCheckIn, user: PremiumUser, session: SessionDep):
     """Match the citations in a text with a reference list in both directions, and find duplicate references."""
     if bool(body.text) == bool(body.document_id):
@@ -298,7 +311,7 @@ async def check_citations(body: CitationCheckIn, user: PremiumUser, session: Ses
 # ---------- collection
 
 
-@router.post("/papers", status_code=201)
+@router.post("/papers", status_code=201, responses=says(SavedPapers, 201))
 async def save_papers(body: SaveIn, user: PremiumUser, session: SessionDep):
     """Save records to the collection. A paper whose DOI is already there is skipped."""
     return await _save(body.papers, body.project_id, user, session)
@@ -332,7 +345,7 @@ async def _save(papers: list[PaperIn], project_id, user, session) -> dict:
     }
 
 
-@router.post("/import", status_code=201, dependencies=[heavy])
+@router.post("/import", status_code=201, dependencies=[heavy], responses=says(ImportedPapers, 201))
 async def import_bibtex(body: ImportIn, user: PremiumUser, session: SessionDep):
     r = (await run_engine("references", {"action": "parse", "bibtex": body.bibtex})).result
     papers = []
@@ -354,7 +367,7 @@ async def import_bibtex(body: ImportIn, user: PremiumUser, session: SessionDep):
     return {**await _save(papers, body.project_id, user, session), "warnings": r["warnings"]}
 
 
-@router.get("/papers")
+@router.get("/papers", responses=says(Listed[PaperOut]))
 async def list_papers(
     user: CurrentUser,
     session: SessionDep,
@@ -410,7 +423,7 @@ async def delete_paper(paper_id: uuid.UUID, user: CurrentUser, session: SessionD
     await session.commit()
 
 
-@router.get("/overview", dependencies=[heavy])
+@router.get("/overview", dependencies=[heavy], responses=says(dict[str, Any]))
 async def overview(user: PremiumUser, session: SessionDep, project_id: uuid.UUID):
     """Growth, authors, journals and most cited papers of a project's collection. It describes the collection, not the field."""  # noqa: E501
     papers = await service.collection(session, user, None, project_id)
@@ -439,7 +452,7 @@ async def overview(user: PremiumUser, session: SessionDep, project_id: uuid.UUID
 # ---------- work on papers
 
 
-@router.post("/matrix", dependencies=[heavy])
+@router.post("/matrix", dependencies=[heavy], responses=says(answers.MatrixAnswer))
 async def matrix(body: MatrixIn, user: PremiumUser, session: SessionDep):
     """A literature matrix from uploaded papers. Every cell is a draft to check against the paper."""
     if not (body.document_ids or body.rows):
@@ -469,7 +482,7 @@ async def matrix(body: MatrixIn, user: PremiumUser, session: SessionDep):
     return {"items": rows, "total": len(rows), "failures": failures, "status": "draft_unverified"}
 
 
-@router.post("/gaps", dependencies=[heavy])
+@router.post("/gaps", dependencies=[heavy], responses=says(dict[str, Any]))
 async def gaps(body: GapsIn, user: PremiumUser, session: SessionDep):
     """Candidate research gaps, each with the papers, pages and the search record behind it."""
     docs = await documents.get_documents(session, user, body.document_ids)
@@ -490,7 +503,7 @@ async def gaps(body: GapsIn, user: PremiumUser, session: SessionDep):
     return {**r, "documents": [{"id": d.id, "name": n} for n, d in named.items()]}
 
 
-@router.post("/export", dependencies=[heavy])
+@router.post("/export", dependencies=[heavy], responses=says(answers.ReferenceExport))
 async def export(body: ExportIn, user: PremiumUser, session: SessionDep):
     """References as BibTeX, RIS, CSL JSON or a formatted list. Missing details are reported and never filled in."""
     refs, warnings = await _references(body, user, session)

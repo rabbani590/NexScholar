@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.answers import Answer, shown
 from app.db import get_session
 from app.errors import NotFound
 from app.modules.ai.config import engine_root
@@ -35,6 +36,14 @@ class TemplateOut(BaseModel):
     name: str
 
 
+class Start(Answer):
+    """The request that opens a chat with this skill."""
+
+    method: str
+    path: str
+    body: dict[str, list[str]]
+
+
 class SkillDetail(SkillOut):
     capabilities: list[str]
     inputs: list[str]
@@ -42,7 +51,7 @@ class SkillDetail(SkillOut):
     outputs: str
     limits: list[str]
     templates: list[TemplateOut]
-    start: dict[str, Any]
+    start: shown(dict[str, Any], Start)
 
 
 class CategoryOut(BaseModel):
