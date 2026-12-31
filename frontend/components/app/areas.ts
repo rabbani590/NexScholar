@@ -1,4 +1,4 @@
-import { BookMarked, CalendarRange, Files, FlaskConical, GraduationCap, Handshake, Mic, NotebookPen, PenLine, ShieldCheck, Telescope, Users, Waypoints, type LucideIcon } from "lucide-react";
+import { BookMarked, CalendarRange, Files, FlaskConical, GraduationCap, Handshake, HeartPulse, Mic, NotebookPen, PenLine, ShieldCheck, Telescope, Users, Waypoints, type LucideIcon } from "lucide-react";
 
 /** The research areas, in menu order. `feature` is the id under which the API counts and switches it. */
 export type Area = { href: string; label: string; icon: LucideIcon; feature?: string; about: string };
@@ -22,5 +22,6 @@ export const TOGETHER: Area[] = [
 export const TRUST: Area[] = [
   { href: "/evidence", label: "Evidence Intelligence", icon: ShieldCheck, feature: "evidence", about: "Trace each claim to its source and see what contradicts it." },
   { href: "/reproducibility", label: "Reproducibility Lab", icon: FlaskConical, feature: "reproducibility", about: "Record data, environments and runs, and repeat your results." },
+  { href: "/health", label: "Research Health", icon: HeartPulse, feature: "research_health", about: "Eight separate scores that show where your project needs work." },
 ];
 export const AREAS = [...DISCOVER, ...WRITE, ...TRUST, ...TOGETHER];

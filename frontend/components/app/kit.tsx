@@ -188,9 +188,10 @@ export function Confirm({ label, title, body, onConfirm, variant = "danger", siz
 }
 
 export const Stat = ({ label, value, hint }: { label: string; value: React.ReactNode; hint?: React.ReactNode }) => <div className="rounded-lg border border-border bg-card p-5 shadow-card"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-1.5 text-2xl font-semibold tracking-tight">{value}</p>{hint && <div className="mt-1 text-xs text-muted-foreground">{hint}</div>}</div>;
-export function Meter({ value, max, label }: { value: number; max: number; label: string }) {
+/** `score` is for values where more is better, so a full bar is no warning. */
+export function Meter({ value, max, label, score }: { value: number; max: number; label: string; score?: boolean }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
-  return <div role="meter" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={max} className="h-2 overflow-hidden rounded-full bg-secondary"><div className={cx("h-full rounded-full", pct >= 90 ? "bg-destructive" : "bg-primary")} style={{ width: `${pct}%` }} /></div>;
+  return <div role="meter" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={max} className="h-2 overflow-hidden rounded-full bg-secondary"><div className={cx("h-full rounded-full", pct >= 90 && !score ? "bg-destructive" : "bg-primary")} style={{ width: `${pct}%` }} /></div>;
 }
 
 /** Horizontal bars for one measure. The value is always printed, so colour carries nothing alone. */
