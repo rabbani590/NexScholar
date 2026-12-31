@@ -136,6 +136,8 @@ async def test_features_are_gated_by_subscription_switch_and_quota(make_client, 
     assert r.status_code == 200, r.text
     r = await c.post(f"{V}/collections/{cid}/read", json={})
     assert r.status_code == 429 and r.json()["error"]["code"] == "feature_quota_exceeded"
+    row = next(x for x in (await admin.get(f"{V}/admin/features")).json()["items"] if x["id"] == "multi_paper")
+    assert row["monthly_limit"] == 1 and (row["used"], row["people"]) == ((row["used"], 1) if row["used"] else (0, 0))
     await admin.put(f"{V}/admin/features/multi_paper", json={"enabled": False})
     assert (await c.post(f"{V}/collections", json={"name": "x"})).json()["error"]["code"] == "feature_disabled"
     assert (await c.put(f"{V}/admin/features/multi_paper", json={})).status_code == 403

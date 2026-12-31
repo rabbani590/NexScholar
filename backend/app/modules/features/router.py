@@ -35,7 +35,11 @@ async def list_features(user: CurrentUser, session: SessionDep):
 
 @router.get("/admin/features")
 async def admin_features(user: AdminUser, session: SessionDep):
-    items = [_row(k, r) for k, r in (await service.settings_of(session)).items()]
+    totals = await service.totals(session)
+    items = [
+        {**_row(k, r), "used": 0, "people": 0, **totals.get(k, {})}
+        for k, r in (await service.settings_of(session)).items()
+    ]
     return {"items": items, "total": len(items)}
 
 

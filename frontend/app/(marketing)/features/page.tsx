@@ -5,6 +5,33 @@ import { ClosingCta, Heading, Ledger, PageHero, Section, StartButtons } from "@/
 
 export const metadata: Metadata = { title: "Features", description: "Every NexScholar workspace: projects, assistant, literature, documents, statistics, thesis, supervision and usage." };
 
+/** The research intelligence areas. Every line describes something that is in the workspace. */
+const intelligence = [
+  { title: "Discover", items: [
+    { term: "Multi-Paper Analysis", text: "Code many papers at once and compare their methods, samples and findings, with the passage behind each entry." },
+    { term: "Research Knowledge Graph", text: "See how papers, topics, methods and findings connect, and follow each link to its source." },
+    { term: "Research Gap Discovery", text: "Find what a collection of papers leaves out, and test each gap with a new search." },
+    { term: "AI Research Team", text: "Give one objective to a set of agents that work in order and hand you one report with its sources." },
+    { term: "Research Alerts", text: "Hear about new papers, citations, corrections and retractions, by day, week or month." },
+  ] },
+  { title: "Write and publish", items: [
+    { term: "Thesis Studio", text: "Write chapters, check the argument across the whole thesis and decide on every suggestion yourself." },
+    { term: "Proposal Builder", text: "Draft a proposal in 19 sections with the headings of your field." },
+    { term: "Journal Finder", text: "Compare journals with your manuscript, with a source for every fact. No promise of acceptance." },
+    { term: "Viva Simulator", text: "Practise with questions on your own thesis and get feedback on each answer." },
+  ] },
+  { title: "Check your work", items: [
+    { term: "Evidence Intelligence", text: "Trace each claim to its source, page and words, and see what contradicts it." },
+    { term: "Reproducibility Lab", text: "Record data, software and runs, and repeat your statistics to see if they agree." },
+    { term: "Research Health", text: "Eight separate scores with the counts behind them. Advice, not a verdict." },
+  ] },
+  { title: "Work together", items: [
+    { term: "Supervisor Collaboration", text: "Submit chapters, send progress reports and record approvals." },
+    { term: "PhD Journey Planner", text: "Stages, tasks, meetings and reminders on one timeline." },
+    { term: "Research Collaboration", text: "Share a project with editors and viewers, and see who did what." },
+  ] },
+];
+
 const areas = [
   { title: "Projects", text: "Title, abstract, objectives, questions, hypotheses, notes, findings, references and milestones, kept together for each piece of research." },
   { title: "AI Research Assistant", text: "Ask in your own words. The assistant picks the skills and shows its route.", href: "/ai-assistant" },
@@ -36,6 +63,10 @@ export default function Page() {
         </div>
       </Section>
       <Section>
+        <Heading intro="These areas read and write the same project, so a paper, a claim or a result is entered once.">Research intelligence</Heading>
+        <div className="mt-10 grid gap-12">{intelligence.map((g) => <section key={g.title}><h3 className="mb-4 font-heading text-2xl font-bold">{g.title}</h3><Ledger items={g.items} /></section>)}</div>
+      </Section>
+      <Section tone="muted">
         <Heading>Working rules that apply everywhere</Heading>
         <div className="mt-10">
           <Ledger items={[

@@ -30,9 +30,16 @@
   --elevation-card: 0 1px 2px rgb(16 29 53 / 0.05), 0 1px 3px rgb(16 29 53 / 0.05);
   --elevation-raised: 0 4px 16px rgb(16 29 53 / 0.1);
   --elevation-overlay: 0 16px 40px rgb(16 29 53 / 0.2);
+  --space-unit: 0.25rem; /* every padding, margin and gap is a multiple of this step */
   --space-gutter: 1.25rem;
   --space-section: clamp(4rem, 8vw, 6rem);
   --width-page: 72rem;
+
+  /* Buttons */
+  --button-radius: calc(var(--radius) - 2px);
+  --button-height: 2.5rem;
+  --button-height-sm: 2rem;
+  --button-height-lg: 3rem;
 
   /* Light theme */
   color-scheme: light;

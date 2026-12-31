@@ -83,6 +83,16 @@ async def used(session: AsyncSession, user_id: uuid.UUID) -> dict[str, int]:
     return {k: int(n) for k, n in rows}
 
 
+async def totals(session: AsyncSession) -> dict[str, dict[str, int]]:
+    """Counted uses of every feature on the platform this month, and by how many people."""
+    rows = await session.execute(
+        select(FeatureUse.feature, func.sum(FeatureUse.units), func.count(FeatureUse.user_id.distinct()))
+        .where(FeatureUse.created_at >= month_bounds()[0])
+        .group_by(FeatureUse.feature)
+    )
+    return {k: {"used": int(n), "people": int(p)} for k, n, p in rows}
+
+
 async def consume(session: AsyncSession, user: User, key: str, units: int = 1) -> None:
     """Count a use, or refuse it. Committed with the caller's transaction, which also holds the lock."""
     limit = (await check(session, user, key))["monthly_limit"]
