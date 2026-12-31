@@ -6,7 +6,13 @@ import { Label } from "@/components/ui/label";
 type ControlProps = { id?: string; "aria-describedby"?: string; "aria-invalid"?: boolean };
 
 /** Label, control, hint and error, wired together for assistive technology. Takes one control as its child. */
-function Field({ label, hint, error, className, children }: {
+function Field({
+  label,
+  hint,
+  error,
+  className,
+  children,
+}: {
   label: React.ReactNode;
   hint?: React.ReactNode;
   error?: string | null;
@@ -20,8 +26,16 @@ function Field({ label, hint, error, className, children }: {
     <div data-slot="field" className={cn("grid gap-2", className)}>
       <Label htmlFor={id}>{label}</Label>
       {React.cloneElement(children, { id, "aria-describedby": described, "aria-invalid": error ? true : undefined })}
-      {hint ? <p id={`${id}-hint`} className="text-sm text-muted-foreground">{hint}</p> : null}
-      {error ? <p id={`${id}-error`} role="alert" className="text-sm text-destructive-text">{error}</p> : null}
+      {hint ? (
+        <p id={`${id}-hint`} className="text-sm text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
+      {error ? (
+        <p id={`${id}-error`} role="alert" className="text-sm text-destructive-text">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

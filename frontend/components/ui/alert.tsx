@@ -19,13 +19,32 @@ const alertVariants = cva(
 );
 
 function Alert({ className, variant, ...props }: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
-  return <div data-slot="alert" role={variant === "destructive" ? "alert" : "status"} className={cn(alertVariants({ variant }), className)} {...props} />;
+  return (
+    <div
+      data-slot="alert"
+      role={variant === "destructive" ? "alert" : "status"}
+      className={cn(alertVariants({ variant }), className)}
+      {...props}
+    />
+  );
 }
 function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="alert-title" className={cn("font-medium in-[[data-slot=alert]:has(>svg)]:col-start-2", className)} {...props} />;
+  return (
+    <div
+      data-slot="alert-title"
+      className={cn("font-medium in-[[data-slot=alert]:has(>svg)]:col-start-2", className)}
+      {...props}
+    />
+  );
 }
 function AlertDescription({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="alert-description" className={cn("text-muted-foreground in-[[data-slot=alert]:has(>svg)]:col-start-2", className)} {...props} />;
+  return (
+    <div
+      data-slot="alert-description"
+      className={cn("text-muted-foreground in-[[data-slot=alert]:has(>svg)]:col-start-2", className)}
+      {...props}
+    />
+  );
 }
 
 export { Alert, AlertTitle, AlertDescription };

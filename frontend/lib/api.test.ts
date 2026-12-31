@@ -21,13 +21,17 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("apiUrl", () => {
   it("drops empty query values and keeps zero and false", () => {
-    expect(apiUrl("projects", { q: "", status: undefined, offset: 0, archived: false })).toBe("/api/v1/projects?offset=0&archived=false");
+    expect(apiUrl("projects", { q: "", status: undefined, offset: 0, archived: false })).toBe(
+      "/api/v1/projects?offset=0&archived=false",
+    );
   });
 });
 
 describe("parseSse", () => {
   it("joins events that are split across chunks", async () => {
-    expect(await collect(streamOf('event: del', 'ta\ndata: {"text":"a', 'b"}\n', '\nevent: done\ndata: {}\n\n'))).toEqual([
+    expect(
+      await collect(streamOf("event: del", 'ta\ndata: {"text":"a', 'b"}\n', "\nevent: done\ndata: {}\n\n")),
+    ).toEqual([
       { event: "delta", data: { text: "ab" } },
       { event: "done", data: {} },
     ]);
@@ -42,11 +46,15 @@ describe("parseSse", () => {
 
 describe("errors", () => {
   it("reads the contract error shape", async () => {
-    const err = await errorFrom(Response.json({ error: { code: "not_configured", message: "Payments are not set up." } }, { status: 503 }));
+    const err = await errorFrom(
+      Response.json({ error: { code: "not_configured", message: "Payments are not set up." } }, { status: 503 }),
+    );
     expect(err).toMatchObject({ status: 503, code: "not_configured", message: "Payments are not set up." });
   });
   it("reads FastAPI validation errors and plain proxy failures", async () => {
-    expect((await errorFrom(Response.json({ detail: [{ msg: "Invalid email" }] }, { status: 422 }))).message).toBe("Invalid email");
+    expect((await errorFrom(Response.json({ detail: [{ msg: "Invalid email" }] }, { status: 422 }))).message).toBe(
+      "Invalid email",
+    );
     expect((await errorFrom(new Response("Bad gateway", { status: 502 }))).message).toMatch(/not responding/);
   });
   it("reports a lost connection as an ApiError", async () => {
@@ -70,7 +78,15 @@ describe("requests", () => {
 describe("safeNext", () => {
   it("allows local paths only", () => {
     expect(safeNext("/projects?id=1")).toBe("/projects?id=1");
-    for (const bad of ["https://evil.test", "//evil.test", "/\\evil.test", "/.//evil.test", "javascript:alert(1)", "", null]) {
+    for (const bad of [
+      "https://evil.test",
+      "//evil.test",
+      "/\\evil.test",
+      "/.//evil.test",
+      "javascript:alert(1)",
+      "",
+      null,
+    ]) {
       expect(safeNext(bad)).toBe("/dashboard");
     }
   });

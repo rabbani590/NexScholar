@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import { CapabilityPage } from "@/components/marketing/capability-page";
 import { ReferenceFigure } from "@/components/marketing/figures";
 
-export const metadata: Metadata = { title: "Literature Review", description: "Search academic databases, verify DOIs, build a literature matrix and find research gaps backed by evidence." };
+export const metadata: Metadata = {
+  title: "Literature Review",
+  description:
+    "Search academic databases, verify DOIs, build a literature matrix and find research gaps backed by evidence.",
+};
 
 export default function Page() {
   return (
@@ -13,10 +17,19 @@ export default function Page() {
       work={{
         title: "From search string to reference list",
         items: [
-          { term: "Search", text: "Query Crossref, OpenAlex, PubMed and Semantic Scholar. Each result shows its source and the date it was retrieved." },
+          {
+            term: "Search",
+            text: "Query Crossref, OpenAlex, PubMed and Semantic Scholar. Each result shows its source and the date it was retrieved.",
+          },
           { term: "Verify", text: "Compare a DOI with its registry record: title, authors, year and journal." },
-          { term: "Compare", text: "Put methods, samples, findings and limitations side by side in a literature matrix." },
-          { term: "Find gaps", text: "Each possible gap lists the papers that support it, those that speak against it, and what would make it stronger." },
+          {
+            term: "Compare",
+            text: "Put methods, samples, findings and limitations side by side in a literature matrix.",
+          },
+          {
+            term: "Find gaps",
+            text: "Each possible gap lists the papers that support it, those that speak against it, and what would make it stronger.",
+          },
           { term: "Export", text: "Take references to your reference manager, or connect a Zotero library." },
         ],
       }}

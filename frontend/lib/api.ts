@@ -19,7 +19,6 @@ export class ApiError extends Error {
 }
 
 export type Query = Record<string, string | number | boolean | null | undefined>;
-export type List<T> = { items: T[]; total: number };
 type Options = { query?: Query; signal?: AbortSignal; headers?: Record<string, string> };
 
 export function apiUrl(path: string, query?: Query): string {
@@ -41,7 +40,10 @@ function csrfToken(): string | undefined {
 export async function errorFrom(res: Response): Promise<ApiError> {
   const body: unknown = await res.json().catch(() => null);
   if (body && typeof body === "object") {
-    const { error, detail } = body as { error?: { code?: string; message?: string; details?: unknown }; detail?: unknown };
+    const { error, detail } = body as {
+      error?: { code?: string; message?: string; details?: unknown };
+      detail?: unknown;
+    };
     if (error?.message) return new ApiError(res.status, error.code ?? "error", error.message, error.details);
     if (typeof detail === "string") return new ApiError(res.status, "error", detail);
     if (Array.isArray(detail)) {
@@ -50,14 +52,17 @@ export async function errorFrom(res: Response): Promise<ApiError> {
     }
   }
   const message =
-    res.status === 401 ? "Please sign in to continue."
-    : res.status === 429 ? "Too many requests. Wait a moment, then try again."
-    : res.status >= 500 ? "The NexScholar service is not responding. Try again shortly."
-    : `The request failed (${res.status}).`;
+    res.status === 401
+      ? "Please sign in to continue."
+      : res.status === 429
+        ? "Too many requests. Wait a moment, then try again."
+        : res.status >= 500
+          ? "The NexScholar service is not responding. Try again shortly."
+          : `The request failed (${res.status}).`;
   return new ApiError(res.status, `http_${res.status}`, message);
 }
 
-async function send(method: string, path: string, body: unknown, options: Options): Promise<Response> {
+export async function send(method: string, path: string, body: unknown, options: Options): Promise<Response> {
   const headers: Record<string, string> = { Accept: "application/json", ...options.headers };
   const token = method === "GET" ? undefined : csrfToken();
   if (token) headers["X-CSRF-Token"] = token;
@@ -70,13 +75,29 @@ async function send(method: string, path: string, body: unknown, options: Option
   }
   let res: Response;
   try {
-    res = await fetch(apiUrl(path, options.query), { method, headers, body: payload, credentials: "same-origin", signal: options.signal });
+    res = await fetch(apiUrl(path, options.query), {
+      method,
+      headers,
+      body: payload,
+      credentials: "same-origin",
+      signal: options.signal,
+    });
   } catch (cause) {
     if (cause instanceof DOMException && cause.name === "AbortError") throw cause;
     throw new ApiError(0, "network_error", "Could not reach NexScholar. Check your connection and try again.");
   }
   if (!res.ok) throw await errorFrom(res);
   return res;
+}
+
+export function saveBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  Object.assign(document.createElement("a"), { href: url, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+export async function saveResponse(res: Response, fallbackName: string) {
+  const name = /filename="?([^";]+)"?/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? fallbackName;
+  saveBlob(await res.blob(), name);
 }
 
 async function json<T>(method: string, path: string, body: unknown, options: Options): Promise<T> {
@@ -103,16 +124,15 @@ export const api = {
   /** Fetches a file and saves it, so that an error arrives as an ApiError and not as a downloaded JSON page. */
   async download(path: string, fallbackName: string, options: Options = {}) {
     const res = await send("GET", path, undefined, { ...options, headers: { Accept: "*/*", ...options.headers } });
-    const name = /filename="?([^";]+)"?/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? fallbackName;
-    const url = URL.createObjectURL(await res.blob());
-    const link = Object.assign(document.createElement("a"), { href: url, download: name });
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    await saveResponse(res, fallbackName);
   },
 
   /** POST that answers with server-sent events: for await (const { event, data } of api.stream(...)). */
   async *stream(path: string, body?: unknown, options: Options = {}): AsyncGenerator<SseEvent> {
-    const res = await send("POST", path, body, { ...options, headers: { Accept: "text/event-stream", ...options.headers } });
+    const res = await send("POST", path, body, {
+      ...options,
+      headers: { Accept: "text/event-stream", ...options.headers },
+    });
     if (res.body) yield* parseSse(res.body);
   },
 };

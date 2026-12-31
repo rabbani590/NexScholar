@@ -18,7 +18,9 @@ export default async function Page({ searchParams }: Props) {
     <LoginForm
       next={safeNext(typeof next === "string" ? next : null)}
       mfa={mfa === "1"}
-      providerError={code ? (providerErrors[code] ?? "That sign-in did not finish. Try again, or use your email.") : null}
+      providerError={
+        code ? (providerErrors[code] ?? "That sign-in did not finish. Try again, or use your email.") : null
+      }
     />
   );
 }

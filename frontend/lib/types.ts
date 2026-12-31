@@ -1,5 +1,5 @@
 /** Shapes named in CONTRACT.md. The backend's OpenAPI output is the source of truth once it lands. */
-export type Role = "researcher" | "supervisor" | "institution_admin" | "admin";
+type Role = "researcher" | "supervisor" | "institution_admin" | "admin";
 
 export type User = {
   id: string;
@@ -17,17 +17,4 @@ export type User = {
   premium?: boolean;
   supervised_projects?: number;
   pending_supervisor_invitations?: number;
-};
-
-export type Project = {
-  id: string;
-  owner_id: string;
-  title: string;
-  domain: string | null;
-  abstract: string | null;
-  objectives: string[] | null;
-  questions: string[] | null;
-  hypotheses: string[] | null;
-  methodology: string | null;
-  status: string;
 };

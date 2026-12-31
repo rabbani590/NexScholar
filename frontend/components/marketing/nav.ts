@@ -16,17 +16,23 @@ export const mainLinks = [
 
 export const footerGroups = [
   { title: "Product", links: productLinks.map(({ href, label }) => ({ href, label })) },
-  { title: "Explore", links: [
-    { href: "/research-skills", label: "Research skills" },
-    { href: "/research-disciplines", label: "Research disciplines" },
-    { href: "/for-universities", label: "For universities" },
-    { href: "/pricing", label: "Pricing" },
-  ] },
-  { title: "Company", links: [
-    { href: "/about", label: "About NexScholar" },
-    { href: "/faq", label: "FAQ" },
-    { href: "/contact", label: "Contact" },
-    { href: "/privacy", label: "Privacy Policy" },
-    { href: "/terms", label: "Terms and Conditions" },
-  ] },
+  {
+    title: "Explore",
+    links: [
+      { href: "/research-skills", label: "Research skills" },
+      { href: "/research-disciplines", label: "Research disciplines" },
+      { href: "/for-universities", label: "For universities" },
+      { href: "/pricing", label: "Pricing" },
+    ],
+  },
+  {
+    title: "Company",
+    links: [
+      { href: "/about", label: "About NexScholar" },
+      { href: "/faq", label: "FAQ" },
+      { href: "/contact", label: "Contact" },
+      { href: "/privacy", label: "Privacy Policy" },
+      { href: "/terms", label: "Terms and Conditions" },
+    ],
+  },
 ];

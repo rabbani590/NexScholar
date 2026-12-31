@@ -9,15 +9,36 @@ export function Container({ className, ...props }: React.ComponentProps<"div">) 
   return <div className={cn("mx-auto w-full max-w-page px-gutter", className)} {...props} />;
 }
 
-export function Section({ className, children, tone = "plain", ...props }: React.ComponentProps<"section"> & { tone?: "plain" | "muted" | "navy" }) {
+export function Section({
+  className,
+  children,
+  tone = "plain",
+  ...props
+}: React.ComponentProps<"section"> & { tone?: "plain" | "muted" | "navy" }) {
   return (
-    <section className={cn("py-section", tone === "muted" && "border-y bg-card", tone === "navy" && "bg-navy text-navy-foreground dark:border-y dark:border-navy-border", className)} {...props}>
+    <section
+      className={cn(
+        "py-section",
+        tone === "muted" && "border-y bg-card",
+        tone === "navy" && "bg-navy text-navy-foreground dark:border-y dark:border-navy-border",
+        className,
+      )}
+      {...props}
+    >
       <Container>{children}</Container>
     </section>
   );
 }
 
-export function Heading({ children, intro, className }: { children: React.ReactNode; intro?: React.ReactNode; className?: string }) {
+export function Heading({
+  children,
+  intro,
+  className,
+}: {
+  children: React.ReactNode;
+  intro?: React.ReactNode;
+  className?: string;
+}) {
   return (
     <div className={cn("max-w-2xl", className)}>
       <h2 className="font-heading text-3xl leading-tight font-bold tracking-tight md:text-4xl">{children}</h2>
@@ -26,7 +47,17 @@ export function Heading({ children, intro, className }: { children: React.ReactN
   );
 }
 
-export function PageHero({ title, intro, children, aside }: { title: string; intro: string; children?: React.ReactNode; aside?: React.ReactNode }) {
+export function PageHero({
+  title,
+  intro,
+  children,
+  aside,
+}: {
+  title: string;
+  intro: string;
+  children?: React.ReactNode;
+  aside?: React.ReactNode;
+}) {
   return (
     <section className="border-b bg-card">
       <Container className={cn("py-14 md:py-20", aside && "grid items-center gap-10 lg:grid-cols-2 lg:gap-14")}>
@@ -44,8 +75,14 @@ export function PageHero({ title, intro, children, aside }: { title: string; int
 export function StartButtons({ secondary }: { secondary?: { href: string; label: string } }) {
   return (
     <>
-      <Button asChild size="lg"><Link href="/register">Start your research journey</Link></Button>
-      {secondary ? <Button asChild size="lg" variant="outline"><Link href={secondary.href}>{secondary.label}</Link></Button> : null}
+      <Button asChild size="lg">
+        <Link href="/register">Start your research journey</Link>
+      </Button>
+      {secondary ? (
+        <Button asChild size="lg" variant="outline">
+          <Link href={secondary.href}>{secondary.label}</Link>
+        </Button>
+      ) : null}
     </>
   );
 }
@@ -69,13 +106,21 @@ export function SkillRows({ skills }: { skills: Skill[] }) {
     <ul className="border-t">
       {skills.map((s) => (
         <li key={s.id} className="border-b">
-          <Link href={`/research-skills/${s.id}`} className="group grid grid-cols-[2.25rem_1fr_1.25rem] items-baseline gap-x-2 py-4 outline-none hover:bg-accent focus-visible:bg-accent">
-            <span aria-hidden className="font-heading font-semibold text-link tabular-nums">{pad(s.number)}</span>
+          <Link
+            href={`/research-skills/${s.id}`}
+            className="group grid grid-cols-[2.25rem_1fr_1.25rem] items-baseline gap-x-2 py-4 outline-none hover:bg-accent focus-visible:bg-accent"
+          >
+            <span aria-hidden className="font-heading font-semibold text-link tabular-nums">
+              {pad(s.number)}
+            </span>
             <span>
               <span className="font-medium">{s.name}</span>
               <span className="mt-0.5 block text-sm text-muted-foreground">{s.summary}</span>
             </span>
-            <ArrowRight aria-hidden className="size-4 self-center text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+            <ArrowRight
+              aria-hidden
+              className="size-4 self-center text-muted-foreground transition-transform group-hover:translate-x-0.5"
+            />
           </Link>
         </li>
       ))}
@@ -83,14 +128,31 @@ export function SkillRows({ skills }: { skills: Skill[] }) {
   );
 }
 
-export function ClosingCta({ title = "Bring the question you are working on now.", text = "Create an account, set up your first project and see which skills it needs.", action = { href: "/register", label: "Create account" } }: { title?: string; text?: string; action?: { href: string; label: string } }) {
+export function ClosingCta({
+  title = "Bring the question you are working on now.",
+  text = "Create an account, set up your first project and see which skills it needs.",
+  action = { href: "/register", label: "Create account" },
+}: {
+  title?: string;
+  text?: string;
+  action?: { href: string; label: string };
+}) {
   return (
     <Section tone="navy" className="border-b border-navy-border py-14 md:py-20">
       <div className="flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
         <Heading intro={text}>{title}</Heading>
         <div className="flex flex-wrap gap-3">
-          <Button asChild size="lg"><Link href={action.href}>{action.label}</Link></Button>
-          <Button asChild size="lg" variant="outline" className="border-navy-muted bg-transparent text-navy-foreground hover:bg-navy-raised hover:text-navy-foreground"><Link href="/pricing">See pricing</Link></Button>
+          <Button asChild size="lg">
+            <Link href={action.href}>{action.label}</Link>
+          </Button>
+          <Button
+            asChild
+            size="lg"
+            variant="outline"
+            className="border-navy-muted bg-transparent text-navy-foreground hover:bg-navy-raised hover:text-navy-foreground"
+          >
+            <Link href="/pricing">See pricing</Link>
+          </Button>
         </div>
       </div>
     </Section>

@@ -19,12 +19,32 @@ export function SkillLibrary() {
     <div>
       <div className="relative max-w-lg">
         <Search aria-hidden className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input type="search" aria-label="Search skills" placeholder="Search, for example consent form or forest plot" value={query} onChange={(e) => setQuery(e.target.value)} className="h-12 pl-10" />
+        <Input
+          type="search"
+          aria-label="Search skills"
+          placeholder="Search, for example consent form or forest plot"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          className="h-12 pl-10"
+        />
       </div>
-      <p role="status" className="mt-3 text-sm text-muted-foreground">{words.length ? `${found.length} of ${skills.length} skills match` : `${skills.length} skills in ${categories.length} groups`}</p>
+      <p role="status" className="mt-3 text-sm text-muted-foreground">
+        {words.length
+          ? `${found.length} of ${skills.length} skills match`
+          : `${skills.length} skills in ${categories.length} groups`}
+      </p>
 
       {found.length === 0 ? (
-        <EmptyState className="mt-8" title={`No skill matches “${query}”`} description="Try a broader word, such as data, thesis or journal." action={<Button variant="outline" onClick={() => setQuery("")}>Show all skills</Button>} />
+        <EmptyState
+          className="mt-8"
+          title={`No skill matches “${query}”`}
+          description="Try a broader word, such as data, thesis or journal."
+          action={
+            <Button variant="outline" onClick={() => setQuery("")}>
+              Show all skills
+            </Button>
+          }
+        />
       ) : (
         categories.map((c) => {
           const list = found.filter((s) => s.category === c.id);

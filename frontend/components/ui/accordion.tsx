@@ -13,7 +13,14 @@ function AccordionItem({ className, ...props }: React.ComponentProps<typeof P.It
 function AccordionTrigger({ className, children, ...props }: React.ComponentProps<typeof P.Trigger>) {
   return (
     <P.Header className="flex">
-      <P.Trigger data-slot="accordion-trigger" className={cn("flex flex-1 items-start justify-between gap-4 rounded-md py-4 text-left font-medium outline-none hover:text-link focus-visible:ring-[3px] focus-visible:ring-ring/50 [&[data-state=open]>svg]:rotate-180", className)} {...props}>
+      <P.Trigger
+        data-slot="accordion-trigger"
+        className={cn(
+          "flex flex-1 items-start justify-between gap-4 rounded-md py-4 text-left font-medium outline-none hover:text-link focus-visible:ring-[3px] focus-visible:ring-ring/50 [&[data-state=open]>svg]:rotate-180",
+          className,
+        )}
+        {...props}
+      >
         {children}
         <ChevronDown aria-hidden className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform" />
       </P.Trigger>
@@ -22,7 +29,11 @@ function AccordionTrigger({ className, children, ...props }: React.ComponentProp
 }
 function AccordionContent({ className, children, ...props }: React.ComponentProps<typeof P.Content>) {
   return (
-    <P.Content data-slot="accordion-content" className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down" {...props}>
+    <P.Content
+      data-slot="accordion-content"
+      className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down"
+      {...props}
+    >
       <div className={cn("pb-4 text-muted-foreground", className)}>{children}</div>
     </P.Content>
   );

@@ -11,7 +11,9 @@ const browser = await chromium.launch();
 async function render(svg, width, height) {
   const page = await browser.newPage({ viewport: { width, height } });
   const data = readFileSync(join(root, "public/brand", svg)).toString("base64");
-  await page.setContent(`<body style="margin:0"><img src="data:image/svg+xml;base64,${data}" style="display:block;width:${width}px;height:${height}px">`);
+  await page.setContent(
+    `<body style="margin:0"><img src="data:image/svg+xml;base64,${data}" style="display:block;width:${width}px;height:${height}px">`,
+  );
   await page.waitForFunction(() => document.images[0].complete);
   const png = await page.screenshot({ omitBackground: true });
   await page.close();

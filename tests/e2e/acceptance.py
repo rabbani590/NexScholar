@@ -378,10 +378,13 @@ def _():
             time.sleep(1)
     ann.ok("POST", f"/collections/{c}/items", json={"document_ids": [S["paper"], *more]})
     done(ann.ok("POST", f"/collections/{c}/read", json={}))
-    done(ann.ok("POST", "/graphs", json={"collection_id": c, "citations": False}))
-    done(ann.ok("POST", "/gap-analyses", json={"collection_id": c, "question": "What is not known about predictive maintenance?"}))
-    done(ann.ok("POST", "/team-runs", json={"objective": "Outline the state of predictive maintenance research.", "project_id": p,
-                                            "document_ids": [S["paper"]], "online": False, "ai_consent": True}))
+    graph = ann.ok("POST", "/graphs", json={"collection_id": c, "citations": False})
+    done(graph)
+    gaps = ann.ok("POST", "/gap-analyses", json={"collection_id": c, "question": "What is not known about predictive maintenance?"})
+    done(gaps)
+    team = ann.ok("POST", "/team-runs", json={"objective": "Outline the state of predictive maintenance research.", "project_id": p,
+                                            "document_ids": [S["paper"]], "online": False, "ai_consent": True})
+    done(team)
     today = datetime.now(timezone.utc).date()
     ann.ok("PUT", f"/projects/{p}/plan", json={"start_date": str(today), "end_date": str(today + timedelta(days=1000))})
     prop = ann.ok("POST", f"/projects/{p}/proposals", json={"title": "Predictive maintenance", "discipline": "engineering-technology"})["id"]
@@ -397,6 +400,7 @@ def _():
         bob.ok("GET", path, status=404)
     bob.ok("POST", f"/alerts/watches/{watch}/check", status=404)
     bob.ok("PUT", "/admin/features/viva", status=403, json={"enabled": False})
+    S["more"] = [f"/analysis/{c}", f"/graph/{graph['id']}", f"/gaps/{gaps['id']}", f"/team/{team['id']}", f"/proposals/{prop}"]
     return "papers coded, graph, gaps, agent team, plan, proposal, evidence, repeated statistics, health, alert; closed to others"
 
 
@@ -442,7 +446,7 @@ def save_state(path):
     S["ann"].ok("POST", f"/projects/{S['project']}/supervisors", json={"email": sup.email})
     with open(path, "w") as f:
         json.dump({"password": PASSWORD, "ann": S["ann"].email, "sup": sup.email, "admin": S["admin"].email,
-                   **{k: S[k] for k in ("totp", "project", "chapter", "chat", "paper", "run", "report")}}, f)
+                   **{k: S[k] for k in ("totp", "project", "chapter", "chat", "paper", "run", "report", "more")}}, f)
 
 
 def finish():

@@ -1,7 +1,15 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { AuthHeading, EmailNotice, FormError, PASSWORD_MIN, PasswordInput, linkClasses, useSubmit } from "@/components/auth/parts";
+import {
+  AuthHeading,
+  EmailNotice,
+  FormError,
+  PASSWORD_MIN,
+  PasswordInput,
+  linkClasses,
+  useSubmit,
+} from "@/components/auth/parts";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -24,9 +32,15 @@ function EmailRequest({ label, send }: { label: string; send: (email: string) =>
     >
       <FormError message={error} />
       {result ? <EmailNotice result={result.value} email={result.to} /> : null}
-      <Field label="Email"><Input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-      <Button type="submit" size="lg" loading={busy}>{label}</Button>
-      <Link href="/login" className={`${linkClasses} text-sm`}>Back to sign in</Link>
+      <Field label="Email">
+        <Input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+      </Field>
+      <Button type="submit" size="lg" loading={busy}>
+        {label}
+      </Button>
+      <Link href="/login" className={`${linkClasses} text-sm`}>
+        Back to sign in
+      </Link>
     </form>
   );
 }
@@ -34,7 +48,9 @@ function EmailRequest({ label, send }: { label: string; send: (email: string) =>
 export function ForgotPasswordForm() {
   return (
     <>
-      <AuthHeading title="Reset your password">Enter the email address of your account. We will send a link to choose a new password.</AuthHeading>
+      <AuthHeading title="Reset your password">
+        Enter the email address of your account. We will send a link to choose a new password.
+      </AuthHeading>
       <EmailRequest label="Send reset link" send={auth.forgotPassword} />
     </>
   );
@@ -46,16 +62,24 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
   if (!token) {
     return (
       <>
-        <AuthHeading title="This link is not complete">Open the whole link from your email, or ask for a new one.</AuthHeading>
-        <Button asChild size="lg"><Link href="/forgot-password">Send a new link</Link></Button>
+        <AuthHeading title="This link is not complete">
+          Open the whole link from your email, or ask for a new one.
+        </AuthHeading>
+        <Button asChild size="lg">
+          <Link href="/forgot-password">Send a new link</Link>
+        </Button>
       </>
     );
   }
   if (done) {
     return (
       <>
-        <AuthHeading title="Your password is changed">All devices are signed out. Sign in with the new password.</AuthHeading>
-        <Button asChild size="lg"><Link href="/login">Sign in</Link></Button>
+        <AuthHeading title="Your password is changed">
+          All devices are signed out. Sign in with the new password.
+        </AuthHeading>
+        <Button asChild size="lg">
+          <Link href="/login">Sign in</Link>
+        </Button>
       </>
     );
   }
@@ -71,9 +95,21 @@ export function ResetPasswordForm({ token }: { token: string | null }) {
         }}
       >
         <FormError message={error} />
-        <Field label="New password" hint={`At least ${PASSWORD_MIN} characters.`}><PasswordInput name="password" autoComplete="new-password" minLength={PASSWORD_MIN} maxLength={128} required /></Field>
-        <Button type="submit" size="lg" loading={busy}>Save new password</Button>
-        <Link href="/forgot-password" className={`${linkClasses} text-sm`}>Send a new link instead</Link>
+        <Field label="New password" hint={`At least ${PASSWORD_MIN} characters.`}>
+          <PasswordInput
+            name="password"
+            autoComplete="new-password"
+            minLength={PASSWORD_MIN}
+            maxLength={128}
+            required
+          />
+        </Field>
+        <Button type="submit" size="lg" loading={busy}>
+          Save new password
+        </Button>
+        <Link href="/forgot-password" className={`${linkClasses} text-sm`}>
+          Send a new link instead
+        </Link>
       </form>
     </>
   );
@@ -86,15 +122,23 @@ export function VerifyEmailForm({ token }: { token: string | null }) {
     return (
       <>
         <AuthHeading title="Your email is confirmed">You can sign in now.</AuthHeading>
-        <Button asChild size="lg"><Link href="/login">Sign in</Link></Button>
+        <Button asChild size="lg">
+          <Link href="/login">Sign in</Link>
+        </Button>
       </>
     );
   }
   if (!token || error) {
     return (
       <>
-        <AuthHeading title="Get a new confirmation link">Links work once and expire. Enter your email address and we will send another.</AuthHeading>
-        {error ? <div className="mb-5"><FormError message={error} /></div> : null}
+        <AuthHeading title="Get a new confirmation link">
+          Links work once and expire. Enter your email address and we will send another.
+        </AuthHeading>
+        {error ? (
+          <div className="mb-5">
+            <FormError message={error} />
+          </div>
+        ) : null}
         <EmailRequest label="Send confirmation link" send={auth.resendVerification} />
       </>
     );
@@ -103,7 +147,15 @@ export function VerifyEmailForm({ token }: { token: string | null }) {
   return (
     <>
       <AuthHeading title="Confirm your email">One click finishes creating your account.</AuthHeading>
-      <Button size="lg" loading={busy} onClick={async () => { if (await run(() => auth.verifyEmail(token))) setDone(true); }}>Confirm my email</Button>
+      <Button
+        size="lg"
+        loading={busy}
+        onClick={async () => {
+          if (await run(() => auth.verifyEmail(token))) setDone(true);
+        }}
+      >
+        Confirm my email
+      </Button>
     </>
   );
 }
@@ -114,25 +166,44 @@ export function ConfirmEmailChangeForm({ token }: { token: string | null }) {
   if (done) {
     return (
       <>
-        <AuthHeading title="Your email address is changed">All devices are signed out. Sign in with the new address.</AuthHeading>
-        <Button asChild size="lg"><Link href="/login">Sign in</Link></Button>
+        <AuthHeading title="Your email address is changed">
+          All devices are signed out. Sign in with the new address.
+        </AuthHeading>
+        <Button asChild size="lg">
+          <Link href="/login">Sign in</Link>
+        </Button>
       </>
     );
   }
   if (!token || code === "invalid_token") {
     return (
       <>
-        <AuthHeading title="This link does not work">It is incomplete, has expired or was used before. Your account keeps its present address. Ask for a new link in your account settings.</AuthHeading>
-        <Button asChild size="lg"><Link href="/account">Open account settings</Link></Button>
+        <AuthHeading title="This link does not work">
+          It is incomplete, has expired or was used before. Your account keeps its present address. Ask for a new link
+          in your account settings.
+        </AuthHeading>
+        <Button asChild size="lg">
+          <Link href="/account">Open account settings</Link>
+        </Button>
       </>
     );
   }
   return (
     <>
-      <AuthHeading title="Confirm your new email">This makes it the address you sign in with. All devices will be signed out.</AuthHeading>
+      <AuthHeading title="Confirm your new email">
+        This makes it the address you sign in with. All devices will be signed out.
+      </AuthHeading>
       <div className="grid gap-5">
         <FormError message={error} />
-        <Button size="lg" loading={busy} onClick={async () => { if (await run(() => auth.confirmEmailChange(token))) setDone(true); }}>Confirm new email</Button>
+        <Button
+          size="lg"
+          loading={busy}
+          onClick={async () => {
+            if (await run(() => auth.confirmEmailChange(token))) setDone(true);
+          }}
+        >
+          Confirm new email
+        </Button>
       </div>
     </>
   );

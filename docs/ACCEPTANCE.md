@@ -21,13 +21,15 @@ Run again on 31 December 2026, with the V2 features, against the complete contai
 | 15 | Secure multi-user operation | Pass | A second subscriber gets 404 on the first one's data; administrators cannot read research |
 | 16 | Research features of V2 | Pass with a stand-in | Papers coded, graph, gaps and an agent team on the real Celery worker; plan, proposal, evidence, repeated statistics, health and an alert; all closed to another subscriber |
 
-These checks use the API. `tests/e2e/pages.mjs` then opens each of the 39 signed-in pages in Chromium, as a researcher, a supervisor and an administrator. None had a script error or a failed request, and none was wider than a phone screen. It opens the pages; it does not press every button on them.
+These checks use the API. `tests/e2e/pages.mjs` then opens 65 pages in Chromium: 19 public ones, and 46 as a researcher, a supervisor and an administrator. Each is looked at in light and dark, at 1280 and 375 pixels. None had a script error, a failed request, a missing heading, text wider than the screen, or a finding of axe under its WCAG 2.2 AA and best-practice rules. It then goes through all 26 menu entries in one visit, because fresh page loads once hid a crash there. It opens the pages; it does not press every button on them. Both scripts run in CI for every change.
+
+Automated rules find only part of what WCAG asks for. Nobody has tried NexScholar with a screen reader yet, and no researcher has tested whether it is easy to use.
 
 The backend also has its own tests for every module, run against PostgreSQL, and the engine's own 1,547 tests pass on the vendored copy. One further engine test, about removing the Claude plugin, failed on the build machine because that machine had its own copy of the plugin.
 
 ## V2 tests
 
-On 31 December 2026 all backend tests ran against PostgreSQL and Redis: 543 passed and 1 was skipped. The skipped one reads a scanned page and needs Tesseract, which was missing on that machine. CI installs it and runs it. 159 of them cover V2, and the tests of the main research features run once for each of the eight disciplines with invented papers. The 84 frontend tests include the contrast of every colour pair in both themes.
+On 31 December 2026 all backend tests ran against PostgreSQL and Redis: 543 passed and 1 was skipped. The skipped one reads a scanned page and needs Tesseract, which was missing on that machine. CI installs it and runs it. 159 of them cover V2, and the tests of the main research features run once for each of the eight disciplines with invented papers. The 229 frontend tests render every workspace page with a failing and with a silent server, and cover the shared parts, the menu, exports and the graph's layout. They also check the contrast of every colour pair in both themes.
 
 What these tests do not show:
 
@@ -51,4 +53,6 @@ The backend could not pass an OpenAlex key to the engine. It now reads `OPENALEX
 - The AWS template passed a syntax check and has never been deployed. A backup was restored into an empty database here, but the scripts have not run against S3.
 - Load with many users at once.
 - Tax invoices.
+- Pillow 13.0.0 has a known crash in `ImageMath` (CVE-2026-137940). Nothing here and no installed library uses `ImageMath`, so it cannot be reached. Move to 13.1.0 once it is on PyPI.
+- Types for the API answers. Most workspace screens read them as `any`, so a renamed field is found by the browser tests and not by the compiler.
 - An independent security review. The privacy policy and terms are drafts that need your company details and a lawyer.
