@@ -13,7 +13,7 @@
 | `engine/` | The [PhD Research Intelligence](https://github.com/rabbani590/phd-research-intelligence) engine with its 34 skills, eight discipline packs and MCP server. It is an unchanged copy, and CI fails if it is edited here |
 | `infra/` | Container files, reverse proxy, AWS template and backup scripts |
 | `tests/e2e/` | The release acceptance test |
-| `docs/` | [Deployment](docs/DEPLOYMENT.md), [operations](docs/OPERATIONS.md), [acceptance results](docs/ACCEPTANCE.md) |
+| `docs/` | [Deployment](docs/DEPLOYMENT.md), [operations](docs/OPERATIONS.md), [acceptance results](docs/ACCEPTANCE.md), [how the V2 research features work](docs/V2.md) |
 
 ## Run it on your computer
 

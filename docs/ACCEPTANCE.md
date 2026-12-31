@@ -1,6 +1,6 @@
 # Acceptance results
 
-Run on 30 December 2026 against the complete container stack, with `tests/e2e/acceptance.py`. Claude and Razorpay were local stand-ins, because no keys were available. **Nothing here has been tested against the real Claude API, a real payment provider, a real mail service or Google.**
+Run again on 31 December 2026, with the V2 features, against the complete container stack, with `tests/e2e/acceptance.py`. Claude and Razorpay were local stand-ins, because no keys were available. **Nothing here has been tested against the real Claude API, a real payment provider, a real mail service or Google.**
 
 | # | Item | Result | What was checked |
 |---|---|---|---|
@@ -19,10 +19,22 @@ Run on 30 December 2026 against the complete container stack, with `tests/e2e/ac
 | 13 | Account management | Pass | Profile, password reset by mail, account deletion |
 | 14 | Admin subscription management | Pass | Overview, grant, refund, cancel, audit log, behind two-step sign-in |
 | 15 | Secure multi-user operation | Pass | A second subscriber gets 404 on the first one's data; administrators cannot read research |
+| 16 | Research features of V2 | Pass with a stand-in | Papers coded, graph, gaps and an agent team on the real Celery worker; plan, proposal, evidence, repeated statistics, health and an alert; all closed to another subscriber |
 
-These checks use the API. `tests/e2e/pages.mjs` then opens each of the 21 signed-in pages in Chromium, as a researcher, a supervisor and an administrator. None had a script error or a failed request, and none was wider than a phone screen. It opens the pages; it does not press every button on them.
+These checks use the API. `tests/e2e/pages.mjs` then opens each of the 39 signed-in pages in Chromium, as a researcher, a supervisor and an administrator. None had a script error or a failed request, and none was wider than a phone screen. It opens the pages; it does not press every button on them.
 
 The backend also has its own tests for every module, run against PostgreSQL, and the engine's own 1,547 tests pass on the vendored copy. One further engine test, about removing the Claude plugin, failed on the build machine because that machine had its own copy of the plugin.
+
+## V2 tests
+
+On 31 December 2026 all backend tests ran against PostgreSQL and Redis: 543 passed and 1 was skipped. The skipped one reads a scanned page and needs Tesseract, which was missing on that machine. CI installs it and runs it. 159 of them cover V2, and the tests of the main research features run once for each of the eight disciplines with invented papers. The 84 frontend tests include the contrast of every colour pair in both themes.
+
+What these tests do not show:
+
+- **Quality of AI answers.** Every answer came from a stand-in. The tests show that a made-up quotation is thrown away and that an unapproved number is not accepted. They do not show how good Claude's suggestions, questions or findings are, or what a team run costs.
+- **Live lookups in V2.** Journal Finder, citation links in the graph and Research Alerts ran against stand-in answers in the form that OpenAlex, Crossref and DOAJ use. They were not run against the real services.
+- **Speech in the Viva Simulator.** It uses the browser's own speech recognition. A test browser has none, so it was not tried with a voice.
+- **The gap and trend rules** were checked with small invented sets, not against the judgement of an expert.
 
 ## Live literature services
 

@@ -17,6 +17,8 @@ A super administrator can save provider keys and make other people administrator
 - **Uptime:** point an outside checker at `/readyz`. It answers 503 when the database is down. With only Redis down it still answers 200, because pages keep working, but `checks.redis` says `unavailable`: alert on that too, since background jobs stop.
 - **Host and database:** the CloudFormation stack mails `AlarmEmail` when the host fails its status check, the database runs low on disk, or its CPU stays above 80 percent.
 - **AI spending:** the administrator dashboard shows cost per user, model and skill. Also set a monthly limit in the Claude Console, because it holds even if the app has a fault.
+- **Research features:** Administration, Features shows how often each one was used this month. A feature that costs too much can be limited or switched off there.
+- **Scheduler:** run exactly one `scheduler` container. Without it there are no reminders and no research alerts.
 
 ## Logs
 

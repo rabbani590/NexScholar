@@ -65,7 +65,9 @@ const only = (list) => list.filter(Boolean);
 const ann = await signIn(s.ann);
 for (const path of only(["/dashboard", "/projects", `/projects/${s.project}`, "/assistant", `/assistant?c=${s.chat}`, "/skills",
   "/skills/05-statistical-analysis", "/documents", `/documents/${s.paper}`, "/literature", "/statistics", "/thesis",
-  `/thesis/${s.project}`, "/usage", "/subscription", "/account", "/institution", "/supervisor"])) await open(ann, path);
+  `/thesis/${s.project}`, "/usage", "/subscription", "/account", "/institution", "/supervisor",
+  "/research", "/analysis", "/graph", "/gaps", "/team", "/alerts", "/proposals", "/journals", "/viva", "/planner", `/planner/${s.project}`,
+  "/collaboration", "/evidence", `/evidence/${s.project}`, "/reproducibility", `/reproducibility/${s.project}`, "/health", `/health/${s.project}`])) await open(ann, path);
 const sup = await signIn(s.sup);
 for (const path of ["/dashboard", "/supervisor"]) await open(sup, path);
 const admin = await signIn(s.admin, true);
