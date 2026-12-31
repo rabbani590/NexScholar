@@ -38,7 +38,7 @@ export default function Student({ params }: { params: Promise<{ id: string }> })
   });
   const check = useAction(async () => setCites(await api.get(`/projects/${id}/thesis/check`)));
   return (
-    <Load q={q}>
+    <Load page={{ href: "/supervisor", label: "Supervisor Collaboration" }} q={q}>
       {(p) => (
         <>
           <PageHeader

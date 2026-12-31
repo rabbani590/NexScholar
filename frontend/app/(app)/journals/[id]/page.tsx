@@ -46,7 +46,12 @@ const FORMATS = [
 function value(v: any): React.ReactNode {
   if (typeof v === "string" && /^https?:\/\//.test(v))
     return (
-      <a className="break-all text-link hover:underline" href={v} target="_blank" rel="noopener noreferrer">
+      <a
+        className="break-all text-link underline underline-offset-2 hover:decoration-2"
+        href={v}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
         {v}
       </a>
     );
@@ -135,7 +140,7 @@ function Checks({ base, j, reload }: { base: string; j: any; reload: () => void 
                   {c ? (
                     <span className="mt-0.5 block text-muted-foreground">
                       <a
-                        className="break-all text-link hover:underline"
+                        className="break-all text-link underline underline-offset-2 hover:decoration-2"
                         href={c.source}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -275,7 +280,7 @@ function Journal({
                 <dd className="min-w-0 break-words">{value(x.value)}</dd>
                 <dd className="text-muted-foreground">
                   <a
-                    className="inline-flex items-center gap-1 text-link hover:underline"
+                    className="inline-flex items-center gap-1 text-link underline underline-offset-2 hover:decoration-2"
                     href={x.url}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -366,7 +371,7 @@ export default function Search({ params }: { params: Promise<{ id: string }> }) 
     q.reload();
   });
   return (
-    <Load q={q} rows={6}>
+    <Load page={{ href: "/journals", label: "Journal Finder" }} q={q} rows={6}>
       {(x) => {
         const of = (s: string) =>
             x.journals.filter((j: any) => (s === "all" ? j.status !== "rejected" : j.status === s)),

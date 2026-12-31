@@ -508,7 +508,7 @@ export default function Proposal({ params }: { params: Promise<{ id: string }> }
     }
   };
   return (
-    <Load q={q} rows={8}>
+    <Load page={{ href: "/proposals", label: "Proposal Builder" }} q={q} rows={8}>
       {(p) => {
         const owner = p.access === "owner",
           edits = owner || p.access === "editor",

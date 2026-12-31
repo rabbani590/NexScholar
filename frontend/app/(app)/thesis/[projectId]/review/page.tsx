@@ -39,7 +39,7 @@ function Finding({ base, f, name, reload }: { base: string; f: any; name: string
         <Badge tone="info">{f.origin === "ai" ? "Found by AI" : "Computed"}</Badge>
         {f.absence && <Badge tone="warn">Something was not found</Badge>}
       </p>
-      <h3 className="font-semibold leading-snug">{f.statement}</h3>
+      <h2 className="font-semibold leading-snug">{f.statement}</h2>
       {f.why && <p className="mt-1 text-sm text-muted-foreground">{f.why}</p>}
       {!!f.quotes.length && (
         <ul className="mt-3 space-y-2">

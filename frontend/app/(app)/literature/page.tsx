@@ -101,7 +101,11 @@ function Paper({
         {p.abstract && (
           <>
             <p className={`mt-2 text-sm leading-relaxed ${more ? "" : "line-clamp-3"}`}>{p.abstract}</p>
-            <button type="button" className="mt-1 text-sm text-link hover:underline" onClick={() => setMore(!more)}>
+            <button
+              type="button"
+              className="mt-1 text-sm text-link underline underline-offset-2 hover:decoration-2"
+              onClick={() => setMore(!more)}
+            >
               {more ? "Show less" : "Show more"}
             </button>
           </>

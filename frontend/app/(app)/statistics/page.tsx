@@ -226,7 +226,7 @@ function RunView({ r }: { r: any }) {
               key={f.png}
               title={`Figure ${i + 1}`}
               actions={
-                <a className="text-sm text-link hover:underline" href={f.pdf} download>
+                <a className="text-sm text-link underline underline-offset-2 hover:decoration-2" href={f.pdf} download>
                   Download PDF
                 </a>
               }
@@ -557,7 +557,7 @@ function History({ open }: { open: (id: string) => void }) {
                   render: (r) => (
                     <button
                       type="button"
-                      className="text-left font-medium text-link hover:underline"
+                      className="text-left font-medium text-link underline underline-offset-2 hover:decoration-2"
                       onClick={() => open(r.id)}
                     >
                       {r.title}

@@ -28,8 +28,7 @@ export function FormError({ message }: { message: string | null }) {
   ) : null;
 }
 
-export const messageOf = (e: unknown) =>
-  e instanceof ApiError ? e.message : "Something went wrong. Please try again.";
+const messageOf = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
 
 /** Runs one request at a time and keeps its error. Returns undefined when the request failed. */
 export function useSubmit() {

@@ -32,6 +32,7 @@ const TEXT = [
   ["muted-foreground", "card"],
   ["muted-foreground", "muted"],
   ["muted-foreground", "secondary"],
+  ["muted-foreground", "accent"],
   ["primary-foreground", "primary"],
   ["primary-foreground", "primary-hover"],
   ["secondary-foreground", "secondary"],

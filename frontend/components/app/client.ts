@@ -55,8 +55,8 @@ export function useApi<T = any>(path: string | null) {
   const [tick, setTick] = useState(0);
   const last = useRef<string | null>(null);
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- a held request is not loading
     if (path === null) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- a held request is not loading
       setLoading(false);
       return;
     }

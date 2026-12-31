@@ -123,13 +123,15 @@ function Nav({ me, onNavigate }: { me: Me; onNavigate?: () => void }) {
 }
 
 const Brand = () => (
-  <Link
-    href="/dashboard"
-    aria-label="NexScholar dashboard"
-    className="flex h-16 shrink-0 items-center px-6 text-sidebar-foreground"
-  >
-    <Logo />
-  </Link>
+  <header>
+    <Link
+      href="/dashboard"
+      aria-label="NexScholar dashboard"
+      className="flex h-16 shrink-0 items-center px-6 text-sidebar-foreground"
+    >
+      <Logo />
+    </Link>
+  </header>
 );
 
 export function Shell({ children }: { children: React.ReactNode }) {
@@ -161,7 +163,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <>
       <Brand />
       <Nav me={me} onNavigate={close} />
-      <div className="flex items-center gap-2 border-t border-sidebar-border p-4">
+      <section aria-label="Your account" className="flex items-center gap-2 border-t border-sidebar-border p-4">
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1.5 text-sm font-medium text-sidebar-foreground">
             <span className="truncate">{me.name}</span>
@@ -175,7 +177,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           onClick={logout}
           className="text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
         />
-      </div>
+      </section>
     </>
   );
 
@@ -187,8 +189,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
       >
         Skip to content
       </a>
-      <div className="min-h-dvh bg-background text-foreground lg:pl-64">
-        <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col bg-sidebar lg:flex">{side()}</aside>
+      <div className="min-h-dvh bg-background text-foreground lg:pl-[17rem]">
+        <div className="fixed inset-y-0 left-0 hidden w-[17rem] flex-col bg-sidebar lg:flex">{side()}</div>
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetContent
             side="left"

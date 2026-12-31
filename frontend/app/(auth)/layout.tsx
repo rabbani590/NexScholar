@@ -26,7 +26,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <p className="text-sm text-navy-muted">Your documents are private unless you share a project.</p>
       </aside>
       <div className="flex flex-col">
-        <div className="flex items-center justify-between p-4 lg:justify-end">
+        <header className="flex items-center justify-between p-4 lg:justify-end">
           <Link
             href="/"
             className="rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring lg:hidden"
@@ -35,7 +35,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             <Logo />
           </Link>
           <ThemeToggle />
-        </div>
+        </header>
         <main className="mx-auto w-full max-w-md flex-1 px-gutter py-8 lg:py-16">{children}</main>
       </div>
     </div>

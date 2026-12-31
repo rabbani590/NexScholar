@@ -65,7 +65,7 @@ function Mfa() {
             <code className="rounded bg-muted px-1.5 py-0.5 break-all">{setup.secret}</code>
           </p>
           {uri && (
-            <a href={uri} className="text-sm text-link hover:underline">
+            <a href={uri} className="text-sm text-link underline underline-offset-2 hover:decoration-2">
               Open in an authenticator app on this device
             </a>
           )}

@@ -34,6 +34,7 @@ import {
   Notice,
   Select,
   Skeleton,
+  usePageTitle,
 } from "@/components/app/kit";
 import { Markdown } from "@/components/app/markdown";
 import { useProjects } from "@/components/app/session";
@@ -170,7 +171,7 @@ function Bubble({ m, cid, project, demoOn }: { m: Msg; cid: string | null; proje
                     href={`https://doi.org/${c.doi}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="break-all text-link hover:underline"
+                    className="break-all text-link underline underline-offset-2 hover:decoration-2"
                   >
                     {c.title ?? c.doi}
                   </a>
@@ -278,6 +279,7 @@ function Assistant() {
   const [title, setTitle] = useState(""),
     [consent, setConsent] = useState(false),
     [online, setOnline] = useState(true);
+  usePageTitle(title || "AI assistant");
   const { reload: recheck } = ai;
   useEffect(() => {
     addEventListener("focus", recheck);
@@ -304,8 +306,8 @@ function Assistant() {
     setLoadErr(null);
     setTitle("");
     if (!cid) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- switching conversation resets the screen
     let live = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- switching conversation resets the screen
     setLoading(true);
     Promise.all([api.get(`/conversations/${cid}`), api.get(`/conversations/${cid}/messages?limit=500`)])
       .then(
@@ -573,7 +575,7 @@ function Assistant() {
           {msgs.length > 0 && cid && (
             <Select
               aria-label="Export conversation"
-              className="h-9 w-auto text-xs"
+              className="h-9 w-auto text-sm"
               placeholder="Export"
               value=""
               options={[
@@ -662,25 +664,41 @@ function Assistant() {
                 ))}
               </ul>
             )}
-            <textarea
-              aria-label="Message"
-              rows={3}
-              value={text}
-              placeholder="Ask about your research"
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  send();
-                }
-              }}
-              className="max-h-60 w-full resize-none bg-transparent px-1 text-[15px] leading-relaxed outline-none placeholder:text-muted-foreground/70"
-            />
+            <div className="flex items-end gap-2">
+              <textarea
+                aria-label="Message"
+                rows={3}
+                value={text}
+                placeholder="Ask about your research"
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    send();
+                  }
+                }}
+                className="max-h-60 w-full resize-none bg-transparent px-1 text-[15px] leading-relaxed outline-none placeholder:text-muted-foreground/70"
+              />
+              {running ? (
+                <Button size="sm" variant="outline" icon={Square} disabled={!cid} onClick={stopAnswer}>
+                  Stop
+                </Button>
+              ) : (
+                <button
+                  type="submit"
+                  aria-label="Send"
+                  disabled={!text.trim()}
+                  className="inline-flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-40"
+                >
+                  <ArrowUp className="size-4" />
+                </button>
+              )}
+            </div>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <IconButton label="Attach documents" icon={Paperclip} onClick={() => setPicker(true)} />
               <Select
                 aria-label="Skill"
-                className="h-9 w-auto max-w-44 text-xs"
+                className="h-9 w-0 min-w-28 flex-1 text-sm sm:w-auto sm:max-w-56 sm:flex-none"
                 placeholder="Choose skills for me"
                 options={items(skills.data)
                   .filter((s) => s.available)
@@ -690,7 +708,7 @@ function Assistant() {
               />
               <Select
                 aria-label="Project"
-                className="h-9 w-auto max-w-44 text-xs"
+                className="h-9 w-0 min-w-28 flex-1 text-sm sm:w-auto sm:max-w-56 sm:flex-none"
                 placeholder="No project"
                 options={projects.options}
                 value={project}
@@ -719,27 +737,6 @@ function Assistant() {
                 />
                 Search indexes
               </label>
-              {running ? (
-                <Button
-                  className="ml-auto"
-                  size="sm"
-                  variant="outline"
-                  icon={Square}
-                  disabled={!cid}
-                  onClick={stopAnswer}
-                >
-                  Stop
-                </Button>
-              ) : (
-                <button
-                  type="submit"
-                  aria-label="Send"
-                  disabled={!text.trim()}
-                  className="ml-auto inline-flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-40"
-                >
-                  <ArrowUp className="size-4" />
-                </button>
-              )}
             </div>
           </form>
           <p className="mt-2 text-center text-xs text-muted-foreground">

@@ -420,7 +420,7 @@ export function DueList({ rows, today }: { rows: any[]; today?: string }) {
     <ul className="-my-3 divide-y divide-border">
       {rows.map((x) => (
         <li key={x.kind + x.id} className="flex flex-wrap items-center gap-2 py-3 text-sm">
-          <span className="min-w-0 flex-1">
+          <span className="min-w-44 flex-1">
             <span className="block font-medium">{x.title}</span>
             <span className="text-muted-foreground">
               {DUE[x.kind]}

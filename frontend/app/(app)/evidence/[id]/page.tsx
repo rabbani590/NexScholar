@@ -411,7 +411,7 @@ function Claim({
             {c.confidence && <Badge>Confidence: {c.confidence}</Badge>}
             {c.confirmed_by && <span>Confirmed by {c.confirmed_by}</span>}
           </p>
-          <h3 className="leading-snug font-semibold">{c.text}</h3>
+          <h2 className="leading-snug font-semibold">{c.text}</h2>
           {c.reason && <p className="mt-1 text-sm text-muted-foreground">{c.reason}</p>}
         </div>
         {c.notes.map((n: any) => (
@@ -465,7 +465,7 @@ function Claim({
                     doiLink(x.doi)
                   ) : x.url ? (
                     <a
-                      className="break-all text-link hover:underline"
+                      className="break-all text-link underline underline-offset-2 hover:decoration-2"
                       href={x.url}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -737,7 +737,7 @@ export default function Record({ params }: { params: Promise<{ id: string }> }) 
     q.reload();
   });
   return (
-    <Load q={d ? { ...q, data: d } : q} rows={6}>
+    <Load page={{ href: "/evidence", label: "Evidence Intelligence" }} q={d ? { ...q, data: d } : q} rows={6}>
       {(x) => {
         const edits = ["owner", "editor"].includes(x.access),
           s = x.summary;

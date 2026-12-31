@@ -143,7 +143,11 @@ function Analysis({ d, dataset }: { d: any; dataset: boolean }) {
             <ul className="space-y-1">
               {list.map((x) => (
                 <li key={x.id}>
-                  <button type="button" className="text-sm text-link hover:underline" onClick={() => setRes(x)}>
+                  <button
+                    type="button"
+                    className="text-sm text-link underline underline-offset-2 hover:decoration-2"
+                    onClick={() => setRes(x)}
+                  >
                     {label(x.kind)}, {dateTime(x.created_at)}
                   </button>
                 </li>
@@ -174,7 +178,7 @@ export default function Document({ params }: { params: Promise<{ id: string }> }
     return () => clearInterval(t);
   }, [status, reload]);
   return (
-    <Load q={q}>
+    <Load page={{ href: "/documents", label: "Documents" }} q={q}>
       {(d) => {
         const dataset = DATA.includes(d.ext);
         return (

@@ -508,7 +508,7 @@ export default function Team({ params }: { params: Promise<{ id: string }> }) {
     q = useApi(`/projects/${id}/team`),
     [tab, setTab] = useState<string | null>(null);
   return (
-    <Load q={q}>
+    <Load page={{ href: "/collaboration", label: "Research Collaboration" }} q={q}>
       {(d) => {
         const owner = d.access === "owner",
           at = tab ?? (d.total ? "discussions" : "members");

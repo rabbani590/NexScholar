@@ -33,7 +33,7 @@ const took = (t: any) => {
 const list = (title: string, xs?: string[]) =>
   !!xs?.length && (
     <div>
-      <h4 className="text-sm font-semibold">{title}</h4>
+      <h3 className="text-sm font-semibold">{title}</h3>
       <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">
         {xs.map((x) => (
           <li key={x}>{x}</li>
@@ -154,7 +154,7 @@ export default function Run({ params }: { params: Promise<{ id: string }> }) {
     q.reload();
   });
   return (
-    <Load q={q} rows={6}>
+    <Load page={{ href: "/team", label: "AI Research Team" }} q={q} rows={6}>
       {(r) => {
         const count = (s: string) => r.tasks.filter((t: any) => t.status === s).length,
           busy = isRunning(r.job),
@@ -233,7 +233,7 @@ export default function Run({ params }: { params: Promise<{ id: string }> }) {
                         </ul>
                       </Notice>
                     )}
-                    <Markdown text={r.report} />
+                    <Markdown top={2} text={r.report} />
                     {list("Not answered", r.gaps)}
                   </div>
                 ) : (

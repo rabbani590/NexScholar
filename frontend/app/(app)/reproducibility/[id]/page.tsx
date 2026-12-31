@@ -354,7 +354,7 @@ function Results({ base, d, edits, reload, project }: P) {
         type="button"
         className="rounded outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60"
         onClick={() => setSee(r)}
-        aria-label={`Open repeat ${r.label}`}
+        title="Open this repeat"
       >
         <Badge tone={VERDICT[r.data.verdict].tone}>{VERDICT[r.data.verdict].text}</Badge>
       </button>
@@ -431,7 +431,7 @@ function Results({ base, d, edits, reload, project }: P) {
                 render: (r) => (
                   <button
                     type="button"
-                    className="text-left font-medium text-link hover:underline"
+                    className="text-left font-medium text-link underline underline-offset-2 hover:decoration-2"
                     onClick={() => setSee(r)}
                   >
                     {r.title}
@@ -980,7 +980,7 @@ export default function Lab({ params }: { params: Promise<{ id: string }> }) {
     }),
     [got, setGot] = useState<any>(null);
   return (
-    <Load q={q} rows={6}>
+    <Load page={{ href: "/reproducibility", label: "Reproducibility Lab" }} q={q} rows={6}>
       {(d) => {
         const edits = d.access === "owner" || d.access === "editor",
           s = d.status,
@@ -1027,7 +1027,7 @@ export default function Lab({ params }: { params: Promise<{ id: string }> }) {
                   {got.added} entries were added. {got.already_here} were here already.
                 </Notice>
               )}
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3">
                 <Stat label="Results" value={num(s.results)} hint="Analyses and finished runs" />
                 <Stat label="Repeated" value={num(s.repeated)} />
                 <Stat label="Repeated with a match" value={num(s.matched)} />

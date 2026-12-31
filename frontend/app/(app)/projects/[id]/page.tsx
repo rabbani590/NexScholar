@@ -240,8 +240,8 @@ function Overview({ p, owner, reload }: { p: any; owner: boolean; reload: () => 
   });
   const [f, setF] = useState(init),
     [saved, setSaved] = useState(false);
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- the form follows the saved record
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the form follows the saved record
     setF(init());
   }, [p.updated_at]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = useAction(async () => {
@@ -480,7 +480,7 @@ export default function Project({ params }: { params: Promise<{ id: string }> })
   const [err, setErr] = useState<ApiError | null>(null);
   const chats = useApi(tab === "conversations" ? `/conversations?project_id=${id}&limit=100` : null);
   return (
-    <Load q={q}>
+    <Load page={{ href: "/projects", label: "Projects" }} q={q}>
       {(p) => {
         const owner = p.access === "owner",
           editor = p.access === "editor",

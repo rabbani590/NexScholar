@@ -283,7 +283,7 @@ function Report({ id }: { id: string }) {
             <p className="text-sm text-muted-foreground">
               Totals only. What members research, write and upload stays private to them.
             </p>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Stat label="Active members" value={num(r.members.active)} hint={`${num(r.members.invited)} invited`} />
               <Stat label="AI requests this month" value={ai ? num(ai.requests) : "Not available"} />
               <Stat label="AI cost this month" value={ai ? money(ai.cost_usd) : "Not available"} />
@@ -424,7 +424,7 @@ function Manage({ inst, reload }: { inst: any; reload: () => void }) {
     <>
       <Load q={seats} rows={1}>
         {(s) => (
-          <div className="mb-6 grid gap-4 sm:grid-cols-2">
+          <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2">
             <Stat
               label="Premium seats in use"
               value={`${num(s.used)} of ${num(s.total)}`}
@@ -496,7 +496,7 @@ export default function Institution() {
   };
   return (
     <>
-      <Load q={q}>
+      <Load page={{ label: "Institution" }} q={q}>
         {(d) => {
           const list = items(d);
           const inst = list.find((x) => x.id === pick) ?? list.find((x) => x.my_role === "admin") ?? list[0];

@@ -47,7 +47,7 @@ export default function Health({ params }: { params: Promise<{ id: string }> }) 
     q.reload();
   });
   return (
-    <Load q={q} rows={6}>
+    <Load page={{ href: "/health", label: "Research Health" }} q={q} rows={6}>
       {(d: any) => (
         <>
           <PageHeader
@@ -76,7 +76,7 @@ export default function Health({ params }: { params: Promise<{ id: string }> }) 
                     <span className="text-sm text-muted-foreground">No score yet</span>
                   ) : (
                     <span className="tabular-nums">
-                      <strong className="font-display text-2xl">{a.score}</strong>
+                      <strong className="font-heading text-2xl">{a.score}</strong>
                       <span className="text-sm text-muted-foreground"> of 100</span>
                     </span>
                   )}
@@ -93,7 +93,7 @@ export default function Health({ params }: { params: Promise<{ id: string }> }) 
                       {a.recommendations.map((r: any) => (
                         <li key={r.text}>
                           {r.link ? (
-                            <Link className="text-link hover:underline" href={r.link}>
+                            <Link className="text-link underline underline-offset-2 hover:decoration-2" href={r.link}>
                               {r.text}
                             </Link>
                           ) : (

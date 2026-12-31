@@ -60,7 +60,9 @@ export function Qualitative() {
               {items(d).map((x) => (
                 <li key={x.id} className="flex items-center gap-3 py-3">
                   <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setOpen(x.id)}>
-                    <span className="block font-medium text-link hover:underline">{x.title}</span>
+                    <span className="block font-medium text-link underline underline-offset-2 hover:decoration-2">
+                      {x.title}
+                    </span>
                     <span className="text-sm text-muted-foreground">
                       {[x.approach, date(x.created_at)].filter(Boolean).join(" · ")}
                     </span>

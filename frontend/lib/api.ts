@@ -19,7 +19,6 @@ export class ApiError extends Error {
 }
 
 export type Query = Record<string, string | number | boolean | null | undefined>;
-export type List<T> = { items: T[]; total: number };
 type Options = { query?: Query; signal?: AbortSignal; headers?: Record<string, string> };
 
 export function apiUrl(path: string, query?: Query): string {

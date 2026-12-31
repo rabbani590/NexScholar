@@ -6,7 +6,6 @@ import { cn } from "@/lib/utils";
 
 const DropdownMenu = P.Root;
 const DropdownMenuTrigger = P.Trigger;
-const DropdownMenuGroup = P.Group;
 const DropdownMenuRadioGroup = P.RadioGroup;
 
 const item =
@@ -43,16 +42,6 @@ function DropdownMenuItem({
     />
   );
 }
-function DropdownMenuCheckboxItem({ className, children, ...props }: React.ComponentProps<typeof P.CheckboxItem>) {
-  return (
-    <P.CheckboxItem className={cn(item, "pl-8", className)} {...props}>
-      <P.ItemIndicator className="absolute left-2">
-        <Check />
-      </P.ItemIndicator>
-      {children}
-    </P.CheckboxItem>
-  );
-}
 function DropdownMenuRadioItem({ className, children, ...props }: React.ComponentProps<typeof P.RadioItem>) {
   return (
     <P.RadioItem className={cn(item, "pl-8", className)} {...props}>
@@ -63,22 +52,12 @@ function DropdownMenuRadioItem({ className, children, ...props }: React.Componen
     </P.RadioItem>
   );
 }
-function DropdownMenuLabel({ className, ...props }: React.ComponentProps<typeof P.Label>) {
-  return <P.Label className={cn("px-2 py-1.5 text-sm font-medium", className)} {...props} />;
-}
-function DropdownMenuSeparator({ className, ...props }: React.ComponentProps<typeof P.Separator>) {
-  return <P.Separator className={cn("-mx-1 my-1 h-px bg-border", className)} {...props} />;
-}
 
 export {
   DropdownMenu,
   DropdownMenuTrigger,
-  DropdownMenuGroup,
   DropdownMenuRadioGroup,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuCheckboxItem,
   DropdownMenuRadioItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
 };

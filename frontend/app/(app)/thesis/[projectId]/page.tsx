@@ -512,7 +512,7 @@ function Editor({
                           {owner && !c.resolved && (
                             <button
                               type="button"
-                              className="text-link hover:underline"
+                              className="text-link underline underline-offset-2 hover:decoration-2"
                               onClick={async () => {
                                 await api
                                   .patch(`/chapters/${chapter.id}/comments/${c.id}`, { resolved: true })
@@ -694,7 +694,7 @@ export default function ThesisEditor({ params }: { params: Promise<{ projectId: 
     }
   };
   return (
-    <Load q={p}>
+    <Load page={{ href: "/thesis", label: "Thesis Studio" }} q={p}>
       {(proj) => {
         const owner = proj.access === "owner",
           edits = owner || proj.access === "editor";

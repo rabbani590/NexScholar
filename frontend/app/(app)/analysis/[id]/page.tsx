@@ -518,7 +518,7 @@ export default function Collection({ params }: { params: Promise<{ id: string }>
     [tab, setTab] = useState("papers"),
     router = useRouter();
   return (
-    <Load q={q} rows={6}>
+    <Load page={{ href: "/analysis", label: "Multi-Paper Analysis" }} q={q} rows={6}>
       {(c) => (
         <>
           <PageHeader

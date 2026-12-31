@@ -2,7 +2,7 @@ import { api } from "@/lib/api";
 import type { User } from "@/lib/types";
 
 /** What happened to the email the server tried to send. */
-export type EmailDelivery = "sent" | "queued" | "failed" | "not_configured";
+type EmailDelivery = "sent" | "queued" | "failed" | "not_configured";
 export type EmailResult = { message: string; email_delivery: EmailDelivery };
 export type LoginResult = { status: "ok" | "mfa_required"; user: User | null };
 export type Providers = { google: boolean; claude: boolean; email: boolean };

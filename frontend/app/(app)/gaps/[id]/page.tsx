@@ -152,13 +152,13 @@ function Gap({ analysis, g, reload }: { analysis: string; g: any; reload: () => 
             {g.verification !== "unverified" && <Status value={g.verification} />}
             {!g.present && <Badge>No longer found</Badge>}
           </p>
-          <h3 className="font-semibold leading-snug">{g.statement}</h3>
+          <h2 className="font-semibold leading-snug">{g.statement}</h2>
         </div>
         <Passages title="Passages that support it" rows={g.supporting} />
         <Passages title="Passages against it" rows={g.contradicting} />
         {!!why.held_back_by?.length && (
           <div className="text-sm">
-            <h4 className="font-semibold">Why the confidence is not higher</h4>
+            <h3 className="font-semibold">Why the confidence is not higher</h3>
             <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">
               {[...why.held_back_by, ...(why.to_strengthen ?? [])].map((x: string) => (
                 <li key={x}>{x}</li>
@@ -167,7 +167,7 @@ function Gap({ analysis, g, reload }: { analysis: string; g: any; reload: () => 
           </div>
         )}
         <div className="text-sm">
-          <h4 className="font-semibold">Research opportunity</h4>
+          <h3 className="font-semibold">Research opportunity</h3>
           <p className="mt-1">{g.opportunity}</p>
           {!!g.questions.length && (
             <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">
@@ -248,7 +248,7 @@ export default function Analysis({ params }: { params: Promise<{ id: string }> }
     q.reload();
   });
   return (
-    <Load q={q} rows={6}>
+    <Load page={{ href: "/gaps", label: "Research Gap Discovery" }} q={q} rows={6}>
       {(a) => {
         const rows = a.gaps.filter((g: any) => g.standing === tab && (!kind || g.kind === kind)),
           c = a.coverage ?? {};
@@ -259,7 +259,10 @@ export default function Analysis({ params }: { params: Promise<{ id: string }> }
               title={a.question}
               actions={
                 <>
-                  <Link className="self-center text-sm text-link hover:underline" href={`/analysis/${a.collection_id}`}>
+                  <Link
+                    className="self-center text-sm text-link underline underline-offset-2 hover:decoration-2"
+                    href={`/analysis/${a.collection_id}`}
+                  >
                     Open its collection
                   </Link>
                   <ExportMenu

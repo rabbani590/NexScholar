@@ -1,9 +1,15 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { useEffect, useState } from "react";
-import { Download } from "lucide-react";
+import { ChevronDown, Download } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { api, items, useAction, useApi } from "./client";
-import { Badge, Button, Check, ErrorNote, Field, Input, Meter, Notice, Select } from "./kit";
+import { Badge, Button, Check, ErrorNote, Field, Input, Meter, Notice } from "./kit";
 import { label, money, num } from "./format";
 
 /** Parts that every research screen shares: background work, consent for AI, sources and exports. */
@@ -143,7 +149,7 @@ export const Standing = ({ value }: { value: string }) => (
 export const doiLink = (doi?: string | null) =>
   doi ? (
     <a
-      className="break-all text-link hover:underline"
+      className="break-all text-link underline underline-offset-2 hover:decoration-2"
       href={`https://doi.org/${doi}`}
       target="_blank"
       rel="noopener noreferrer"
@@ -157,7 +163,7 @@ export function Passages({ rows, title }: { rows: any[]; title?: string }) {
   if (!rows?.length) return null;
   return (
     <div>
-      {title && <h4 className="mb-2 text-sm font-semibold">{title}</h4>}
+      {title && <p className="mb-2 text-sm font-semibold">{title}</p>}
       <ul className="space-y-3">
         {rows.map((e, i) => (
           <li key={i} className="border-l-2 border-border pl-3 text-sm">
@@ -177,6 +183,7 @@ export function Passages({ rows, title }: { rows: any[]; title?: string }) {
   );
 }
 
+/** One button that offers the file formats. */
 export function ExportMenu({
   path,
   formats,
@@ -188,27 +195,29 @@ export function ExportMenu({
   name: string;
   disabled?: boolean;
 }) {
-  const [f, setF] = useState(formats[0].value);
-  const run = useAction(async () =>
+  const run = useAction(async (format: string) =>
     api.download(
-      `${path}${path.includes("?") ? "&" : "?"}format=${f}`,
-      `${name}.${f === "csv" && name.includes("graph") ? "zip" : f}`,
+      `${path}${path.includes("?") ? "&" : "?"}format=${format}`,
+      `${name}.${format === "csv" && name.includes("graph") ? "zip" : format}`,
     ),
   );
   return (
     <div>
-      <div className="flex gap-2">
-        <Select
-          aria-label="File format"
-          className="w-36"
-          options={formats}
-          value={f}
-          onChange={(e) => setF(e.target.value)}
-        />
-        <Button variant="outline" icon={Download} disabled={disabled} pending={run.pending} onClick={() => run.run()}>
-          Export
-        </Button>
-      </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="outline" icon={Download} disabled={disabled} pending={run.pending}>
+            Export
+            <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {formats.map((f) => (
+            <DropdownMenuItem key={f.value} onSelect={() => run.run(f.value)}>
+              {f.label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
       <ErrorNote error={run.error} />
     </div>
   );

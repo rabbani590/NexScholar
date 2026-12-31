@@ -48,7 +48,10 @@ const cells = (l: string) =>
     .split("|")
     .map((c) => c.trim());
 
-export function Markdown({ text }: { text: string }) {
+/** `top` is the level of the highest headings, so that they follow the heading above the text. */
+export function Markdown({ text, top = 3 }: { text: string; top?: 2 | 3 }) {
+  const High = `h${top}` as const;
+  const Low = `h${top + 1}` as "h3" | "h4";
   const L = text.replace(/\r/g, "").split("\n");
   const out: React.ReactNode[] = [];
   let i = 0;
@@ -76,23 +79,23 @@ export function Markdown({ text }: { text: string }) {
       const c = h[1].length <= 2 ? "mt-5 font-heading text-xl font-semibold" : "mt-4 font-semibold";
       out.push(
         h[1].length <= 2 ? (
-          <h3 key={key} className={c}>
+          <High key={key} className={c}>
             {inline(h[2])}
-          </h3>
+          </High>
         ) : (
-          <h4 key={key} className={c}>
+          <Low key={key} className={c}>
             {inline(h[2])}
-          </h4>
+          </Low>
         ),
       );
       i++;
       continue;
     }
     const im = l.match(/^\s*!\[([^\]]*)\]\((\/api\/v1\/projects\/[\w-]+\/images\/[\w-]+)\)\s*$/); // only pictures stored in the project; never an outside address
-    // eslint-disable-next-line @next/next/no-img-element -- private picture, needs the session cookie
     if (im) {
       out.push(
         <figure key={key}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- private picture, needs the session cookie */}
           <img src={im[2]} alt={im[1]} className="mx-auto max-h-[28rem] rounded-md" />
           <figcaption className="mt-2 text-center text-sm text-muted-foreground">{im[1]}</figcaption>
         </figure>,

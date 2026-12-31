@@ -56,7 +56,8 @@
   --secondary: #e8edf5; /* derived: Deep Navy tint */
   --secondary-foreground: var(--brand-deep);
   --muted: var(--brand-cloud);
-  --muted-foreground: #5d6c82; /* derived: Slate Grey, darkened to 4.5:1 on tinted surfaces */
+  --skeleton: #e1e8f2; /* derived: Deep Navy tint, visible on the page and on cards */
+  --muted-foreground: #55647a; /* derived: Slate Grey, darkened to 4.5:1 on tinted surfaces */
   --accent: #eaf0fe; /* derived: Royal Blue tint */
   --accent-foreground: var(--brand-deep);
   --border: var(--brand-border);
@@ -124,6 +125,7 @@
   --secondary: #24406d;
   --secondary-foreground: var(--brand-white);
   --muted: #13233f;
+  --skeleton: #22395f;
   --muted-foreground: #b0bdd4;
   --accent: #223d6b;
   --accent-foreground: var(--brand-white);

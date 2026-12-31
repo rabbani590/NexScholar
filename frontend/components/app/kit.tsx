@@ -17,17 +17,17 @@ import { buttonVariants } from "@/components/ui/button";
 import { badgeVariants } from "@/components/ui/badge";
 import { fieldClasses } from "@/components/ui/input";
 import { cn as cx } from "@/lib/utils";
+import { site } from "@/lib/site";
 import { ApiError } from "./client";
 
 const focus = "outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60";
 
-type Variant = "primary" | "outline" | "ghost" | "danger" | "gold";
-export function buttonClass(variant: Variant = "primary", size: "sm" | "md" = "md") {
-  const v = variant === "primary" ? "default" : variant === "danger" ? "outline" : variant;
+type Variant = "primary" | "outline" | "ghost" | "danger" | "destructive" | "gold";
+function buttonClass(variant: Variant = "primary", size: "sm" | "md" = "md") {
+  const v = variant === "primary" ? "default" : variant === "danger" ? "ghost" : variant;
   return cx(
     buttonVariants({ variant: v, size: size === "sm" ? "sm" : "default" }),
-    variant === "danger" &&
-      "border-destructive/50 text-destructive-text hover:bg-destructive/10 hover:text-destructive-text",
+    variant === "danger" && "text-destructive-text hover:bg-destructive/10 hover:text-destructive-text",
   );
 }
 export function Button({
@@ -106,17 +106,28 @@ export function IconButton({
   );
 }
 
+/** The browser tab and the history name the page. The layout's own title is only there until it opens. */
+export function usePageTitle(title?: string) {
+  useEffect(() => {
+    if (title) document.title = `${title} | ${site.name}`;
+  }, [title]);
+}
+
 export function PageHeader({
   title,
+  tab,
   description,
   actions,
   back,
 }: {
   title: React.ReactNode;
+  /** What the browser tab says, where the title on the page is not a name for it. */
+  tab?: string;
   description?: React.ReactNode;
   actions?: React.ReactNode;
   back?: { href: string; label: string };
 }) {
+  usePageTitle(tab ?? (typeof title === "string" ? (back ? `${title}, ${back.label}` : title) : undefined));
   return (
     <header className="mb-6">
       {back && (
@@ -156,6 +167,7 @@ export function Card({
 }) {
   return (
     <section
+      data-flush={flush || undefined}
       className={cx("min-w-0 rounded-lg border border-border bg-card text-card-foreground shadow-card", className)}
     >
       {(title || actions) && (
@@ -249,7 +261,7 @@ const badgeOf = {
 export const Badge = ({ tone = "neutral", children }: { tone?: Tone; children: React.ReactNode }) => (
   <span className={badgeVariants({ variant: badgeOf[tone] })}>{children}</span>
 );
-export function statusTone(s?: string | null): Tone {
+function statusTone(s?: string | null): Tone {
   const v = (s ?? "").toLowerCase();
   if (/^(active|completed?|done|ready|approved|paid|captured|verified|resolved|enabled|accepted)$/.test(v))
     return "good";
@@ -356,30 +368,91 @@ export function Empty({
 export const Skeleton = ({ rows = 3, className }: { rows?: number; className?: string }) => (
   <div className={cx("space-y-3", className)} role="status" aria-label="Loading">
     {Array.from({ length: rows }, (_, i) => (
-      <div key={i} className="h-10 animate-pulse rounded-lg bg-muted" />
+      <div key={i} className="h-10 animate-pulse rounded-lg bg-skeleton" />
     ))}
   </div>
 );
 
-/** Loading, error and empty handling around a fetched value. */
+/** Holds a message or placeholder off the edge of a card whose content runs to the edge. */
+const Inset = ({ children }: { children: React.ReactNode }) => (
+  <div className="in-data-flush:px-5 in-data-flush:pb-5">{children}</div>
+);
+/**
+ * Loading, error and empty handling around a fetched value. `page` is for a value that the whole page
+ * needs: the way back and a heading are then there from the start, and stay when the request fails.
+ */
 export function Load<T>({
   q,
   children,
   rows,
   empty,
+  page,
 }: {
   q: { data: T | undefined; error: ApiError | null; loading: boolean; reload: () => void };
   children: (d: T) => React.ReactNode;
   rows?: number;
   empty?: React.ReactNode;
+  page?: { href?: string; label: string };
 }) {
-  if (q.error && q.data === undefined) return <ErrorNote error={q.error} retry={q.reload} />;
-  if (q.data === undefined) return q.loading ? <Skeleton rows={rows} /> : null;
-  if (empty) {
-    const list = Array.isArray(q.data) ? q.data : (q.data as any)?.items;
-    if (Array.isArray(list) && !list.length) return <>{empty}</>;
+  const back = page?.href ? { href: page.href, label: page.label } : undefined;
+  if (q.data === undefined) {
+    if (q.error) {
+      const gone = q.error.status === 404;
+      return (
+        <>
+          {page && <PageHeader back={back} title={gone ? "Not found" : "This page could not be opened"} />}
+          <Inset>
+            {gone && page ? (
+              <Notice
+                action={
+                  back && (
+                    <LinkButton href={back.href} size="sm" variant="outline">
+                      Go back
+                    </LinkButton>
+                  )
+                }
+              >
+                It may have been deleted, or it is not shared with you.
+              </Notice>
+            ) : (
+              <ErrorNote error={q.error} retry={gone ? undefined : q.reload} />
+            )}
+          </Inset>
+        </>
+      );
+    }
+    return q.loading ? (
+      <>
+        {page && <PageHeader back={back} title="Loading…" />}
+        <Inset>
+          <Skeleton rows={rows} />
+        </Inset>
+      </>
+    ) : null;
   }
-  return <>{children(q.data)}</>;
+  const list = Array.isArray(q.data) ? q.data : (q.data as { items?: unknown } | null)?.items;
+  return (
+    <>
+      {q.error && (
+        <div className="mb-4">
+          <Inset>
+            <Notice
+              tone="warn"
+              title="This may be out of date"
+              action={
+                <Button size="sm" variant="outline" onClick={q.reload}>
+                  Try again
+                </Button>
+              }
+            >
+              {q.error.message}
+            </Notice>
+          </Inset>
+        </div>
+      )}
+      {empty && Array.isArray(list) && !list.length ? empty : children(q.data)}
+    </>
+  );
 }
 
 export type Column<T> = {
@@ -401,7 +474,7 @@ export function Table<T extends Record<string, any>>({
   caption?: string;
 }) {
   return (
-    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={caption ?? "Table"}>
+    <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={caption ?? "Table"}>
       <table className="w-full border-collapse text-sm">
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead>
@@ -415,7 +488,7 @@ export function Table<T extends Record<string, any>>({
                   c.align === "right" && "text-right",
                 )}
               >
-                {c.label}
+                {c.label || <span className="sr-only">Actions</span>}
               </th>
             ))}
           </tr>
@@ -502,10 +575,11 @@ export function Tabs({
   onChange: (id: string) => void;
 }) {
   const move = (e: React.KeyboardEvent, i: number) => {
-    const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (!d) return;
+    const last = tabs.length - 1;
+    const to: Record<string, number> = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: last };
+    if (!(e.key in to)) return;
     e.preventDefault();
-    const n = (i + d + tabs.length) % tabs.length;
+    const n = (to[e.key] + tabs.length) % tabs.length;
     onChange(tabs[n].id);
     ((e.currentTarget.parentElement as HTMLElement).children[n] as HTMLElement).focus();
   };
@@ -552,7 +626,16 @@ export function Modal({
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      // The browser starts on the Close button. Start where the work is: the first field, or else the
+      // first button of the body, which in a confirmation is the safe one.
+      const body = d.querySelector("[data-modal-body]");
+      const first =
+        body?.querySelector<HTMLElement>("[autofocus], input:not([type=hidden], :disabled), select, textarea") ??
+        body?.querySelector<HTMLElement>("button:not(:disabled), a[href]");
+      first?.focus({ preventScroll: true });
+    }
     if (!open && d.open) d.close();
   }, [open]);
   return (
@@ -565,7 +648,7 @@ export function Modal({
       }}
       onMouseDown={(e) => e.target === ref.current && onClose()}
       className={cx(
-        "m-auto max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg border border-border bg-card shadow-card p-0 text-card-foreground shadow-2xl backdrop:bg-overlay",
+        "m-auto max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg border border-border bg-card p-0 text-card-foreground shadow-overlay backdrop:bg-overlay",
         wide ? "max-w-3xl" : "max-w-lg",
       )}
     >
@@ -577,7 +660,7 @@ export function Modal({
             </h2>
             <IconButton label="Close" icon={X} onClick={onClose} />
           </div>
-          {children}
+          <div data-modal-body>{children}</div>
         </div>
       )}
     </dialog>
@@ -637,7 +720,7 @@ export function Confirm({
           <Button variant="outline" onClick={() => setOpen(false)}>
             Keep it
           </Button>
-          <Button variant={variant} pending={pending} onClick={go}>
+          <Button variant={variant === "danger" ? "destructive" : variant} pending={pending} onClick={go}>
             {confirmLabel ?? label}
           </Button>
         </div>
@@ -647,7 +730,7 @@ export function Confirm({
 }
 
 export const Stat = ({ label, value, hint }: { label: string; value: React.ReactNode; hint?: React.ReactNode }) => (
-  <div className="rounded-lg border border-border bg-card p-5 shadow-card">
+  <div className="rounded-lg border border-border bg-card p-4 sm:p-5 shadow-card">
     <p className="text-sm text-muted-foreground">{label}</p>
     <p className="mt-1.5 text-2xl font-semibold tracking-tight">{value}</p>
     {hint && <div className="mt-1 text-xs text-muted-foreground">{hint}</div>}

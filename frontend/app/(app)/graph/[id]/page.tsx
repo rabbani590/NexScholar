@@ -24,6 +24,8 @@ import { GraphCanvas, dot } from "@/components/app/graph-canvas";
 import { label, num } from "@/components/app/format";
 import { cn } from "@/lib/utils";
 
+/** A paper that came from a file is named by the file's id, which says nothing to a reader. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f-]{27}$/;
 const same = (a: string[], x: string) => (a.includes(x) ? a.filter((y) => y !== x) : [...a, x]);
 
 function Node({ graph, id, onOpen }: { graph: string; id: string; onOpen: (id: string) => void }) {
@@ -43,7 +45,7 @@ function Node({ graph, id, onOpen }: { graph: string; id: string; onOpen: (id: s
             <p className="mt-1 flex flex-wrap gap-3 text-sm">
               {n.data.doi && (
                 <a
-                  className="text-link hover:underline"
+                  className="text-link underline underline-offset-2 hover:decoration-2"
                   href={`https://doi.org/${n.data.doi}`}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -52,7 +54,10 @@ function Node({ graph, id, onOpen }: { graph: string; id: string; onOpen: (id: s
                 </a>
               )}
               {n.data.document_id && (
-                <Link className="text-link hover:underline" href={`/documents/${n.data.document_id}`}>
+                <Link
+                  className="text-link underline underline-offset-2 hover:decoration-2"
+                  href={`/documents/${n.data.document_id}`}
+                >
                   Open the file
                 </Link>
               )}
@@ -79,7 +84,9 @@ function Node({ graph, id, onOpen }: { graph: string; id: string; onOpen: (id: s
                   <blockquote className="mt-1 font-document">“{e.quote}”</blockquote>
                 )}
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  {[e.basis, e.source && `Source: ${e.source}`, e.page && `p. ${e.page}`].filter(Boolean).join(" ")}
+                  {[e.basis, e.source && !UUID.test(e.source) && `Source: ${e.source}`, e.page && `p. ${e.page}`]
+                    .filter(Boolean)
+                    .join(" ")}
                 </p>
               </li>
             ))}
@@ -117,7 +124,7 @@ export default function Graph({ params }: { params: Promise<{ id: string }> }) {
     reload();
   });
   return (
-    <Load q={base} rows={6}>
+    <Load page={{ href: "/graph", label: "Research Knowledge Graph" }} q={base} rows={6}>
       {(g) => (
         <>
           <PageHeader
@@ -126,7 +133,10 @@ export default function Graph({ params }: { params: Promise<{ id: string }> }) {
             description={g.topic !== g.name ? g.topic : undefined}
             actions={
               <>
-                <Link className="self-center text-sm text-link hover:underline" href={`/analysis/${g.collection_id}`}>
+                <Link
+                  className="self-center text-sm text-link underline underline-offset-2 hover:decoration-2"
+                  href={`/analysis/${g.collection_id}`}
+                >
                   Open its collection
                 </Link>
                 <Button

@@ -633,7 +633,7 @@ export default function Plan({ params }: { params: Promise<{ id: string }> }) {
     setS({ ...x, start_date: x.start_date ?? "", end_date: x.end_date ?? "" });
   };
   return (
-    <Load q={q}>
+    <Load page={{ href: "/planner", label: "PhD Journey Planner" }} q={q}>
       {(d) => {
         const owner = d.access === "owner",
           met = owner || isReviewer(d.access),
@@ -691,7 +691,7 @@ export default function Plan({ params }: { params: Promise<{ id: string }> }) {
                 )
               ) : (
                 <div className="space-y-6">
-                  <div className="grid gap-4 sm:grid-cols-3">
+                  <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3">
                     <Stat
                       label="Stages done"
                       value={`${p.done} of ${p.stages}`}

@@ -20,7 +20,7 @@ export default function Skill({ params }: { params: Promise<{ id: string }> }) {
   const [tpl, setTpl] = useState<{ name: string; content: string } | null>(null),
     [err, setErr] = useState<ApiError | null>(null);
   return (
-    <Load q={q}>
+    <Load page={{ href: "/skills", label: "Skills library" }} q={q}>
       {(s) => (
         <>
           <PageHeader

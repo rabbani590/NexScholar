@@ -27,7 +27,7 @@ export function ChapterEvidence({ project, chapter }: { project: string; chapter
         empty={
           <p className="text-sm text-muted-foreground">
             No claim of the{" "}
-            <Link className="text-link hover:underline" href={`/evidence/${project}`}>
+            <Link className="text-link underline underline-offset-2 hover:decoration-2" href={`/evidence/${project}`}>
               evidence record
             </Link>{" "}
             stands in the saved text. You can collect claims from this chapter there.
@@ -48,7 +48,7 @@ export function ChapterEvidence({ project, chapter }: { project: string; chapter
               ))}
             </ul>
             <p className="mt-4 text-sm">
-              <Link className="text-link hover:underline" href={`/evidence/${project}`}>
+              <Link className="text-link underline underline-offset-2 hover:decoration-2" href={`/evidence/${project}`}>
                 Open the evidence record
               </Link>
             </p>

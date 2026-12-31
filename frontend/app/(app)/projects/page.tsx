@@ -38,9 +38,9 @@ function Projects() {
     }, 250);
     return () => clearTimeout(t);
   }, [f]);
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- the header search changes the address
   useEffect(() => {
     const q = sp.get("q");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the header search changes the address
     if (q !== null) setF((x) => ({ ...x, q }));
     if (sp.get("new") === "1") setOpen(true);
   }, [sp]);

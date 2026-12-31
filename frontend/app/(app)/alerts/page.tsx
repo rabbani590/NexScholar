@@ -176,11 +176,11 @@ function News({ a, name, reload }: { a: any; name: string; reload: () => void })
         {!a.read_at && <Badge tone="info">New</Badge>}
         <span>{a.watch_name}</span>
       </p>
-      <h3 className="mt-1.5 leading-snug font-semibold">{a.title}</h3>
+      <h2 className="mt-1.5 leading-snug font-semibold">{a.title}</h2>
       {a.detail && <p className="mt-1 text-sm">{a.detail}</p>}
       <p className="mt-1 text-sm text-muted-foreground">
         <a
-          className="break-all text-link hover:underline"
+          className="break-all text-link underline underline-offset-2 hover:decoration-2"
           href={a.source_url}
           target="_blank"
           rel="noopener noreferrer"

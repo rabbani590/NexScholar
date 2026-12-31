@@ -40,4 +40,4 @@ function Logo({
   );
 }
 
-export { Logo, LogoMark };
+export { Logo };

@@ -271,7 +271,7 @@ export default function Session({ params }: { params: Promise<{ id: string }> })
     [at, setAt] = useState<string | null>(null);
   const status = useAction(async (s: string) => q.setData(await api.patch(`/viva-sessions/${id}`, { status: s })));
   return (
-    <Load q={q} rows={6}>
+    <Load page={{ href: "/viva", label: "Viva Simulator" }} q={q} rows={6}>
       {(v) => {
         const list = v.questions as any[],
           first = list.find((x) => !x.feedback) ?? list[0],
@@ -329,7 +329,7 @@ export default function Session({ params }: { params: Promise<{ id: string }> })
                       key={x.id}
                       type="button"
                       aria-current={x.id === cur.id ? "true" : undefined}
-                      aria-label={`Question ${x.position}${x.follows ? ", follow-up" : ""}, ${x.feedback ? "answered" : "open"}`}
+                      aria-label={`Question ${x.position}${x.follows ? "b, follow-up" : ""}, ${x.feedback ? "answered" : "open"}`}
                       onClick={() => setAt(x.id)}
                       className={cn(
                         "min-w-10 rounded-md border px-3 py-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/60",

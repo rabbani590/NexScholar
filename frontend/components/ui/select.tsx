@@ -6,7 +6,6 @@ import { cn } from "@/lib/utils";
 import { fieldClasses } from "@/components/ui/input";
 
 const Select = P.Root;
-const SelectGroup = P.Group;
 const SelectValue = P.Value;
 
 function SelectTrigger({
@@ -67,8 +66,5 @@ function SelectItem({ className, children, ...props }: React.ComponentProps<type
     </P.Item>
   );
 }
-function SelectLabel({ className, ...props }: React.ComponentProps<typeof P.Label>) {
-  return <P.Label className={cn("px-2 py-1.5 text-xs text-muted-foreground", className)} {...props} />;
-}
 
-export { Select, SelectGroup, SelectValue, SelectTrigger, SelectContent, SelectItem, SelectLabel };
+export { Select, SelectValue, SelectTrigger, SelectContent, SelectItem };
