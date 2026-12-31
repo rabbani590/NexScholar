@@ -2,8 +2,8 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { api as base, ApiError, apiUrl, errorFrom } from "@/lib/api";
-export { ApiError };
+import { api as base, ApiError, saveBlob, saveResponse, send } from "@/lib/api";
+export { ApiError, saveBlob };
 
 /** The shared client from lib/api, plus the untyped defaults and POST downloads these screens need. */
 export const api = {
@@ -13,30 +13,17 @@ export const api = {
   patch: <T = any>(p: string, b: unknown = {}) => base.patch<T>(p, b),
   del: <T = any>(p: string, b?: unknown) => base.delete<T>(p, b),
   download: (path: string, name: string) => base.download(path, name),
+  /** An export that takes its settings in the body. Some answer with the text itself inside JSON. */
   async postDownload(path: string, name: string, body: unknown) {
-    const m = document.cookie.match(/(?:^|; )nx_csrf=([^;]+)/);
-    const res = await fetch(apiUrl(path), {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json", "X-CSRF-Token": m ? decodeURIComponent(m[1]) : "" },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) throw await errorFrom(res);
-    if (res.headers.get("content-type")?.includes("application/json") && !res.headers.get("content-disposition")) {
-      const d = await res.json();
-      const text = typeof d === "string" ? d : (d.content ?? d.text);
-      if (typeof text !== "string") throw new ApiError(res.status, "export", "The export came back empty.");
-      saveBlob(new Blob([text], { type: "text/plain" }), d.filename ?? name);
-      return;
-    }
-    saveBlob(await res.blob(), res.headers.get("content-disposition")?.match(/filename="?([^";]+)"?/)?.[1] ?? name);
+    const res = await send("POST", path, body, { headers: { Accept: "*/*" } });
+    if (!res.headers.get("content-type")?.includes("application/json") || res.headers.has("content-disposition"))
+      return saveResponse(res, name);
+    const d = await res.json();
+    const text = typeof d === "string" ? d : (d.content ?? d.text);
+    if (typeof text !== "string") throw new ApiError(res.status, "export", "The export came back empty.");
+    saveBlob(new Blob([text], { type: "text/plain" }), d.filename ?? name);
   },
 };
-export function saveBlob(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  Object.assign(document.createElement("a"), { href: url, download: name }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
 
 export const qs = (o: Record<string, unknown>) => {
   const p = new URLSearchParams();

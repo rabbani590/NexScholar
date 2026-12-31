@@ -62,7 +62,7 @@ export async function errorFrom(res: Response): Promise<ApiError> {
   return new ApiError(res.status, `http_${res.status}`, message);
 }
 
-async function send(method: string, path: string, body: unknown, options: Options): Promise<Response> {
+export async function send(method: string, path: string, body: unknown, options: Options): Promise<Response> {
   const headers: Record<string, string> = { Accept: "application/json", ...options.headers };
   const token = method === "GET" ? undefined : csrfToken();
   if (token) headers["X-CSRF-Token"] = token;
@@ -90,6 +90,16 @@ async function send(method: string, path: string, body: unknown, options: Option
   return res;
 }
 
+export function saveBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  Object.assign(document.createElement("a"), { href: url, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+export async function saveResponse(res: Response, fallbackName: string) {
+  const name = /filename="?([^";]+)"?/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? fallbackName;
+  saveBlob(await res.blob(), name);
+}
+
 async function json<T>(method: string, path: string, body: unknown, options: Options): Promise<T> {
   const res = await send(method, path, body, options);
   const text = await res.text();
@@ -114,11 +124,7 @@ export const api = {
   /** Fetches a file and saves it, so that an error arrives as an ApiError and not as a downloaded JSON page. */
   async download(path: string, fallbackName: string, options: Options = {}) {
     const res = await send("GET", path, undefined, { ...options, headers: { Accept: "*/*", ...options.headers } });
-    const name = /filename="?([^";]+)"?/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? fallbackName;
-    const url = URL.createObjectURL(await res.blob());
-    const link = Object.assign(document.createElement("a"), { href: url, download: name });
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    await saveResponse(res, fallbackName);
   },
 
   /** POST that answers with server-sent events: for await (const { event, data } of api.stream(...)). */
