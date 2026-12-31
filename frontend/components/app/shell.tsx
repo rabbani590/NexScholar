@@ -44,7 +44,7 @@ const groups: { title: string; items: Item[] }[] = [
 function Nav({ me, onNavigate }: { me: Me; onNavigate?: () => void }) {
   const path = usePathname(), nav = useRef<HTMLElement>(null);
   // The menu is longer than a small screen, so the page you are on is brought into view.
-  useEffect(() => nav.current?.querySelector("[aria-current=page]")?.scrollIntoView({ block: "nearest" }), [path]);
+  useEffect(() => { nav.current?.querySelector("[aria-current=page]")?.scrollIntoView({ block: "nearest" }); }, [path]);
   return (
     <nav ref={nav} aria-label="Workspace" className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
       {groups.map((g) => {
