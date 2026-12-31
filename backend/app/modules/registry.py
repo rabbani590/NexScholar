@@ -12,6 +12,7 @@ MODULES = (
     "features", "jobs", "corpus", "graph", "gaps", "agents", "copilot",
     "planner", "teams", "journals", "proposals", "viva", "reprolab", "evidence",
     "health",
+    "alerts",
 )
 
 

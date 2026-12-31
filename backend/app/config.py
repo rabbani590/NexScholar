@@ -86,6 +86,9 @@ class Settings(BaseSettings):
     openalex_api_key: str = ""  # without one OpenAlex allows only a small daily budget
     semantic_scholar_api_key: str = ""
     ncbi_api_key: str = ""
+    # Research Alerts. The checks share the daily budget of the OpenAlex key with the literature search.
+    alert_max_watches: int = 25  # for each account
+    alert_checks_per_hour: int = 10  # for the whole platform; one check needs up to four lookups
 
     @property
     def is_production(self) -> bool:

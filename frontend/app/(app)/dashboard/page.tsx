@@ -14,7 +14,7 @@ export default function Dashboard() {
   const { me, reload } = useMe();
   const projects = useApi("/projects?limit=5"), chats = useApi("/conversations?limit=5"), docs = useApi("/documents?limit=5");
   const usage = useApi<UsageSummary>("/usage/me"), skills = useApi("/skills");
-  const due = useApi("/planner/upcoming?days=14"), team = useApi("/team/invitations");
+  const due = useApi("/planner/upcoming?days=14"), team = useApi("/team/invitations"), news = useApi("/alerts?unread=true&limit=4");
   const u = usage.data;
   const total = (q: any) => (q.data ? num(q.data.total ?? items(q.data).length) : q.error ? "—" : "…");
   return <>
@@ -41,6 +41,7 @@ export default function Dashboard() {
         </Load>
       </Card>
       {items(due.data).length > 0 && <Card title="Coming up" actions={<LinkButton href="/planner" size="sm" variant="ghost">Planner</LinkButton>}><DueList rows={items(due.data).slice(0, 6)} /></Card>}
+      {items(news.data).length > 0 && <Card title={`New alerts (${(news.data as any).unread_total})`} actions={<LinkButton href="/alerts" size="sm" variant="ghost">All alerts</LinkButton>}><ul className="space-y-3 text-sm">{items(news.data).map((a) => <li key={a.id}><p className="text-xs text-muted-foreground">{(news.data as any).labels[a.kind]}</p><p className="line-clamp-2 font-medium">{a.title}</p></li>)}</ul></Card>}
       <Card title="Quick start"><div className="grid gap-2"><LinkButton href="/literature" variant="outline" icon={BookOpenText}>Search the literature</LinkButton><LinkButton href="/documents" variant="outline" icon={FileUp}>Upload a paper</LinkButton></div></Card>
     </div>
   </>;
