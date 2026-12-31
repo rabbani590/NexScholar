@@ -20,10 +20,16 @@ export function AuthHeading({ title, children }: { title: string; children?: Rea
 }
 
 export function FormError({ message }: { message: string | null }) {
-  return message ? <Alert variant="destructive"><CircleAlert aria-hidden /><AlertDescription className="text-foreground">{message}</AlertDescription></Alert> : null;
+  return message ? (
+    <Alert variant="destructive">
+      <CircleAlert aria-hidden />
+      <AlertDescription className="text-foreground">{message}</AlertDescription>
+    </Alert>
+  ) : null;
 }
 
-export const messageOf = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
+export const messageOf = (e: unknown) =>
+  e instanceof ApiError ? e.message : "Something went wrong. Please try again.";
 
 /** Runs one request at a time and keeps its error. Returns undefined when the request failed. */
 export function useSubmit() {
@@ -52,7 +58,15 @@ export function PasswordInput(props: Omit<React.ComponentProps<typeof Input>, "t
   return (
     <div className="relative">
       <Input {...props} type={shown ? "text" : "password"} className="pr-11" />
-      <Button type="button" variant="ghost" size="icon-sm" className="absolute top-1 right-1" aria-pressed={shown} aria-label="Show password" onClick={() => setShown(!shown)}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        className="absolute top-1 right-1"
+        aria-pressed={shown}
+        aria-label="Show password"
+        onClick={() => setShown(!shown)}
+      >
         {shown ? <EyeOff /> : <Eye />}
       </Button>
     </div>
@@ -67,7 +81,9 @@ export function EmailNotice({ result, email }: { result: EmailResult; email: str
         <TriangleAlert aria-hidden />
         <AlertTitle>No email was sent</AlertTitle>
         <AlertDescription>
-          {result.email_delivery === "failed" ? "The message could not be delivered to the mail service. Try again in a few minutes." : "This server has no email service set up yet. Ask its administrator for help."}
+          {result.email_delivery === "failed"
+            ? "The message could not be delivered to the mail service. Try again in a few minutes."
+            : "This server has no email service set up yet. Ask its administrator for help."}
         </AlertDescription>
       </Alert>
     );
@@ -76,7 +92,10 @@ export function EmailNotice({ result, email }: { result: EmailResult; email: str
     <Alert variant="success">
       <CircleCheck aria-hidden />
       <AlertTitle>Check your inbox</AlertTitle>
-      <AlertDescription>{result.message} The address is <strong className="break-all text-foreground">{email}</strong>. Look in the spam folder too.</AlertDescription>
+      <AlertDescription>
+        {result.message} The address is <strong className="break-all text-foreground">{email}</strong>. Look in the spam
+        folder too.
+      </AlertDescription>
     </Alert>
   );
 }
@@ -84,10 +103,19 @@ export function EmailNotice({ result, email }: { result: EmailResult; email: str
 function GoogleIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden>
-      <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.5 5.5 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.2 3.5-8.8z" />
-      <path fill="#34A853" d="M12 24c3.200 0 6-1.100 8-2.900l-3.900-3c-1.100.7-2.500 1.200-4.100 1.200-3.100 0-5.800-2.100-6.700-5H1.300v3.100A12 12 0 0 0 12 24z" />
+      <path
+        fill="#4285F4"
+        d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.5 5.5 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.2 3.5-8.8z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.200 0 6-1.100 8-2.900l-3.900-3c-1.100.7-2.500 1.200-4.100 1.200-3.100 0-5.800-2.100-6.700-5H1.300v3.100A12 12 0 0 0 12 24z"
+      />
       <path fill="#FBBC05" d="M5.300 14.300a7.200 7.200 0 0 1 0-4.600V6.600H1.300a12 12 0 0 0 0 10.800l4-3.100z" />
-      <path fill="#EA4335" d="M12 4.800c1.800 0 3.300.6 4.600 1.800l3.400-3.400A12 12 0 0 0 1.300 6.600l4 3.100c.9-2.900 3.600-4.900 6.700-4.900z" />
+      <path
+        fill="#EA4335"
+        d="M12 4.800c1.800 0 3.300.6 4.600 1.800l3.400-3.400A12 12 0 0 0 1.300 6.600l4 3.100c.9-2.900 3.600-4.900 6.700-4.900z"
+      />
     </svg>
   );
 }
@@ -97,20 +125,38 @@ export function ProviderButtons() {
   const [providers, setProviders] = React.useState<Providers | null>(null);
   React.useEffect(() => {
     let active = true;
-    auth.providers().then((p) => active && setProviders(p), () => undefined);
-    return () => { active = false; };
+    auth.providers().then(
+      (p) => active && setProviders(p),
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
   }, []);
   if (!providers?.google && !providers?.claude) return null;
   return (
     <div className="mb-6 grid gap-3">
-      {providers.google ? <Button asChild variant="outline" size="lg"><a href={`${API_BASE}/auth/google/start`}><GoogleIcon />Continue with Google</a></Button> : null}
+      {providers.google ? (
+        <Button asChild variant="outline" size="lg">
+          <a href={`${API_BASE}/auth/google/start`}>
+            <GoogleIcon />
+            Continue with Google
+          </a>
+        </Button>
+      ) : null}
       {providers.claude ? (
         <>
-          <Button asChild variant="outline" size="lg"><a href={`${API_BASE}/auth/claude/start`}>Continue with Claude</a></Button>
-          <p className="text-sm text-muted-foreground">This only confirms who you are. A Claude plan does not pay for NexScholar.</p>
+          <Button asChild variant="outline" size="lg">
+            <a href={`${API_BASE}/auth/claude/start`}>Continue with Claude</a>
+          </Button>
+          <p className="text-sm text-muted-foreground">
+            This only confirms who you are. A Claude plan does not pay for NexScholar.
+          </p>
         </>
       ) : null}
-      <div className="mt-3 flex items-center gap-3 text-sm text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">or use your email</div>
+      <div className="mt-3 flex items-center gap-3 text-sm text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+        or use your email
+      </div>
     </div>
   );
 }

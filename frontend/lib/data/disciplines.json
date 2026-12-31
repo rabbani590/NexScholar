@@ -40,13 +40,7 @@
       "ATLA Religion Database",
       "National and institutional archive catalogues"
     ],
-    "citationStyles": [
-      "MLA",
-      "Chicago notes and bibliography",
-      "Chicago author-date",
-      "APA 7",
-      "Harvard"
-    ],
+    "citationStyles": ["MLA", "Chicago notes and bibliography", "Chicago author-date", "APA 7", "Harvard"],
     "doesNotImpose": [
       "Hypotheses, variables, p-values or sample-size calculations.",
       "A \"data collection\" or \"instrument\" section where the sources are the evidence.",
@@ -85,20 +79,8 @@
       "Dataset or benchmark construction",
       "Security analysis"
     ],
-    "databases": [
-      "ACM Digital Library",
-      "IEEE Xplore",
-      "DBLP",
-      "arXiv",
-      "ACL Anthology",
-      "Scopus",
-      "Web of Science"
-    ],
-    "citationStyles": [
-      "IEEE",
-      "ACM",
-      "APA 7"
-    ],
+    "databases": ["ACM Digital Library", "IEEE Xplore", "DBLP", "arXiv", "ACL Anthology", "Scopus", "Web of Science"],
+    "citationStyles": ["IEEE", "ACM", "APA 7"],
     "doesNotImpose": [
       "A benchmark or user study on a contribution whose evidence is a proof.",
       "Machine learning where a simpler method answers the question better.",
@@ -143,11 +125,7 @@
       "ASCE Library",
       "ScienceDirect"
     ],
-    "citationStyles": [
-      "IEEE",
-      "Harvard",
-      "APA 7"
-    ],
+    "citationStyles": ["IEEE", "Harvard", "APA 7"],
     "doesNotImpose": [
       "Significance tests on deterministic simulation output, where repeated runs give identical results.",
       "Survey instruments where physical measurement answers the question better.",
@@ -193,11 +171,7 @@
       "BIOSIS Previews",
       "NCBI data resources"
     ],
-    "citationStyles": [
-      "Vancouver",
-      "Harvard",
-      "APA 7"
-    ],
+    "citationStyles": ["Vancouver", "Harvard", "APA 7"],
     "doesNotImpose": [
       "A mechanistic hypothesis on descriptive, taxonomic or resource-building work.",
       "Larger animal numbers than the design needs; replacement, reduction and refinement apply.",
@@ -243,11 +217,7 @@
       "JSTOR",
       "SSRN"
     ],
-    "citationStyles": [
-      "APA 7",
-      "Harvard",
-      "Chicago author-date"
-    ],
+    "citationStyles": ["APA 7", "Harvard", "Chicago author-date"],
     "doesNotImpose": [
       "Hypotheses and significance tests on interpretive or grounded theory work.",
       "Statistical representativeness on a case study, which generalises to theory.",
@@ -295,11 +265,7 @@
       "Scopus",
       "ClinicalTrials.gov"
     ],
-    "citationStyles": [
-      "Vancouver",
-      "AMA",
-      "APA 7"
-    ],
+    "citationStyles": ["Vancouver", "AMA", "APA 7"],
     "doesNotImpose": [
       "Power calculations, random sampling or p-values on qualitative studies.",
       "Inter-coder reliability on reflexive thematic analysis.",
@@ -346,12 +312,7 @@
       "Reaxys",
       "GeoRef"
     ],
-    "citationStyles": [
-      "APS and AIP numeric styles",
-      "ACS",
-      "Harvard",
-      "Vancouver"
-    ],
+    "citationStyles": ["APS and AIP numeric styles", "ACS", "Harvard", "Vancouver"],
     "doesNotImpose": [
       "Experimental validation on a theoretical thesis, provided its predictions are stated.",
       "Hypothesis tests where the result is a measured value with an uncertainty.",
@@ -400,12 +361,7 @@
       "EconLit",
       "Social Policy and Practice"
     ],
-    "citationStyles": [
-      "APA 7",
-      "Harvard",
-      "Chicago author-date",
-      "MLA"
-    ],
+    "citationStyles": ["APA 7", "Harvard", "Chicago author-date", "MLA"],
     "doesNotImpose": [
       "Hypotheses, p-values or power calculations on interpretive and ethnographic work.",
       "Statistical representativeness on case studies and ethnography.",

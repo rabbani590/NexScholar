@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { CapabilityPage } from "@/components/marketing/capability-page";
 import { ThesisFigure } from "@/components/marketing/figures";
 
-export const metadata: Metadata = { title: "Thesis Workspace", description: "Write, version, review and export your thesis, with AI suggestions kept apart from your own text." };
+export const metadata: Metadata = {
+  title: "Thesis Workspace",
+  description: "Write, version, review and export your thesis, with AI suggestions kept apart from your own text.",
+};
 
 export default function Page() {
   return (
@@ -13,11 +16,23 @@ export default function Page() {
       work={{
         title: "What the workspace holds",
         items: [
-          { term: "Eight sections", text: "Introduction, Literature Review, Research Methodology, Results, Discussion, Conclusion, References and Appendices." },
-          { term: "AI suggestions", text: "Ask for a clearer paragraph or a missing link. You accept or reject each suggestion." },
+          {
+            term: "Eight sections",
+            text: "Introduction, Literature Review, Research Methodology, Results, Discussion, Conclusion, References and Appendices.",
+          },
+          {
+            term: "AI suggestions",
+            text: "Ask for a clearer paragraph or a missing link. You accept or reject each suggestion.",
+          },
           { term: "Version history", text: "Go back to an earlier version of a chapter at any time." },
-          { term: "Consistency checks", text: "See where objectives, results and conclusions no longer match, and which citations are missing." },
-          { term: "Supervisor comments", text: "Give your supervisor access to a project, and take it away when you choose." },
+          {
+            term: "Consistency checks",
+            text: "See where objectives, results and conclusions no longer match, and which citations are missing.",
+          },
+          {
+            term: "Supervisor comments",
+            text: "Give your supervisor access to a project, and take it away when you choose.",
+          },
           { term: "Export", text: "Download the thesis as Word or PDF." },
         ],
       }}

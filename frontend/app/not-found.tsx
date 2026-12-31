@@ -8,7 +8,9 @@ export default function NotFound() {
       <Logo />
       <h1 className="font-heading text-4xl font-bold tracking-tight">This page does not exist</h1>
       <p className="text-lg text-muted-foreground">The address may be mistyped, or the page may have moved.</p>
-      <Button asChild><Link href="/">Go to the home page</Link></Button>
+      <Button asChild>
+        <Link href="/">Go to the home page</Link>
+      </Button>
     </main>
   );
 }

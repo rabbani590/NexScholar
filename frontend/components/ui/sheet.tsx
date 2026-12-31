@@ -10,19 +10,36 @@ const SheetTrigger = P.Trigger;
 const SheetClose = P.Close;
 
 const sides = {
-  right: "inset-y-0 right-0 h-full w-4/5 border-l sm:max-w-sm data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right",
+  right:
+    "inset-y-0 right-0 h-full w-4/5 border-l sm:max-w-sm data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right",
   left: "inset-y-0 left-0 h-full w-4/5 border-r sm:max-w-sm data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left",
   top: "inset-x-0 top-0 border-b data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top",
   bottom: "inset-x-0 bottom-0 border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
 };
 
-function SheetContent({ className, children, side = "right", ...props }: React.ComponentProps<typeof P.Content> & { side?: keyof typeof sides }) {
+function SheetContent({
+  className,
+  children,
+  side = "right",
+  ...props
+}: React.ComponentProps<typeof P.Content> & { side?: keyof typeof sides }) {
   return (
     <P.Portal>
       <P.Overlay className={overlayClasses} />
-      <P.Content data-slot="sheet-content" className={cn("fixed z-50 flex flex-col gap-4 overflow-y-auto bg-popover text-popover-foreground shadow-overlay outline-none data-[state=closed]:animate-out data-[state=open]:animate-in", sides[side], className)} {...props}>
+      <P.Content
+        data-slot="sheet-content"
+        className={cn(
+          "fixed z-50 flex flex-col gap-4 overflow-y-auto bg-popover text-popover-foreground shadow-overlay outline-none data-[state=closed]:animate-out data-[state=open]:animate-in",
+          sides[side],
+          className,
+        )}
+        {...props}
+      >
         {children}
-        <P.Close className={closeClasses}><X className="size-4" /><span className="sr-only">Close</span></P.Close>
+        <P.Close className={closeClasses}>
+          <X className="size-4" />
+          <span className="sr-only">Close</span>
+        </P.Close>
       </P.Content>
     </P.Portal>
   );

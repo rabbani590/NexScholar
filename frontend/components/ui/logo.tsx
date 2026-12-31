@@ -16,13 +16,25 @@ function LogoMark({ className }: { className?: string }) {
   );
 }
 
-function Logo({ className, markClassName, tagline = false }: { className?: string; markClassName?: string; tagline?: boolean }) {
+function Logo({
+  className,
+  markClassName,
+  tagline = false,
+}: {
+  className?: string;
+  markClassName?: string;
+  tagline?: boolean;
+}) {
   return (
     <span className={cn("inline-flex items-center gap-2 font-heading text-xl font-bold tracking-tight", className)}>
       <LogoMark className={cn("size-7", markClassName)} />
       <span>
         NexScholar
-        {tagline ? <span className="block font-sans text-xs font-medium tracking-normal opacity-80">Research Beyond Limits.</span> : null}
+        {tagline ? (
+          <span className="block font-sans text-xs font-medium tracking-normal opacity-80">
+            Research Beyond Limits.
+          </span>
+        ) : null}
       </span>
     </span>
   );

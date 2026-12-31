@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import { CapabilityPage } from "@/components/marketing/capability-page";
 import { SleepFigure } from "@/components/marketing/figures";
 
-export const metadata: Metadata = { title: "Statistical Analysis", description: "Computed statistics with assumption checks, effect sizes, intervals, charts and code that repeats the result." };
+export const metadata: Metadata = {
+  title: "Statistical Analysis",
+  description:
+    "Computed statistics with assumption checks, effect sizes, intervals, charts and code that repeats the result.",
+};
 
 export default function Page() {
   return (
@@ -18,7 +22,10 @@ export default function Page() {
           { term: "Relate variables", text: "Correlation, linear regression and logistic regression." },
           { term: "Measure", text: "Reliability and factor analysis for scales and questionnaires." },
           { term: "Follow over time", text: "Time series and survival analysis." },
-          { term: "Combine studies", text: "Meta-analysis with heterogeneity, forest plots and checks for publication bias." },
+          {
+            term: "Combine studies",
+            text: "Meta-analysis with heterogeneity, forest plots and checks for publication bias.",
+          },
           { term: "Work with words", text: "Qualitative coding, with each theme traced to its quotations." },
         ],
       }}

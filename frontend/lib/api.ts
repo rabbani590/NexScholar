@@ -41,7 +41,10 @@ function csrfToken(): string | undefined {
 export async function errorFrom(res: Response): Promise<ApiError> {
   const body: unknown = await res.json().catch(() => null);
   if (body && typeof body === "object") {
-    const { error, detail } = body as { error?: { code?: string; message?: string; details?: unknown }; detail?: unknown };
+    const { error, detail } = body as {
+      error?: { code?: string; message?: string; details?: unknown };
+      detail?: unknown;
+    };
     if (error?.message) return new ApiError(res.status, error.code ?? "error", error.message, error.details);
     if (typeof detail === "string") return new ApiError(res.status, "error", detail);
     if (Array.isArray(detail)) {
@@ -50,10 +53,13 @@ export async function errorFrom(res: Response): Promise<ApiError> {
     }
   }
   const message =
-    res.status === 401 ? "Please sign in to continue."
-    : res.status === 429 ? "Too many requests. Wait a moment, then try again."
-    : res.status >= 500 ? "The NexScholar service is not responding. Try again shortly."
-    : `The request failed (${res.status}).`;
+    res.status === 401
+      ? "Please sign in to continue."
+      : res.status === 429
+        ? "Too many requests. Wait a moment, then try again."
+        : res.status >= 500
+          ? "The NexScholar service is not responding. Try again shortly."
+          : `The request failed (${res.status}).`;
   return new ApiError(res.status, `http_${res.status}`, message);
 }
 
@@ -70,7 +76,13 @@ async function send(method: string, path: string, body: unknown, options: Option
   }
   let res: Response;
   try {
-    res = await fetch(apiUrl(path, options.query), { method, headers, body: payload, credentials: "same-origin", signal: options.signal });
+    res = await fetch(apiUrl(path, options.query), {
+      method,
+      headers,
+      body: payload,
+      credentials: "same-origin",
+      signal: options.signal,
+    });
   } catch (cause) {
     if (cause instanceof DOMException && cause.name === "AbortError") throw cause;
     throw new ApiError(0, "network_error", "Could not reach NexScholar. Check your connection and try again.");
@@ -112,7 +124,10 @@ export const api = {
 
   /** POST that answers with server-sent events: for await (const { event, data } of api.stream(...)). */
   async *stream(path: string, body?: unknown, options: Options = {}): AsyncGenerator<SseEvent> {
-    const res = await send("POST", path, body, { ...options, headers: { Accept: "text/event-stream", ...options.headers } });
+    const res = await send("POST", path, body, {
+      ...options,
+      headers: { Accept: "text/event-stream", ...options.headers },
+    });
     if (res.body) yield* parseSse(res.body);
   },
 };

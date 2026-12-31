@@ -17,13 +17,30 @@ const DialogPortal = P.Portal;
 function DialogOverlay({ className, ...props }: React.ComponentProps<typeof P.Overlay>) {
   return <P.Overlay data-slot="dialog-overlay" className={cn(overlayClasses, className)} {...props} />;
 }
-function DialogContent({ className, children, showCloseButton = true, ...props }: React.ComponentProps<typeof P.Content> & { showCloseButton?: boolean }) {
+function DialogContent({
+  className,
+  children,
+  showCloseButton = true,
+  ...props
+}: React.ComponentProps<typeof P.Content> & { showCloseButton?: boolean }) {
   return (
     <P.Portal>
       <DialogOverlay />
-      <P.Content data-slot="dialog-content" className={cn("fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-lg border bg-popover p-6 text-popover-foreground shadow-overlay outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 sm:max-w-lg", className)} {...props}>
+      <P.Content
+        data-slot="dialog-content"
+        className={cn(
+          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-lg border bg-popover p-6 text-popover-foreground shadow-overlay outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 sm:max-w-lg",
+          className,
+        )}
+        {...props}
+      >
         {children}
-        {showCloseButton ? <P.Close className={closeClasses}><X className="size-4" /><span className="sr-only">Close</span></P.Close> : null}
+        {showCloseButton ? (
+          <P.Close className={closeClasses}>
+            <X className="size-4" />
+            <span className="sr-only">Close</span>
+          </P.Close>
+        ) : null}
       </P.Content>
     </P.Portal>
   );
@@ -41,4 +58,17 @@ function DialogDescription({ className, ...props }: React.ComponentProps<typeof 
   return <P.Description className={cn("text-sm text-muted-foreground", className)} {...props} />;
 }
 
-export { Dialog, DialogTrigger, DialogClose, DialogPortal, DialogOverlay, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription, overlayClasses, closeClasses };
+export {
+  Dialog,
+  DialogTrigger,
+  DialogClose,
+  DialogPortal,
+  DialogOverlay,
+  DialogContent,
+  DialogHeader,
+  DialogFooter,
+  DialogTitle,
+  DialogDescription,
+  overlayClasses,
+  closeClasses,
+};

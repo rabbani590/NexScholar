@@ -10,7 +10,11 @@ export const categories = [
   { id: "design", name: "Research design", line: "Choose a method that can answer it, and prepare the study." },
   { id: "analysis", name: "Research analysis", line: "Compute, compare and show what the evidence says." },
   { id: "development", name: "Research development", line: "Write it, cite it, and keep the work repeatable." },
-  { id: "publication", name: "Publication and academic growth", line: "Take the work to journals, funders and partners." },
+  {
+    id: "publication",
+    name: "Publication and academic growth",
+    line: "Take the work to journals, funders and partners.",
+  },
   { id: "support", name: "Additional capabilities", line: "Supervision, laboratory records, talks and the viva." },
 ] as const;
 

@@ -86,23 +86,31 @@
   body {
     @apply bg-background text-foreground font-sans antialiased;
   }
-  h1, h2, h3 {
+  h1,
+  h2,
+  h3 {
     @apply text-heading font-heading;
     text-wrap: balance;
   }
-  .bg-navy :is(h1, h2, h3), .bg-navy-raised :is(h1, h2, h3), .bg-sidebar :is(h1, h2, h3) {
+  .bg-navy :is(h1, h2, h3),
+  .bg-navy-raised :is(h1, h2, h3),
+  .bg-sidebar :is(h1, h2, h3) {
     color: inherit;
   }
-  .bg-card :is(h1, h2, h3), .bg-popover :is(h1, h2, h3) {
+  .bg-card :is(h1, h2, h3),
+  .bg-popover :is(h1, h2, h3) {
     color: var(--heading);
   }
-  button:not(:disabled), [role="button"]:not(:disabled) {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
     cursor: pointer;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
