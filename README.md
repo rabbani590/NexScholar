@@ -39,13 +39,14 @@ Without payment keys nobody can subscribe. An administrator can give an account 
 ```bash
 # each area, against a real PostgreSQL (see .github/workflows/ci.yml for the variables)
 cd backend && python -m pytest
-cd frontend && npm test && npm run typecheck && npm run lint
+cd frontend && npm test && npm run typecheck && npm run lint && npm run format:check
 
 # the whole product, with stand-ins for Claude and Razorpay
 docker compose -f docker-compose.yml -f tests/e2e/compose.e2e.yml up -d --build --wait \
   db redis fakes api web proxy mailpit worker scheduler
 pip install httpx pyotp reportlab && python tests/e2e/acceptance.py --state state.json
-node tests/e2e/pages.mjs state.json   # needs Playwright with Chromium
+(cd tests/e2e && npm ci && npx playwright install chromium)
+node tests/e2e/pages.mjs state.json   # every page, with accessibility rules
 ```
 
 ## Licences

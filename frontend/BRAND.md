@@ -16,7 +16,7 @@ NexScholar should feel intelligent, academic and trustworthy: white space, navy 
 
 Change a value in `app/tokens.css` and every page follows. Do not write hex values in components. Padding, margins and gaps are multiples of `--space-unit`.
 
-`app/tokens.test.ts` checks the exact palette, and the contrast of 27 text pairs and nine outlines in both themes.
+`app/tokens.test.ts` checks the exact palette, and the contrast of 28 text pairs and nine outlines in both themes.
 
 ## Palette
 
@@ -80,6 +80,11 @@ Keep clear space of one node around the logo, and use the mark alone below 100 p
 - **Cards.** White, Border Grey line, `shadow-card`, radius 10 px.
 - **Sidebar.** `bg-sidebar`; the active item is `bg-sidebar-primary text-sidebar-primary-foreground`, hover is `bg-sidebar-accent`.
 - **Premium panel.** `bg-navy text-navy-foreground border-t-4 border-gold`.
+- **Deleting.** The button that opens the question is quiet red text (`danger`). Only the button that does it is solid red, and the dialog starts on the safe answer.
+- **Dialogs.** `Modal` starts on the first field, not on Close.
+- **Exports.** `ExportMenu`: one button, the formats in its menu.
+- **Page states.** Give a page's main `Load` the `page` prop, so that the heading and the way back stay while it loads or fails. `PageHeader` names the browser tab.
+- **Links in text** are underlined, so that colour is not the only sign.
 - **Forms.** Use `Field`. It ties the label, hint and error to the control.
 - **Charts.** `chart-1` to `chart-5`, in that order.
 - **Motion.** Short fades only. `prefers-reduced-motion` turns them off.
