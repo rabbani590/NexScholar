@@ -114,6 +114,11 @@ async def check(session: AsyncSession, p: Proposal) -> dict:
             add(s.key, "high", f"Still open: {m}")
         if s.suggestion:
             add(s.key, "low", "An AI suggestion waits for your decision.")
+    from app.modules.evidence import service as evidence  # it reads proposals too
+
+    for s in rows:
+        for x in await evidence.problems_in(session, p.project_id, s.content) if s.key not in COMPUTED else []:
+            add(s.key, "high", x["text"])
     by = {s.key: s.content for s in rows}
     words = len(by.get("abstract", "").split())
     if words and not 100 <= words <= 350:

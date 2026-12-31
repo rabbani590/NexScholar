@@ -126,7 +126,7 @@ def clean_plan(tasks: list[dict], allowed: list[str], chosen: list[str]) -> list
 
 async def _material(ctx, run: TeamRun) -> dict:
     """What the agents may read. Access is checked again, because it may have ended since the run was started."""
-    out = {"project": None, "documents": [], "papers": "", "chapters": "", "check": ""}
+    out = {"project": None, "documents": [], "papers": "", "chapters": "", "check": "", "evidence": []}
     async with ctx.session() as s:
         user = await ctx.user(s)
         if run.project_id:
@@ -134,6 +134,9 @@ async def _material(ctx, run: TeamRun) -> dict:
 
             p = await get_project_for(user, run.project_id, s)
             out["project"] = {k: v for k in PROJECT_FIELDS if (v := getattr(p, k))}
+            from app.modules.evidence import service as evidence
+
+            out["evidence"] = await evidence.digest(s, p.id)
         from app.modules.documents import service as documents
 
         for i in run.options.get("document_ids") or []:
@@ -166,6 +169,8 @@ def _context(run: TeamRun, m: dict) -> str:
     parts = []
     if m["project"]:
         parts.append(_tag("project", json.dumps(m["project"], ensure_ascii=False, indent=1)))
+    if m["evidence"]:
+        parts.append(_tag("evidence_record", json.dumps(m["evidence"], ensure_ascii=False), note="Claims of this project with their standing. Do not present an unverified or contradicted claim as established."))
     have = [f"files: {', '.join(a.name for a in m['documents'])}"] if m["documents"] else []
     have += ["coding sheets of a paper collection"] if m["papers"] else []
     have += ["the thesis chapters"] if m["chapters"] else []

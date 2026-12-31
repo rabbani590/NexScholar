@@ -18,6 +18,7 @@ const DID: Record<string, string> = {
   "task.created": "added the task", "task.done": "finished the task", "task.in_progress": "started the task", "task.todo": "reopened the task", "task.deleted": "deleted the task",
   "stage.done": "finished the stage", "stage.in_progress": "started the stage", "stage.not_started": "reset the stage", "stage.skipped": "skipped the stage", "plan.set": "set the timeline:", "plan.removed": "removed the timeline", "meeting.planned": "planned the meeting",
   "discussion.opened": "opened a discussion", "discussion.reply": "replied in a discussion", "file.shared": "shared", "file.version": "added", "file.removed": "took out of the library:",
+  "evidence.added": "added to the evidence record:", "evidence.changed": "changed the claim", "evidence.deleted": "deleted the claim", "evidence.judged": "judged the evidence of",
   "repro.added": "recorded", "repro.deleted": "deleted the record of", "proposal.created": "started the proposal",
   "feedback.feedback": "gave feedback on:", "feedback.revision_request": "asked for a revision of:", "report.submitted": "sent the progress report for", "report.answered": "answered the progress report for",
 };
