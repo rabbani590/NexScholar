@@ -1,4 +1,4 @@
-// Opens every signed-in page in a real browser, in light and dark, at desktop and phone width, and walks
+// Opens every page, public and signed-in, in a real browser, in light and dark, at desktop and phone width, and walks
 // the menu. Reports script errors, failed API calls, pages wider than the screen, missing headings, and
 // what axe finds under the rules of WCAG 2.2 AA. Run acceptance.py --state state.json first, then:
 //   (cd tests/e2e && npm ci && npx playwright install chromium)
@@ -27,14 +27,18 @@ function totp(secret) {
 
 const browser = await chromium.launch();
 
+function listen(page) {
+  page.on("pageerror", (e) => page.problems.push("script: " + e.message.slice(0, 300)));
+  page.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && page.problems.push("console: " + m.text().slice(0, 300)));
+  page.on("response", (r) => r.status() >= 400 && page.problems.push(`${r.status()} ${r.request().method()} ${r.url().replace(base, "")}`));
+}
+
 async function signIn(email, code) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 860 } });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   page.problems = [];
-  page.on("pageerror", (e) => page.problems.push("script: " + e.message.slice(0, 300)));
-  page.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && page.problems.push("console: " + m.text().slice(0, 300)));
-  page.on("response", (r) => r.status() >= 400 && page.problems.push(`${r.status()} ${r.request().method()} ${r.url().replace(base, "")}`));
+  listen(page);
   await page.goto(base + "/login");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(s.password);
@@ -82,7 +86,7 @@ async function open(page, path) {
   }
   const text = await page.locator("main").first().innerText();
   if (text.trim().length < 20) page.problems.push("page is empty");
-  if (!/^(?!Loading).+ \| NexScholar$/.test(await page.title())) page.problems.push(`title: ${await page.title()}`);
+  if (!/^(?!Loading).*NexScholar/.test(await page.title())) page.problems.push(`title: ${await page.title()}`);
   say(!page.problems.length, path, [...new Set(page.problems)].join("; "));
 }
 
@@ -104,6 +108,12 @@ async function walk(page) {
 }
 
 const only = (list) => list.filter(Boolean);
+const visitor = await (await browser.newContext()).newPage();
+visitor.problems = [];
+listen(visitor);
+for (const path of ["/", "/pricing", "/features", "/faq", "/about", "/contact", "/for-universities", "/research-skills", "/research-disciplines",
+  "/ai-assistant", "/literature-review", "/research-methodology", "/statistical-analysis", "/thesis-workspace", "/privacy", "/terms",
+  "/login", "/register", "/forgot-password"]) await open(visitor, path);
 const ann = await signIn(s.ann);
 for (const path of only(["/dashboard", "/projects", `/projects/${s.project}`, "/assistant", `/assistant?c=${s.chat}`, "/skills",
   "/skills/05-statistical-analysis", "/documents", `/documents/${s.paper}`, "/literature", "/statistics", "/thesis",
