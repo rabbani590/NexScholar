@@ -75,6 +75,8 @@ class Settings(BaseSettings):
     max_upload_mb: int = 50
 
     # --- payments ----------------------------------------------------------
+    cashfree_app_id: str = ""
+    cashfree_secret_key: str = ""
     razorpay_key_id: str = ""
     razorpay_key_secret: str = ""
     razorpay_webhook_secret: str = ""

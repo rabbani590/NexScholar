@@ -4,7 +4,7 @@ import { type AnswerOf, ApiError, items, qs, type Shape, useApi } from "@/compon
 import { Button, Card, Empty, ErrorNote, Input, Load, Pager, Select, Table, type Column } from "@/components/app/kit";
 import { label, minor } from "@/components/app/format";
 
-export const PROVIDERS = ["razorpay", "stripe"];
+export const PROVIDERS = ["cashfree", "razorpay", "stripe"] as const;
 export const ROLES = ["researcher", "supervisor", "institution_admin", "admin"].map((v) => ({
   value: v,
   label: label(v),

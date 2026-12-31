@@ -37,7 +37,7 @@ class Subscription(UUIDPk, Timestamps, Base):
     user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     institution_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("institutions.id", ondelete="SET NULL"))
     plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("billing_plans.id", ondelete="RESTRICT"))
-    provider: Mapped[str] = mapped_column(String(16))  # razorpay | stripe | contract
+    provider: Mapped[str] = mapped_column(String(16))  # cashfree | razorpay | stripe | contract
     provider_subscription_id: Mapped[str | None] = mapped_column(String(128))
     provider_session_id: Mapped[str | None] = mapped_column(String(255))
     provider_plan_ref: Mapped[str | None] = mapped_column(String(128))
@@ -71,8 +71,8 @@ class Payment(UUIDPk, Timestamps, Base):
     user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), index=True)
     institution_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("institutions.id", ondelete="SET NULL"))
     provider: Mapped[str] = mapped_column(String(16))
-    provider_payment_id: Mapped[str] = mapped_column(String(128))  # Razorpay payment id, Stripe invoice id
-    refund_ref: Mapped[str | None] = mapped_column(String(128))  # Razorpay payment id, Stripe payment intent id
+    provider_payment_id: Mapped[str] = mapped_column(String(128))  # Cashfree or Razorpay payment id, Stripe invoice id
+    refund_ref: Mapped[str | None] = mapped_column(String(128))  # what the provider needs for a refund
     amount_minor: Mapped[int] = mapped_column(BigInteger)
     currency: Mapped[str] = mapped_column(String(3))
     status: Mapped[str] = mapped_column(String(16))  # paid | failed

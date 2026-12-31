@@ -4,23 +4,26 @@ import { useSearchParams } from "next/navigation";
 import { api, ApiError } from "@/components/app/client";
 import { ErrorNote, LinkButton, Notice, PageHeader, Skeleton } from "@/components/app/kit";
 import { useMe } from "@/components/app/session";
-import { waitForPremium } from "@/components/app/checkout";
+import { type SubscriptionState, waitForPremium } from "@/components/app/checkout";
+import { date } from "@/components/app/format";
 
 function Return() {
   const sp = useSearchParams(),
     { reload } = useMe(),
     once = useRef(false);
   const [state, setState] = useState<"checking" | "paid" | "waiting">("checking"),
+    [found, setFound] = useState<SubscriptionState | null>(null),
     [err, setErr] = useState<ApiError | null>(null);
   const sub = sp.get("subscription_id"),
     sid = sp.get("session_id");
   useEffect(() => {
-    if (once.current || !sub || !sid) return;
+    if (once.current || !sub) return;
     once.current = true;
     api
       .post("/billing/verify", { subscription_id: sub, session_id: sid })
       .then(waitForPremium)
       .then((s) => {
+        setFound(s);
         setState(s.premium ? "paid" : "waiting");
         reload();
       }, setErr);
@@ -29,7 +32,7 @@ function Return() {
     <>
       <PageHeader title="Payment" />
       <div className="max-w-xl space-y-5">
-        {!sub || !sid ? (
+        {!sub ? (
           <Notice tone="warn">
             This page is missing its payment details. Your subscription page shows whether a payment went through.
           </Notice>
@@ -38,8 +41,13 @@ function Return() {
         ) : state === "checking" ? (
           <Notice>Confirming your payment with the provider. Keep this page open.</Notice>
         ) : state === "paid" ? (
-          <Notice tone="good" title="Payment confirmed">
+          <Notice
+            tone="good"
+            title={found?.subscription?.provider === "cashfree" ? "Subscription approved" : "Payment confirmed"}
+          >
             Premium is active on your account.
+            {found?.subscription?.provider === "cashfree" &&
+              ` Cashfree takes the next payment on or soon after ${date(found.subscription.current_period_end)}.`}
           </Notice>
         ) : (
           <Notice tone="warn" title="Not confirmed yet">

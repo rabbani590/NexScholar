@@ -147,9 +147,7 @@ export function Plans() {
                               onClick={async () => {
                                 setErr(null);
                                 try {
-                                  await api.post(`/admin/plans/${x.id}/publish`, {
-                                    provider: n as "stripe" | "razorpay",
-                                  });
+                                  await api.post(`/admin/plans/${x.id}/publish`, { provider: n });
                                   q.reload();
                                 } catch (e) {
                                   setErr(e as ApiError);

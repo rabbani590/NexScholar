@@ -22,6 +22,13 @@ class ProviderError(Exception):
         self.status = status
 
 
+class Unsupported(ProviderError):
+    """The provider has no such feature. The message is written for the person."""
+
+    def __init__(self, message: str):
+        super().__init__(message, definite=True)
+
+
 class NotConfigured(Exception):
     pass
 
@@ -59,6 +66,7 @@ class ProviderSubscription:
     cancel_at_period_end: bool | None = None  # None: the provider does not say
     reference: str | None = None  # our own subscription id, echoed back
     change_waiting: bool = False  # the provider holds a change it has not applied yet
+    ended_by_customer: bool = False  # ended at the bank or by an expired card: the paid time is still theirs
 
 
 @dataclass
@@ -101,9 +109,12 @@ def same(expected: str, given: str) -> bool:
 
 class PaymentProvider(ABC):
     name: str
-    base_url: str
     # Tests replace this with an httpx.MockTransport. Production leaves it None.
     transport: httpx.AsyncBaseTransport | None = None
+
+    @property
+    @abstractmethod
+    def base_url(self) -> str: ...
 
     @property
     @abstractmethod
@@ -116,7 +127,7 @@ class PaymentProvider(ABC):
     @abstractmethod
     def _client_args(self) -> dict[str, Any]: ...
 
-    async def _call(self, method: str, path: str, **kwargs: Any) -> dict[str, Any]:
+    async def _call(self, method: str, path: str, **kwargs: Any) -> Any:
         if not self.configured:
             raise NotConfigured(self.name)
         try:
@@ -144,7 +155,8 @@ class PaymentProvider(ABC):
     @staticmethod
     def _reason(response: httpx.Response) -> str:
         try:
-            error = response.json().get("error", {})
+            data = response.json()
+            error = data.get("error") or data  # Cashfree does not nest it
             return str(error.get("description") or error.get("message") or "no reason given")[:300]
         except (ValueError, AttributeError):
             return "no reason given"
@@ -163,6 +175,7 @@ class PaymentProvider(ABC):
         reference: str,
         email: str,
         customer_name: str,
+        phone: str | None = None,
     ) -> CheckoutResult: ...
 
     @abstractmethod

@@ -30,6 +30,26 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
           </Alert>
         )}
         <aside className="grid content-start gap-3 text-muted-foreground">
+          {(site.legalName || site.contactPhone) && (
+            <p>
+              {site.legalName && (
+                <>
+                  {site.name} is operated by {site.legalName}.{" "}
+                </>
+              )}
+              {site.contactPhone && (
+                <>
+                  Phone:{" "}
+                  <a
+                    href={`tel:${site.contactPhone.replace(/\s/g, "")}`}
+                    className="text-link underline underline-offset-4"
+                  >
+                    {site.contactPhone}
+                  </a>
+                </>
+              )}
+            </p>
+          )}
           <h2 className="font-semibold text-foreground">You may find it faster here</h2>
           <p>
             <Link href="/faq" className="text-link underline underline-offset-4">

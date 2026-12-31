@@ -49,7 +49,7 @@ The backend could not pass an OpenAlex key to the engine. It now reads `OPENALEX
 
 ## Not tested, or not there
 
-- A run with real keys: Claude (including the quality of answers and what they cost), Razorpay or Stripe, Google, mail, S3, OpenAlex.
+- A run with real keys: Claude (including the quality of answers and what they cost), Cashfree, Razorpay or Stripe, Google, mail, S3, OpenAlex.
 - The AWS template passed a syntax check and has never been deployed. A backup was restored into an empty database here, but the scripts have not run against S3.
 - Load with many users at once.
 - Tax invoices.

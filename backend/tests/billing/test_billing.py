@@ -50,6 +50,7 @@ async def test_plans_are_public_and_honest_about_configuration(client):
     plan = next(p for p in data["items"] if p["code"] == "premium_researcher")
     assert (plan["amount_minor"], plan["currency"], plan["interval"]) == (15000, "USD", "month")
     assert data["providers"] == [
+        {"name": "cashfree", "configured": False},
         {"name": "razorpay", "configured": False},
         {"name": "stripe", "configured": False},
     ]
@@ -60,7 +61,7 @@ async def test_without_keys_nothing_pretends_to_work(make_client, client):
     user = await make_client()
     r = await user.post(f"{B}/checkout", json={})
     assert (r.status_code, code(r)) == (503, "payments_not_configured")
-    for provider in ("razorpay", "stripe"):
+    for provider in ("cashfree", "razorpay", "stripe"):
         assert (await client.post(f"{B}/webhooks/{provider}", content=b"{}")).status_code == 503
 
 

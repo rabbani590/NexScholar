@@ -2789,7 +2789,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    provider: "razorpay" | "stripe";
+                    provider: "cashfree" | "razorpay" | "stripe";
                 };
                 cookie?: never;
             };
@@ -13897,8 +13897,9 @@ export interface components {
         };
         CheckoutIn: {
             institution_id?: string | null;
+            phone?: string | null;
             plan_code?: string;
-            provider?: ("razorpay" | "stripe") | null;
+            provider?: ("cashfree" | "razorpay" | "stripe") | null;
             seats?: number;
         };
         CheckoutOut: {
@@ -16658,7 +16659,7 @@ export interface components {
         };
         PublishIn: {
             /** @enum {string} */
-            provider: "razorpay" | "stripe";
+            provider: "cashfree" | "razorpay" | "stripe";
         };
         QualitativeData: {
             approach?: string | null;

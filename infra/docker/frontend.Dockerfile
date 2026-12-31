@@ -8,6 +8,8 @@ COPY frontend ./
 # Next.js fixes these two while building, so they cannot be set when the container starts.
 ARG NEXT_PUBLIC_SITE_URL=http://localhost:8080
 ARG NEXT_PUBLIC_CONTACT_EMAIL=
+ARG NEXT_PUBLIC_CONTACT_PHONE=
+ARG NEXT_PUBLIC_LEGAL_NAME=
 ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_CONTACT_EMAIL=$NEXT_PUBLIC_CONTACT_EMAIL
 RUN mkdir -p public && npm run build
 

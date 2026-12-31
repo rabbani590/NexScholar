@@ -17,7 +17,7 @@ You need these accounts and keys. The app starts without the optional ones, and 
 |---|---|---|
 | AWS account and a domain name | Hosting | Yes |
 | Anthropic API key | The assistant and every AI feature | Yes for AI |
-| Razorpay or Stripe keys and webhook secret | Selling subscriptions | One of them |
+| Cashfree keys, or Razorpay or Stripe keys and webhook secret | Selling subscriptions | One of them |
 | SMTP account (Amazon SES works) | Verification and password reset mail | Yes |
 | OpenAlex key (free) | Literature search and Research Alerts, which soon reach the limit without one | Recommended |
 | Google OAuth client | "Continue with Google" | No |
@@ -40,13 +40,13 @@ Confirm the alarm subscription in the mail that arrives. Point your domain's A r
 
 ## 2. Build and store the images
 
-In the repository's settings, under Actions variables, set `SITE_URL` (such as `https://your-domain`) and `CONTACT_EMAIL`. They are built into the web image. Then push a version tag such as `v1.0.0`. The Release workflow builds both images and stores them in the GitHub container registry. On the host, sign in once with a token that can only read packages: `docker login ghcr.io`.
+In the repository's settings, under Actions variables, set `SITE_URL` (such as `https://your-domain`), `CONTACT_EMAIL`, `CONTACT_PHONE` and `LEGAL_NAME` (your registered business name). They are built into the web image. Then push a version tag such as `v1.0.0`. The Release workflow builds both images and stores them in the GitHub container registry. On the host, sign in once with a token that can only read packages: `docker login ghcr.io`.
 
 ## 3. Configure the host
 
 ```bash
 cd /opt/nexscholar
-git clone https://github.com/rabbani590/NexScholar app
+git clone git@github.com:rabbani590/NexScholar.git app   # a private repository needs a read-only deploy key
 install -m 600 app/.env.example .env      # then fill it in
 ```
 
@@ -69,9 +69,20 @@ Migrations run first, and the API waits for them. Caddy gets the TLS certificate
 
 ## 5. Connect the outside services
 
+- **Cashfree:** set `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY` and `BILLING_DEFAULT_PROVIDER=cashfree`. In the Cashfree dashboard, under Developers, Webhooks, Subscriptions, add `https://your-domain/api/v1/billing/webhooks/cashfree` with all subscription events. See "Cashfree" below.
 - **Razorpay or Stripe:** create a webhook to `https://your-domain/api/v1/billing/webhooks/razorpay` (or `/stripe`) and copy its secret to `.env`. Test with the provider's test keys first.
 - **Google:** the redirect address is `https://your-domain/api/v1/auth/google/callback`.
 - **First administrator:** see "First administrator" in the [operations guide](OPERATIONS.md).
+
+### Cashfree
+
+- **Test first.** `CASHFREE_ENVIRONMENT` is `sandbox` until you change it to `production`, and each has its own keys. A plan published with one set of keys does not exist in the other.
+- **Two prices.** Cashfree does not take dollar subscriptions on cards issued in India. Under Admin, Plans, create a second plan in INR for customers in India, and publish both to Cashfree. Dollar plans need international payments switched on in your Cashfree account.
+- **Above 15,000 rupees** the customer approves every charge, and Cashfree may hide cards and UPI until it enables that for your account. The limit counts the full amount, with tax.
+- **The first payment** follows a day or two after the customer approves the plan. The approval itself takes 1 rupee or 1 dollar and gives it back. Premium starts with the approval, and stops if the first payment fails.
+- **What Cashfree cannot do here:** more than one seat, a move to a dearer plan, or a new card on a running subscription. The customer cancels and subscribes again, and the app says so.
+
+The integration was written from Cashfree's documentation and its Python kit, and tested against a stand-in. It has not yet talked to Cashfree. In the sandbox, check a purchase by card and by UPI, a renewal, a failed renewal, a cancellation, closing the payment page halfway, a cheaper plan, and a refund.
 
 ## 6. Check the release
 
