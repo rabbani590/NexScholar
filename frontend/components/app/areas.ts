@@ -1,4 +1,4 @@
-import { Files, PenLine, Telescope, Users, Waypoints, type LucideIcon } from "lucide-react";
+import { CalendarRange, Files, GraduationCap, Handshake, PenLine, Telescope, Users, Waypoints, type LucideIcon } from "lucide-react";
 
 /** The research areas, in menu order. `feature` is the id under which the API counts and switches it. */
 export type Area = { href: string; label: string; icon: LucideIcon; feature?: string; about: string };
@@ -11,5 +11,9 @@ export const DISCOVER: Area[] = [
 export const WRITE: Area[] = [
   { href: "/thesis", label: "Thesis Studio", icon: PenLine, feature: "thesis_copilot", about: "Write, check and export your thesis." },
 ];
-export const TOGETHER: Area[] = [];
+export const TOGETHER: Area[] = [
+  { href: "/supervisor", label: "Supervisor Collaboration", icon: GraduationCap, about: "Submit chapters, send reports and get feedback and approval." },
+  { href: "/planner", label: "PhD Journey Planner", icon: CalendarRange, feature: "planner", about: "Stages, tasks, meetings and reminders on one timeline." },
+  { href: "/collaboration", label: "Research Collaboration", icon: Handshake, feature: "collaboration", about: "Share a project, discuss it and see who did what." },
+];
 export const AREAS = [...DISCOVER, ...WRITE, ...TOGETHER];

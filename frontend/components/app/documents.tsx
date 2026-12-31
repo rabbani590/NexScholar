@@ -37,7 +37,7 @@ export function DocumentList({ projectId, selected, onSelect }: { projectId?: st
   return <Card flush>
     <div className="px-5">
       <div onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); upload(Array.from(e.dataTransfer.files)); }} className={cn("flex flex-col items-center gap-2 rounded-lg border border-dashed border-input px-4 py-8 text-center text-sm", over && "border-primary bg-primary/10")}>
-        <p>Drop files here, or choose them from your device.</p><p className="text-muted-foreground">PDF, Word, Excel, CSV, PowerPoint or text. Your files stay private to you.</p>
+        <p>Drop files here, or choose them from your device.</p><p className="text-muted-foreground">PDF, Word, Excel, CSV, PowerPoint or text. {projectId ? "The people you share this project with can open them." : "Your files stay private to you."}</p>
         <Button className="mt-1" variant="outline" icon={FileUp} pending={pending > 0} onClick={() => file.current?.click()}>{pending ? `Uploading, ${pending} left` : "Choose files"}</Button>
         <input ref={file} type="file" multiple hidden accept={ACCEPT.map((x) => "." + x).join(",")} onChange={(e) => { upload(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       </div>

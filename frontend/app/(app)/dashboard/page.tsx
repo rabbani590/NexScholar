@@ -5,6 +5,7 @@ import { BookOpenText, FileUp, FolderPlus, Sparkles } from "lucide-react";
 import { items, useApi } from "@/components/app/client";
 import { Card, Empty, ErrorNote, LinkButton, Load, Meter, Notice, PageHeader, Stat, Status } from "@/components/app/kit";
 import { Invitations } from "@/components/app/invitations";
+import { DueList } from "@/components/app/together";
 import { useMe } from "@/components/app/session";
 import { date, money, num } from "@/components/app/format";
 import type { UsageSummary } from "@/components/app/shapes";
@@ -13,6 +14,7 @@ export default function Dashboard() {
   const { me, reload } = useMe();
   const projects = useApi("/projects?limit=5"), chats = useApi("/conversations?limit=5"), docs = useApi("/documents?limit=5");
   const usage = useApi<UsageSummary>("/usage/me"), skills = useApi("/skills");
+  const due = useApi("/planner/upcoming?days=14"), team = useApi("/team/invitations");
   const u = usage.data;
   const total = (q: any) => (q.data ? num(q.data.total ?? items(q.data).length) : q.error ? "—" : "…");
   return <>
@@ -20,6 +22,7 @@ export default function Dashboard() {
     {!me.premium && <div className="mb-6"><Notice tone="warn" title="You are not on Premium yet" action={<LinkButton href="/subscription" size="sm">See Premium</LinkButton>}>AI skills, analysis and exports need an active subscription or an institution seat.</Notice></div>}
     <Invitations onChange={reload} />
     {me.pending_supervisor_invitations > 0 && <div className="mb-6"><Notice title="A student invited you to supervise" action={<LinkButton href="/supervisor" size="sm">See invitations</LinkButton>} /></div>}
+    {items(team.data).length > 0 && <div className="mb-6"><Notice title="You are invited to work on a project" action={<LinkButton href="/collaboration" size="sm">See invitations</LinkButton>} /></div>}
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <Stat label="Projects" value={total(projects)} /><Stat label="Documents" value={total(docs)} /><Stat label="Conversations" value={total(chats)} /><Stat label="Research skills" value={total(skills)} />
     </div>
@@ -37,6 +40,7 @@ export default function Dashboard() {
           {(d) => <ul className="-my-3 divide-y divide-border">{items(d).map((c) => <li key={c.id}><Link href={`/assistant?c=${c.id}`} className="flex justify-between gap-4 py-3 text-sm hover:text-primary"><span className="truncate">{c.title || "Untitled conversation"}</span><span className="shrink-0 text-muted-foreground">{date(c.last_message_at)}</span></Link></li>)}</ul>}
         </Load>
       </Card>
+      {items(due.data).length > 0 && <Card title="Coming up" actions={<LinkButton href="/planner" size="sm" variant="ghost">Planner</LinkButton>}><DueList rows={items(due.data).slice(0, 6)} /></Card>}
       <Card title="Quick start"><div className="grid gap-2"><LinkButton href="/literature" variant="outline" icon={BookOpenText}>Search the literature</LinkButton><LinkButton href="/documents" variant="outline" icon={FileUp}>Upload a paper</LinkButton></div></Card>
     </div>
   </>;

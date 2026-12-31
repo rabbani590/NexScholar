@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BarChart3, BookOpenText, Building2, Compass, CreditCard, Crown, FileText, FolderKanban, Gauge, GraduationCap, LayoutDashboard, Library, LogOut, Menu, Search, ShieldCheck, Sparkles, UserRound, type LucideIcon } from "lucide-react";
+import { BarChart3, BookOpenText, Building2, Compass, CreditCard, Crown, FileText, FolderKanban, Gauge, LayoutDashboard, Library, LogOut, Menu, Search, ShieldCheck, Sparkles, UserRound, type LucideIcon } from "lucide-react";
 import { api, useApi } from "./client";
 import { SessionContext, type Me } from "./session";
 import { ErrorNote, IconButton, Notice, Skeleton } from "./kit";
@@ -30,7 +30,6 @@ const groups: { title: string; items: Item[] }[] = [
     { href: "/statistics", label: "Statistics", icon: BarChart3 },
   ] },
   { title: "Oversight", items: [
-    { href: "/supervisor", label: "Supervision", icon: GraduationCap, roles: ["supervisor"] },
     { href: "/institution", label: "Institution", icon: Building2, roles: ["institution_admin"] },
     { href: "/admin", label: "Administration", icon: ShieldCheck, roles: ["admin"] },
   ] },
@@ -46,7 +45,7 @@ function Nav({ me, onNavigate }: { me: Me; onNavigate?: () => void }) {
   return (
     <nav aria-label="Workspace" className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
       {groups.map((g) => {
-        const list = g.items.filter((i) => !i.roles || i.roles.includes(me.role) || (i.href === "/institution" && !!me.institution_id) || (i.href === "/supervisor" && me.supervised_projects + me.pending_supervisor_invitations > 0));
+        const list = g.items.filter((i) => !i.roles || i.roles.includes(me.role) || (i.href === "/institution" && !!me.institution_id));
         if (!list.length) return null;
         return <div key={g.title}><p className="mb-1.5 px-3 text-xs text-sidebar-foreground/65">{g.title}</p><ul className="space-y-0.5">{list.map(({ href, label, icon: Icon }) => {
           const on = path === href || path.startsWith(href + "/");
