@@ -12,6 +12,7 @@ const WORK: Record<string, { name: string; href?: (j: any) => string }> = {
   "graph.build": { name: "Build a knowledge graph", href: (j) => `/graph/${j.subject_id}` },
   "agents.run": { name: "AI Research Team", href: (j) => `/team/${j.subject_id}` },
   "copilot.review": { name: "Check a thesis", href: (j) => `/thesis/${j.project_id}/review` },
+  "viva.prepare": { name: "Prepare viva questions", href: (j) => `/viva/${j.subject_id}` },
   "journals.find": { name: "Find journals", href: (j) => `/journals/${j.subject_id}` },
   "gaps.analyse": { name: "Look for research gaps", href: (j) => `/gaps/${j.subject_id}` },
 };

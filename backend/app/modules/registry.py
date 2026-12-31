@@ -10,7 +10,7 @@ MODULES = (
     "documents", "literature", "statistics", "reports",
     "billing", "institutions", "admin",
     "features", "jobs", "corpus", "graph", "gaps", "agents", "copilot",
-    "planner", "teams", "journals", "proposals",
+    "planner", "teams", "journals", "proposals", "viva",
 )
 
 
