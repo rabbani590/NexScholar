@@ -63,6 +63,13 @@ class VersionOut(VersionSummary):
     content: str
 
 
+class CompareOut(BaseModel):
+    blocks: list[dict]
+    words_added: int
+    words_removed: int
+    numbers: dict | None
+
+
 class RestoreIn(BaseModel):
     base_revision: int | None = None
 
@@ -98,9 +105,11 @@ class ImageOut(Out):
 
 
 class AssistIn(BaseModel):
-    action: Literal["outline", "draft", "improve", "shorten", "expand", "proofread", "critique"]
+    action: Literal["outline", "draft", "improve", "shorten", "expand", "proofread", "critique", "respond"]
     instruction: Annotated[str, Field(max_length=4000)] = ""
     selection: Annotated[str, Field(max_length=60_000)] = ""
+    comment_ids: list[uuid.UUID] = Field(default=[], max_length=20, description="Comments that 'respond' answers. "
+                                                                              "Empty: every open one of this chapter.")
 
 
 class SuggestionOut(Out):
@@ -111,6 +120,7 @@ class SuggestionOut(Out):
     text: str
     model: str
     citation_check: dict | None
+    number_check: dict | None
     status: str
     decided_at: datetime | None
 
@@ -119,6 +129,7 @@ class AcceptIn(BaseModel):
     content: Content | None = Field(None, description="The whole chapter with the suggestion worked in. "
                                     "Left out: the selected passage is replaced, or the text is added at the end.")
     base_revision: int | None = None
+    confirm_numbers: bool = Field(False, description="The researcher has compared the figures that change and approves them.")  # noqa: E501
 
 
 class AcceptOut(BaseModel):

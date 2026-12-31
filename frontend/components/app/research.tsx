@@ -77,7 +77,7 @@ export function Allowance({ feature }: { feature: string }) {
   const q = useApi("/features"); const f = items(q.data).find((x) => x.id === feature);
   if (!f) return null;
   if (!f.enabled) return <Notice tone="warn" title="Switched off">An administrator has switched this feature off.</Notice>;
-  return f.monthly_limit === null ? null : <p className="text-sm text-muted-foreground">{num(f.used)} of {num(f.monthly_limit)} {f.unit} used this month.</p>;
+  return f.monthly_limit === null ? null : <span className="block text-sm text-muted-foreground">{num(f.used)} of {num(f.monthly_limit)} {f.unit} used this month.</span>;
 }
 export const lines = (s: string) => s.split(/\n|;/).map((x) => x.trim()).filter(Boolean);
 

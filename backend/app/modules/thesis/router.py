@@ -15,7 +15,7 @@ from app.errors import AppError, NotFound
 from app.models import User
 from app.modules.projects.schemas import Listed
 from app.modules.projects.service import reference_records
-from app.modules.thesis import export, images, service
+from app.modules.thesis import compare, export, images, service
 from app.modules.thesis import schemas as s
 from app.modules.thesis.models import KINDS, Chapter, ChapterComment, ChapterVersion, Suggestion, ThesisImage
 from app.ratelimit import rate_limit
@@ -102,6 +102,16 @@ async def _version(session, chapter_id, number) -> ChapterVersion:
 async def get_version(chapter_id: uuid.UUID, number: int, user: CurrentUser, session: SessionDep):
     chapter, _ = await service.get_chapter_for(user, chapter_id, session)
     return await _version(session, chapter.id, number)
+
+
+@router.get("/chapters/{chapter_id}/compare", response_model=s.CompareOut)
+async def compare_versions(chapter_id: uuid.UUID, user: CurrentUser, session: SessionDep,
+                           before: Annotated[int, Query(ge=1)], after: Annotated[int | None, Query(ge=1)] = None):
+    """What changed between two versions, or since a version when ``after`` is left out."""
+    chapter, _ = await service.get_chapter_for(user, chapter_id, session)
+    old = (await _version(session, chapter.id, before)).content
+    new = (await _version(session, chapter.id, after)).content if after else chapter.content
+    return await run_in_threadpool(compare.compare, old, new)
 
 
 @router.post("/chapters/{chapter_id}/versions/{number}/restore", response_model=s.ChapterOut)
@@ -266,6 +276,10 @@ async def accept_suggestion(chapter_id: uuid.UUID, suggestion_id: uuid.UUID, dat
     if row.action == "critique" and data.content is None:
         raise AppError(422, "not_insertable", "A critique is advice, not chapter text.")
     content = data.content if data.content is not None else service.merge(chapter.content, row)
+    changed = compare.number_changes(chapter.content, content)
+    if changed and not data.confirm_numbers:
+        raise AppError(409, "numbers_changed", "This suggestion changes figures in your chapter. Compare them with your "  # noqa: E501
+                       "results, and accept again if every one is right.", changed)
     await service.save_content(session, chapter, content, user.id, base_revision=data.base_revision,
                                origin="ai_assisted", summary=f"AI suggestion accepted ({row.action})",
                                suggestion_id=row.id)

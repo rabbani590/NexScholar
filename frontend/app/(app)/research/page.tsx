@@ -10,6 +10,8 @@ import { dateTime, money, num } from "@/components/app/format";
 const WORK: Record<string, { name: string; href?: (j: any) => string }> = {
   "corpus.read": { name: "Read papers", href: (j) => `/analysis/${j.subject_id}` },
   "graph.build": { name: "Build a knowledge graph", href: (j) => `/graph/${j.subject_id}` },
+  "agents.run": { name: "AI Research Team", href: (j) => `/team/${j.subject_id}` },
+  "copilot.review": { name: "Check a thesis", href: (j) => `/thesis/${j.project_id}/review` },
   "gaps.analyse": { name: "Look for research gaps", href: (j) => `/gaps/${j.subject_id}` },
 };
 

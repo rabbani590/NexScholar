@@ -50,6 +50,7 @@ class Suggestion(UUIDPk, Timestamps, Base):
     text: Mapped[str] = mapped_column(Text)
     model: Mapped[str] = mapped_column(String(100), default="")
     citation_check: Mapped[dict | None]  # engine check of the text against the project's references
+    number_check: Mapped[dict | None]  # figures that the suggestion would change
     status: Mapped[str] = mapped_column(String(20), default="pending")  # pending | accepted | rejected
     decided_at: Mapped[datetime | None]
 

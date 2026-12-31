@@ -16,6 +16,7 @@ from app.errors import AppError, NotConfigured, NotFound
 from app.models import Project, User
 from app.modules.projects.service import reference_records
 from app.modules.registry import load
+from app.modules.thesis.compare import number_changes
 from app.modules.thesis.models import Chapter, ChapterComment, ChapterVersion, Suggestion
 
 AUTOSAVE_WINDOW = timedelta(minutes=10)
@@ -107,6 +108,8 @@ ACTIONS = {
     "shorten": "Shorten the passage. Keep the meaning, citations and every number.",
     "expand": "Develop the argument further, using only what the material below supports.",
     "proofread": "Correct grammar, spelling and punctuation only.",
+    "respond": "Revise the passage so that it answers the supervisor's comments. Where a comment needs data, analysis or "  # noqa: E501
+               "a decision that is not in the material, write [researcher to add: ...] and do not make it up.",
     "critique": "Do not rewrite. List specific weaknesses and what the researcher could do about each.",
 }
 SYSTEM = """You help a doctoral researcher with one chapter of their own thesis. Your answer is shown to them as a \
@@ -122,7 +125,7 @@ Rules:
 MAX_CHAPTER_CHARS = 120_000
 
 
-def _prompt(project: Project, chapter: Chapter, references: list[str], data) -> str:
+def _prompt(project: Project, chapter: Chapter, references: list[str], data, comments: list[ChapterComment]) -> str:
     listed = lambda xs: "\n".join(f"- {x}" for x in xs) or "(none given)"  # noqa: E731
     return f"""<project>
 Title: {project.title}
@@ -148,6 +151,10 @@ Methodology: {project.methodology or "(not given)"}
 {data.selection or "(none: work on the chapter as a whole)"}
 </selected_passage>
 
+<comments>
+{listed([f"{c.author_name}: {c.body}" + (f" (about: {c.quote[:500]})" if c.quote else "") for c in comments])}
+</comments>
+
 Task: {ACTIONS[data.action]}
 The researcher's request: {data.instruction or "(no further request)"}"""
 
@@ -163,6 +170,13 @@ async def assist(session: AsyncSession, user: User, chapter: Chapter, project: P
         chapter_view = Chapter(title=chapter.title, content="(too long to include; see the selected passage)")
     else:
         chapter_view = chapter
+    comments = []
+    if data.action == "respond":
+        q = select(ChapterComment).where(ChapterComment.chapter_id == chapter.id)
+        q = q.where(ChapterComment.id.in_(data.comment_ids) if data.comment_ids else ChapterComment.resolved.is_(False))
+        comments = list(await session.scalars(q.order_by(ChapterComment.created_at).limit(20)))
+        if not comments:
+            raise AppError(409, "no_comments", "There is no open comment to answer in this chapter.")
     records = await reference_records(session, project.id)
     citations = engine_module("citations")
     references = await run_in_threadpool(
@@ -170,7 +184,7 @@ async def assist(session: AsyncSession, user: User, chapter: Chapter, project: P
     await session.commit()  # hold no database connection while the model works
     answer = await gateway.complete(
         user_id=user.id, project_id=project.id, skill_id="09-thesis-development", system=SYSTEM,
-        messages=[{"role": "user", "content": _prompt(project, chapter_view, references, data)}],
+        messages=[{"role": "user", "content": _prompt(project, chapter_view, references, data, comments)}],
         purpose="thesis")
     check = None
     if data.action != "critique":
@@ -178,7 +192,9 @@ async def assist(session: AsyncSession, user: User, chapter: Chapter, project: P
         check = {k: full[k] for k in ("citations_found", "missing_from_list", "year_mismatches", "ambiguous")}
     row = Suggestion(chapter_id=chapter.id, action=data.action, instruction=data.instruction,
                      selection=data.selection, text=answer.text, model=getattr(answer, "model", "") or "",
-                     citation_check=check)
+                     citation_check=check,
+                     number_check=None if data.action == "critique" else number_changes(
+                         data.selection, answer.text, chapter.content))
     session.add(row)
     await session.commit()
     await session.refresh(row)
