@@ -51,12 +51,12 @@ export function SiteHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
-          <ThemeToggle className="text-navy-foreground hover:bg-white/10 hover:text-navy-foreground" />
-          <Button asChild variant="ghost" className="hidden sm:inline-flex text-navy-foreground hover:bg-white/10 hover:text-navy-foreground"><Link href="/login">Sign in</Link></Button>
+          <ThemeToggle className="text-navy-foreground hover:bg-navy-foreground/10 hover:text-navy-foreground" />
+          <Button asChild variant="ghost" className="hidden sm:inline-flex text-navy-foreground hover:bg-navy-foreground/10 hover:text-navy-foreground"><Link href="/login">Sign in</Link></Button>
           <Button asChild className="hidden sm:inline-flex"><Link href="/register">Create account</Link></Button>
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="lg:hidden text-navy-foreground hover:bg-white/10 hover:text-navy-foreground" aria-label="Open menu"><Menu className="size-5" /></Button>
+              <Button variant="ghost" size="icon" className="lg:hidden text-navy-foreground hover:bg-navy-foreground/10 hover:text-navy-foreground" aria-label="Open menu"><Menu className="size-5" /></Button>
             </SheetTrigger>
             <SheetContent>
               <SheetHeader>

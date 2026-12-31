@@ -173,7 +173,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
   const id = useId();
   useEffect(() => { const d = ref.current; if (!d) return; if (open && !d.open) d.showModal(); if (!open && d.open) d.close(); }, [open]);
   return (
-    <dialog ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }} onMouseDown={(e) => e.target === ref.current && onClose()} className={cx("m-auto max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg border border-border bg-card shadow-card p-0 text-card-foreground shadow-2xl backdrop:bg-black/50", wide ? "max-w-3xl" : "max-w-lg")}>
+    <dialog ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }} onMouseDown={(e) => e.target === ref.current && onClose()} className={cx("m-auto max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg border border-border bg-card shadow-card p-0 text-card-foreground shadow-2xl backdrop:bg-overlay", wide ? "max-w-3xl" : "max-w-lg")}>
       {open && <div className="p-6"><div className="mb-5 flex items-center justify-between gap-3"><h2 id={id} className="font-heading text-xl font-bold">{title}</h2><IconButton label="Close" icon={X} onClick={onClose} /></div>{children}</div>}
     </dialog>
   );

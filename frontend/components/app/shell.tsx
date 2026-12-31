@@ -2,15 +2,18 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BarChart3, BookOpenText, Building2, CreditCard, Crown, FileText, FolderKanban, Gauge, GraduationCap, LayoutDashboard, Library, LogOut, Menu, PenLine, Search, ShieldCheck, Sparkles, UserRound, X, type LucideIcon } from "lucide-react";
+import { BarChart3, BookOpenText, Building2, Compass, CreditCard, Crown, FileText, FolderKanban, Gauge, GraduationCap, LayoutDashboard, Library, LogOut, Menu, Search, ShieldCheck, Sparkles, UserRound, type LucideIcon } from "lucide-react";
 import { api, useApi } from "./client";
 import { SessionContext, type Me } from "./session";
 import { ErrorNote, IconButton, Notice, Skeleton } from "./kit";
+import { DISCOVER, TOGETHER, WRITE, type Area } from "./areas";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Logo } from "@/components/ui/logo";
 import { cn as cx } from "@/lib/utils";
 
 type Item = { href: string; label: string; icon: LucideIcon; roles?: Me["role"][] };
+const from = (list: Area[]): Item[] => list.map(({ href, label, icon }) => ({ href, label, icon }));
 const groups: { title: string; items: Item[] }[] = [
   { title: "Workspace", items: [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -18,11 +21,13 @@ const groups: { title: string; items: Item[] }[] = [
     { href: "/projects", label: "Projects", icon: FolderKanban },
     { href: "/skills", label: "Skills library", icon: Library },
   ] },
-  { title: "Research", items: [
+  { title: "Discover", items: [{ href: "/research", label: "Research Intelligence", icon: Compass }, ...from(DISCOVER)] },
+  { title: "Write and publish", items: from(WRITE) },
+  { title: "Plan and work together", items: from(TOGETHER) },
+  { title: "Sources and data", items: [
     { href: "/literature", label: "Literature", icon: BookOpenText },
     { href: "/documents", label: "Documents", icon: FileText },
     { href: "/statistics", label: "Statistics", icon: BarChart3 },
-    { href: "/thesis", label: "Thesis", icon: PenLine },
   ] },
   { title: "Oversight", items: [
     { href: "/supervisor", label: "Supervision", icon: GraduationCap, roles: ["supervisor"] },
@@ -60,11 +65,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false); const [term, setTerm] = useState("");
   const signedOut = q.error?.status === 401;
   useEffect(() => { if (signedOut) router.replace(`/login?next=${encodeURIComponent(path + window.location.search)}`); }, [signedOut, router, path]);
-  useEffect(() => {
-    if (!open) return;
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    addEventListener("keydown", esc); return () => removeEventListener("keydown", esc);
-  }, [open]);
 
   if (!q.data) return <div className="mx-auto min-h-dvh max-w-xl bg-background p-8 pt-24 text-foreground">{q.error && !signedOut ? <ErrorNote error={q.error} retry={q.reload} /> : <Skeleton rows={4} />}</div>;
   const me = q.data;
@@ -76,7 +76,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <a href="#main" className="sr-only z-50 rounded-lg bg-card px-4 py-2 focus:not-sr-only focus:fixed focus:top-3 focus:left-3">Skip to content</a>
       <div className="min-h-dvh bg-background text-foreground lg:pl-64">
         <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col bg-sidebar lg:flex">{side()}</aside>
-        {open && <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu"><div className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} /><aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-sidebar"><IconButton label="Close menu" icon={X} autoFocus onClick={() => setOpen(false)} className="absolute top-3.5 right-3 text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" />{side(() => setOpen(false))}</aside></div>}
+        <Sheet open={open} onOpenChange={setOpen}><SheetContent side="left" aria-describedby={undefined} className="flex w-72 max-w-[85vw] flex-col gap-0 border-sidebar-border bg-sidebar p-0 text-sidebar-foreground lg:hidden"><SheetTitle className="sr-only">Menu</SheetTitle>{side(() => setOpen(false))}</SheetContent></Sheet>
         <div className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background/95 px-4 backdrop-blur sm:px-8">
           <IconButton label="Open menu" icon={Menu} onClick={() => setOpen(true)} className="lg:hidden" />
           <form role="search" className="relative max-w-md flex-1" onSubmit={(e) => { e.preventDefault(); if (term.trim()) router.push(`/projects?q=${encodeURIComponent(term.trim())}`); }}>
