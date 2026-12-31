@@ -6,7 +6,7 @@ import { BarChart3, BookOpenText, Building2, Compass, CreditCard, Crown, FileTex
 import { api, useApi } from "./client";
 import { SessionContext, type Me } from "./session";
 import { ErrorNote, IconButton, Notice, Skeleton } from "./kit";
-import { DISCOVER, TOGETHER, WRITE, type Area } from "./areas";
+import { DISCOVER, TOGETHER, TRUST, WRITE, type Area } from "./areas";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Logo } from "@/components/ui/logo";
@@ -23,6 +23,7 @@ const groups: { title: string; items: Item[] }[] = [
   ] },
   { title: "Discover", items: [{ href: "/research", label: "Research Intelligence", icon: Compass }, ...from(DISCOVER)] },
   { title: "Write and publish", items: from(WRITE) },
+  { title: "Check your work", items: from(TRUST) },
   { title: "Plan and work together", items: from(TOGETHER) },
   { title: "Sources and data", items: [
     { href: "/literature", label: "Literature", icon: BookOpenText },

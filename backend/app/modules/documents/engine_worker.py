@@ -647,6 +647,40 @@ def qualitative(action, state=None, args=None, files=None):
     return {"result": res, "state": json.loads(q._file(folder).read_text(encoding="utf-8"))}
 
 
+# ---------- reproducibility. Files are read here and never executed.
+
+
+def data_versions(old, new, key=None, show_values=False):
+    """What changed between two versions of a dataset."""
+    from phdri import repro
+
+    a, b = (repro.add_dataset(IN, IN / f)["dataset"]["id"] for f in (old, new))
+    return repro.diff(IN, a, b, key=key or None, show_values=show_values)
+
+
+def data_shape(file):
+    from phdri.datasets import load_data
+
+    df = load_data(IN / file)
+    return {"rows": len(df), "columns": [str(c) for c in df.columns][:500]}
+
+
+def code_scan(files):
+    """Seeds, cell order and paths of one computer, read from the source text."""
+    from phdri import repro
+
+    out = repro.scan_seeds([IN / f for f in files])
+    out["notebooks"] = [repro.notebook(IN / f) for f in files if f.lower().endswith(".ipynb")]
+    return out
+
+
+def repro_record(file):
+    """The record that the plugin keeps on the researcher's own computer."""
+    from phdri.common import read_json, validate
+
+    return validate(read_json(IN / file), "repro")
+
+
 # ---------- reports
 
 
@@ -728,6 +762,10 @@ OPS = {
         statistics,
         power,
         qualitative,
+        data_versions,
+        data_shape,
+        code_scan,
+        repro_record,
         report,
         document,
     )

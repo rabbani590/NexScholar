@@ -78,6 +78,7 @@ async def run(
         },
     )
     output["chart_problems"] = r["chart_problems"]
+    output["sheet"] = sheet  # without it the analysis could not be repeated
     figures = []
     try:
         for f in r["figures"]:
