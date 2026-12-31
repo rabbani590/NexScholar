@@ -3,6 +3,7 @@ import uuid
 from fastapi import APIRouter, BackgroundTasks, Response
 from sqlalchemy import func, select
 
+from app.answers import Answer, Listed, says
 from app.crud import paged
 from app.deps import CurrentUser, PageDep, SessionDep, note_visit
 from app.errors import AppError, NotFound
@@ -30,8 +31,20 @@ from app.modules.institutions.schemas import (
     Role,
     SeatsOut,
 )
+from app.modules.supervisor.answers import Progress
 from app.ratelimit import hit
 from app.security import audit
+
+
+class ProgressRow(Answer):
+    id: uuid.UUID
+    title: str
+    researcher: str
+    department: str | None
+    status: str
+    supervisors: int
+    progress: Progress
+
 
 router = APIRouter(prefix="/institutions", tags=["institutions"])
 
@@ -265,7 +278,7 @@ async def report(institution_id: uuid.UUID, user: CurrentUser, session: SessionD
     return await service.report(session, institution_id)
 
 
-@router.get("/{institution_id}/progress")
+@router.get("/{institution_id}/progress", responses=says(Listed[ProgressRow]))
 async def progress(institution_id: uuid.UUID, user: CurrentUser, session: SessionDep, page: PageDep):
     """Projects whose owner chose to share progress. Figures only: no text, no files, no conversations.
 

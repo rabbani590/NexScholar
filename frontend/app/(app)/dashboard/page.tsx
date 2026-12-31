@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import Link from "next/link";
 import { BookOpenText, FileUp, FolderPlus, Sparkles } from "lucide-react";
@@ -19,20 +18,20 @@ import { Invitations } from "@/components/app/invitations";
 import { DueList } from "@/components/app/together";
 import { useMe } from "@/components/app/session";
 import { date, money, num } from "@/components/app/format";
-import type { UsageSummary } from "@/components/app/shapes";
 
 export default function Dashboard() {
   const { me, reload } = useMe();
   const projects = useApi("/projects?limit=5"),
     chats = useApi("/conversations?limit=5"),
     docs = useApi("/documents?limit=5");
-  const usage = useApi<UsageSummary>("/usage/me"),
+  const usage = useApi("/usage/me"),
     skills = useApi("/skills");
   const due = useApi("/planner/upcoming?days=14"),
     team = useApi("/team/invitations"),
     news = useApi("/alerts?unread=true&limit=4");
   const u = usage.data;
-  const total = (q: any) => (q.data ? num(q.data.total ?? items(q.data).length) : q.error ? "—" : "…");
+  const total = (q: { data?: { total?: number; items: unknown[] }; error: unknown }) =>
+    q.data ? num(q.data.total ?? items(q.data).length) : q.error ? "—" : "…";
   return (
     <>
       <PageHeader
@@ -176,7 +175,7 @@ export default function Dashboard() {
           </Card>
           {items(news.data).length > 0 && (
             <Card
-              title={`New alerts (${(news.data as any).unread_total})`}
+              title={`New alerts (${news.data?.unread_total})`}
               actions={
                 <LinkButton href="/alerts" size="sm" variant="ghost">
                   All alerts
@@ -186,7 +185,7 @@ export default function Dashboard() {
               <ul className="space-y-3 text-sm">
                 {items(news.data).map((a) => (
                   <li key={a.id}>
-                    <p className="text-xs text-muted-foreground">{(news.data as any).labels[a.kind]}</p>
+                    <p className="text-xs text-muted-foreground">{news.data?.labels[a.kind]}</p>
                     <p className="line-clamp-2 font-medium">{a.title}</p>
                   </li>
                 ))}

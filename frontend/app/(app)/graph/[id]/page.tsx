@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { use, useState } from "react";
 import Link from "next/link";
@@ -43,7 +42,7 @@ function Node({ graph, id, onOpen }: { graph: string; id: string; onOpen: (id: s
             </p>
             <p className="mt-1 font-medium break-words">{n.label}</p>
             <p className="mt-1 flex flex-wrap gap-3 text-sm">
-              {n.data.doi && (
+              {typeof n.data.doi === "string" && (
                 <a
                   className="text-link underline underline-offset-2 hover:decoration-2"
                   href={`https://doi.org/${n.data.doi}`}
@@ -53,7 +52,7 @@ function Node({ graph, id, onOpen }: { graph: string; id: string; onOpen: (id: s
                   DOI {n.data.doi}
                 </a>
               )}
-              {n.data.document_id && (
+              {!!n.data.document_id && (
                 <Link
                   className="text-link underline underline-offset-2 hover:decoration-2"
                   href={`/documents/${n.data.document_id}`}
@@ -65,7 +64,7 @@ function Node({ graph, id, onOpen }: { graph: string; id: string; onOpen: (id: s
           </div>
           <h3 className="text-sm font-semibold">{num(n.links.length)} relationships</h3>
           <ul className="space-y-3">
-            {n.links.map((e: any) => (
+            {n.links.map((e) => (
               <li key={e.id} className="border-l-2 border-border pl-3 text-sm">
                 <p className="flex flex-wrap items-center gap-2">
                   <span className="text-muted-foreground">
@@ -279,7 +278,7 @@ export default function Graph({ params }: { params: Promise<{ id: string }> }) {
                 ) : list ? (
                   <Card flush>
                     <ul className="max-h-[62dvh] divide-y divide-border overflow-y-auto">
-                      {shown.nodes.map((n: any) => (
+                      {shown.nodes.map((n) => (
                         <li key={n.id}>
                           <button
                             type="button"

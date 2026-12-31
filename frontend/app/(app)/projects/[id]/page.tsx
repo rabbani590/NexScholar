@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { use, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -14,7 +13,16 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { api, ApiError, items, useAction, useApi } from "@/components/app/client";
+import {
+  type AnswerOf,
+  api,
+  ApiError,
+  type BodyOf,
+  items,
+  type Shape,
+  useAction,
+  useApi,
+} from "@/components/app/client";
 import {
   Badge,
   Button,
@@ -54,14 +62,17 @@ const blank = (fields: FieldDef[]) =>
   Object.fromEntries(
     fields.map((f) => [f.name, f.type === "check" ? false : f.type === "select" ? f.options![0].value : ""]),
   );
-function pack(fields: FieldDef[], v: any) {
+type Kind = "references" | "notes" | "findings" | "milestones";
+type RowOf<K extends Kind> = AnswerOf<`/projects/${string}/${K}`>["items"][number];
+type Values = Record<string, string | boolean>;
+function pack(fields: FieldDef[], v: Values) {
   return Object.fromEntries(
     fields.map((f) => [
       f.name,
       f.type === "lines"
-        ? fromLines(v[f.name])
+        ? fromLines(String(v[f.name]))
         : f.type === "people"
-          ? fromLines(v[f.name]).map(toPerson)
+          ? fromLines(String(v[f.name])).map(toPerson)
           : f.type === "number"
             ? v[f.name] === ""
               ? null
@@ -72,14 +83,17 @@ function pack(fields: FieldDef[], v: any) {
     ]),
   );
 }
-function unpack(fields: FieldDef[], r: any) {
+function unpack(fields: FieldDef[], row: object): Values {
+  const r = row as Record<string, string | null | undefined>;
   return Object.fromEntries(
     fields.map((f) => [
       f.name,
       f.type === "lines"
-        ? toLines(r[f.name])
+        ? toLines(r[f.name] as unknown as string[])
         : f.type === "people"
-          ? (r[f.name] ?? []).map((p: Person) => (p.given ? `${p.family}, ${p.given}` : p.family)).join("\n")
+          ? ((r[f.name] ?? []) as Person[])
+              .map((p: Person) => (p.given ? `${p.family}, ${p.given}` : p.family))
+              .join("\n")
           : f.type === "check"
             ? !!r[f.name]
             : (r[f.name] ?? ""),
@@ -88,7 +102,7 @@ function unpack(fields: FieldDef[], r: any) {
 }
 
 /** List, add, edit and delete for one kind of project record. */
-function Records({
+function Records<K extends Kind>({
   project,
   kind,
   noun,
@@ -99,26 +113,27 @@ function Records({
   empty,
 }: {
   project: string;
-  kind: string;
+  kind: K;
   noun: string;
   fields: FieldDef[];
-  render: (r: any, reload: () => void) => React.ReactNode;
+  render: (r: RowOf<K>, reload: () => void) => React.ReactNode;
   owner: boolean;
   editor?: boolean;
   empty: string;
 }) {
-  const base = `/projects/${project}/${kind}`;
+  const base = `/projects/${project}/${kind as Kind}` as const;
   const q = useApi(`${base}?limit=100`),
     edits = owner || !!editor;
-  const [edit, setEdit] = useState<any>(null);
+  const [edit, setEdit] = useState<{ id?: string; v: Values } | null>(null);
   const save = useAction(async () => {
-    const b = pack(fields, edit.v);
+    if (!edit) return;
+    const b = pack(fields, edit.v) as never; // The fields of each kind are listed where it is shown.
     if (edit.id) await api.patch(`${base}/${edit.id}`, b);
     else await api.post(base, b);
     setEdit(null);
     q.reload();
   });
-  const set = (n: string, x: any) => setEdit({ ...edit, v: { ...edit.v, [n]: x } });
+  const set = (n: string, x: string | boolean) => edit && setEdit({ ...edit, v: { ...edit.v, [n]: x } });
   return (
     <Card
       title={label(kind)}
@@ -142,7 +157,7 @@ function Records({
           <ul className="-my-4 divide-y divide-border">
             {items(d).map((r) => (
               <li key={r.id} className="flex items-start gap-3 py-4">
-                <div className="min-w-0 flex-1">{render(r, q.reload)}</div>
+                <div className="min-w-0 flex-1">{render(r as RowOf<K>, q.reload)}</div>
                 {edits && (
                   <div className="flex">
                     <IconButton
@@ -188,7 +203,7 @@ function Records({
                 <Check
                   key={f.name}
                   label={f.label}
-                  checked={edit.v[f.name]}
+                  checked={!!edit.v[f.name]}
                   onChange={(e) => set(f.name, e.target.checked)}
                 />
               ) : (
@@ -197,16 +212,20 @@ function Records({
                     <Textarea
                       rows={f.type === "area" ? 6 : 3}
                       required={f.required}
-                      value={edit.v[f.name]}
+                      value={String(edit.v[f.name])}
                       onChange={(e) => set(f.name, e.target.value)}
                     />
                   ) : f.type === "select" ? (
-                    <Select options={f.options!} value={edit.v[f.name]} onChange={(e) => set(f.name, e.target.value)} />
+                    <Select
+                      options={f.options!}
+                      value={String(edit.v[f.name])}
+                      onChange={(e) => set(f.name, e.target.value)}
+                    />
                   ) : (
                     <Input
                       type={f.type ?? "text"}
                       required={f.required}
-                      value={edit.v[f.name]}
+                      value={String(edit.v[f.name])}
                       onChange={(e) => set(f.name, e.target.value)}
                     />
                   )}
@@ -226,7 +245,7 @@ function Records({
   );
 }
 
-function Overview({ p, owner, reload }: { p: any; owner: boolean; reload: () => void }) {
+function Overview({ p, owner, reload }: { p: Shape<"ProjectDetail">; owner: boolean; reload: () => void }) {
   const init = () => ({
     title: p.title,
     domain: p.domain ?? "",
@@ -247,6 +266,7 @@ function Overview({ p, owner, reload }: { p: any; owner: boolean; reload: () => 
   const save = useAction(async () => {
     await api.patch(`/projects/${p.id}`, {
       ...f,
+      status: f.status as BodyOf<`/projects/${string}`, "patch">["status"],
       objectives: fromLines(f.objectives),
       questions: fromLines(f.questions),
       hypotheses: fromLines(f.hypotheses),
@@ -257,7 +277,7 @@ function Overview({ p, owner, reload }: { p: any; owner: boolean; reload: () => 
   const bind = (k: keyof ReturnType<typeof init>) => ({
     value: String(f[k]),
     disabled: !owner,
-    onChange: (e: any) => {
+    onChange: (e: { target: { value: string } }) => {
       setSaved(false);
       setF({ ...f, [k]: e.target.value });
     },
@@ -334,7 +354,7 @@ function Supervision({ id, owner, access }: { id: string; owner: boolean; access
     [role, setRole] = useState("supervisor");
   const [mail, setMail] = useState("");
   const add = useAction(async () => {
-    const r = await api.post(`/projects/${id}/supervisors`, { email, role });
+    const r = await api.post(`/projects/${id}/supervisors`, { email, role: role as "supervisor" | "co_supervisor" });
     setEmail("");
     setMail(r.email_delivery);
     q.reload();

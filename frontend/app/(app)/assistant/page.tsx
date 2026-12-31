@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -20,7 +19,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { api, ApiError, items, qs, streamPost, useApi } from "@/components/app/client";
+import { api, ApiError, items, qs, type Shape, streamPost, useApi } from "@/components/app/client";
 import {
   Badge,
   Button,
@@ -40,24 +39,20 @@ import { Markdown } from "@/components/app/markdown";
 import { useProjects } from "@/components/app/session";
 import { bytes, cx, label, money } from "@/components/app/format";
 
-type Named = { id: string; name: string };
-type Tool = { id: string; title: string; status: string; summary?: string };
-type Msg = {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-  status: "complete" | "running" | "stopping" | "stopped" | "failed";
-  route?: { skills: Named[]; disciplines: Named[]; reason?: string } | null;
-  tools: Tool[];
-  citations: { doi: string; status: string; url: string; title: string | null }[];
-  warnings: string[];
-  attachments: { document_id: string; name: string }[];
-  files: { id: string; path: string; size: number }[];
-  usage?: { cost_usd: number } | null;
-  error?: { code: string; message: string } | null;
-  finding_id?: string | null;
-  demo?: boolean;
-};
+type Tool = Shape<"MessageOut">["tools"][number];
+type Msg = Pick<
+  Shape<"MessageOut">,
+  "id" | "role" | "content" | "status" | "tools" | "citations" | "warnings" | "attachments" | "files"
+> &
+  Partial<Shape<"MessageOut">>;
+/** What the server sends while an answer is written. */
+type Stream =
+  | { event: "start"; data: { message_id: string } }
+  | { event: "route"; data: Msg["route"] }
+  | { event: "tool"; data: Tool }
+  | { event: "delta"; data: { text: string } }
+  | { event: "done"; data: Msg | null }
+  | { event: "error"; data: { code: string; message: string } };
 const blank = (id: string, role: Msg["role"], content = ""): Msg => ({
   id,
   role,
@@ -269,7 +264,7 @@ function Assistant() {
     [loading, setLoading] = useState(false);
   const [picker, setPicker] = useState(false),
     [drawer, setDrawer] = useState(false),
-    [rename, setRename] = useState<any>(null),
+    [rename, setRename] = useState<{ id: string; title: string; err?: ApiError } | null>(null),
     [upErr, setUpErr] = useState<ApiError | null>(null),
     [uploading, setUploading] = useState(false);
   const abort = useRef<AbortController | null>(null),
@@ -396,7 +391,7 @@ function Assistant() {
           document_consent: consent,
           external_lookups: online,
         },
-        ({ event, data }) => {
+        ({ event, data }: Stream) => {
           if (ctl.signal.aborted) return;
           if (event === "start") {
             begun = true;
@@ -439,7 +434,7 @@ function Assistant() {
         } catch {
           /* still offline */
         }
-        patch((m) => ({ ...m, status: "failed", error: err }));
+        patch((m) => ({ ...m, status: "failed", error: { code: err.code, message: err.message } }));
       } else {
         setMsgs(before);
         setText(q);
@@ -469,8 +464,7 @@ function Assistant() {
         fd.append("file", f);
         if (project) fd.append("project_id", project);
         const d = await api.post("/documents", fd);
-        const id = d.id ?? items(d)[0]?.id;
-        if (id) setAttached((a) => [...a, id]);
+        setAttached((a) => [...a, d.id]);
       }
       docs.reload();
     } catch (e) {
@@ -615,18 +609,16 @@ function Assistant() {
               </p>
               {skill && (
                 <div className="mt-6 grid gap-2">
-                  {(items(skills.data).find((s) => s.id === skill)?.example_prompts ?? [])
-                    .slice(0, 4)
-                    .map((p: any, i: number) => (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => setText(p)}
-                        className="rounded-lg border border-border bg-card px-4 py-3 text-left text-sm hover:border-primary"
-                      >
-                        {p}
-                      </button>
-                    ))}
+                  {(items(skills.data).find((s) => s.id === skill)?.example_prompts ?? []).slice(0, 4).map((p, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setText(p)}
+                      className="rounded-lg border border-border bg-card px-4 py-3 text-left text-sm hover:border-primary"
+                    >
+                      {p}
+                    </button>
+                  ))}
                 </div>
               )}
             </div>
@@ -751,13 +743,14 @@ function Assistant() {
         <form
           onSubmit={async (e) => {
             e.preventDefault();
+            if (!rename) return;
             try {
               await api.patch(`/conversations/${rename.id}`, { title: rename.title });
               if (rename.id === cid) setTitle(rename.title);
               setRename(null);
               list.reload();
             } catch (x) {
-              setRename({ ...rename, err: x });
+              setRename({ ...rename, err: x as ApiError });
             }
           }}
         >
@@ -767,7 +760,7 @@ function Assistant() {
             required
             maxLength={200}
             value={rename?.title ?? ""}
-            onChange={(e) => setRename({ ...rename, title: e.target.value })}
+            onChange={(e) => rename && setRename({ ...rename, title: e.target.value })}
           />
           <div className="mt-3">
             <ErrorNote error={rename?.err} />

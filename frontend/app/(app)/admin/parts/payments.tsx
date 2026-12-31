@@ -1,17 +1,17 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { useState } from "react";
-import { api, useAction } from "@/components/app/client";
+import { type AnswerOf, api, useAction } from "@/components/app/client";
 import { Badge, Button, ErrorNote, Field, Input, Modal, Status } from "@/components/app/kit";
 import { dateTime, label, minor, toMinor } from "@/components/app/format";
 import { Listing } from "./shared";
 
 export function Payments() {
-  const [p, setP] = useState<any>(null),
+  const [p, setP] = useState<AnswerOf<"/admin/payments">["items"][number] | null>(null),
     [f, setF] = useState({ amount: "", reason: "" }),
     [tick, setTick] = useState(0);
   const left = p ? p.amount_minor - p.refunded_minor : 0;
   const go = useAction(async () => {
+    if (!p) return;
     await api.post("/admin/refunds", {
       payment_id: p.id,
       amount_minor: f.amount ? toMinor(f.amount, p.currency) : null,

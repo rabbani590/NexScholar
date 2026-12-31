@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
+import type { Shape } from "@/lib/routes";
 import { useState } from "react";
 import { api, items, useAction, useApi } from "@/components/app/client";
 import { Button, Check, ErrorNote, Field, Input, Load, Status } from "@/components/app/kit";
@@ -12,7 +12,10 @@ export function NewInstitution({ onDone }: { onDone: () => void }) {
     await api.post("/admin/institutions", f);
     onDone();
   });
-  const b = (k: keyof typeof f) => ({ value: f[k], onChange: (e: any) => setF({ ...f, [k]: e.target.value }) });
+  const b = (k: keyof typeof f) => ({
+    value: f[k],
+    onChange: (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value }),
+  });
   return (
     <Form go={go} button="Create">
       <Field label="Name">
@@ -30,12 +33,14 @@ export function NewInstitution({ onDone }: { onDone: () => void }) {
     </Form>
   );
 }
-export function InstitutionPanel({ inst, onChange }: { inst: any; onChange: () => void }) {
+export function InstitutionPanel({ inst, onChange }: { inst: Shape<"InstitutionOut">; onChange: () => void }) {
   const q = useApi(`/admin/subscriptions?institution_id=${inst.id}&limit=100`);
   const [active, setActive] = useState<boolean>(inst.active);
   const [c, setC] = useState({ seats: "25", amount: "", currency: "USD", from: "", to: "", reference: "" }),
-    [pay, setPay] = useState<any>(null),
-    [seats, setSeats] = useState<any>(null);
+    [pay, setPay] = useState<{ id: string; amount: string; currency: string; reference: string; on: string } | null>(
+      null,
+    ),
+    [seats, setSeats] = useState<{ id: string; n: string } | null>(null);
   const done = () => {
     q.reload();
     onChange();
@@ -58,6 +63,7 @@ export function InstitutionPanel({ inst, onChange }: { inst: any; onChange: () =
     done();
   });
   const record = useAction(async () => {
+    if (!pay) return;
     await api.post(`/admin/institutions/${inst.id}/contracts/${pay.id}/payments`, {
       amount_minor: toMinor(pay.amount, pay.currency),
       currency: pay.currency,
@@ -67,11 +73,15 @@ export function InstitutionPanel({ inst, onChange }: { inst: any; onChange: () =
     setPay(null);
   });
   const change = useAction(async () => {
+    if (!seats) return;
     await api.patch(`/admin/institutions/${inst.id}/contracts/${seats.id}`, { seats: Number(seats.n) });
     setSeats(null);
     done();
   });
-  const b = (k: keyof typeof c) => ({ value: c[k], onChange: (e: any) => setC({ ...c, [k]: e.target.value }) });
+  const b = (k: keyof typeof c) => ({
+    value: c[k],
+    onChange: (e: { target: { value: string } }) => setC({ ...c, [k]: e.target.value }),
+  });
   return (
     <div className="space-y-8">
       <section>

@@ -1,22 +1,14 @@
 import { api } from "@/lib/api";
-import type { User } from "@/lib/types";
+import type { AnswerOf, BodyOf } from "@/lib/routes";
 
-/** What happened to the email the server tried to send. */
-type EmailDelivery = "sent" | "queued" | "failed" | "not_configured";
-export type EmailResult = { message: string; email_delivery: EmailDelivery };
-export type LoginResult = { status: "ok" | "mfa_required"; user: User | null };
-export type Providers = { google: boolean; claude: boolean; email: boolean };
+export type EmailResult = AnswerOf<"/auth/register", "post">;
+export type LoginResult = AnswerOf<"/auth/login", "post">;
+export type Providers = AnswerOf<"/auth/providers">;
 
 export const auth = {
-  me: () => api.get<User>("/me"),
+  me: () => api.get<AnswerOf<"/me">>("/me"),
   providers: () => api.get<Providers>("/auth/providers"),
-  register: (body: {
-    name: string;
-    email: string;
-    password: string;
-    role: "researcher" | "supervisor";
-    accept_terms: true;
-  }) => api.post<EmailResult>("/auth/register", body),
+  register: (body: BodyOf<"/auth/register", "post">) => api.post<EmailResult>("/auth/register", body),
   resendVerification: (email: string) => api.post<EmailResult>("/auth/resend-verification", { email }),
   verifyEmail: (token: string) => api.post<{ message: string }>("/auth/verify-email", { token }),
   /** The server sends a link to the new address. The old one stays in use until that link is opened. */
@@ -26,7 +18,7 @@ export const auth = {
   confirmEmailChange: (token: string) => api.post<{ message: string }>("/auth/confirm-email-change", { token }),
   login: (body: { email: string; password: string }) => api.post<LoginResult>("/auth/login", body),
   /** Second step of a sign-in, or the end of two-step setup. Recovery codes come back after setup only. */
-  verifyMfa: (code: string) => api.post<{ user: User; recovery_codes?: string[] }>("/auth/mfa/verify", { code }),
+  verifyMfa: (code: string) => api.post<AnswerOf<"/auth/mfa/verify", "post">>("/auth/mfa/verify", { code }),
   forgotPassword: (email: string) => api.post<EmailResult>("/auth/forgot-password", { email }),
   resetPassword: (token: string, password: string) =>
     api.post<{ message: string }>("/auth/reset-password", { token, password }),

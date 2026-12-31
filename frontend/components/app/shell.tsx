@@ -135,7 +135,7 @@ const Brand = () => (
 );
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  const q = useApi<Me>("/me");
+  const q = useApi("/me");
   const router = useRouter();
   const path = usePathname();
   const [open, setOpen] = useState(false);

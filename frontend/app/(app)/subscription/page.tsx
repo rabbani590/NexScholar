@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { useState } from "react";
 import { Check, Crown, Receipt } from "lucide-react";
@@ -18,17 +17,17 @@ import {
   Table,
 } from "@/components/app/kit";
 import { useMe } from "@/components/app/session";
-import { checkout, waitForPremium, type SubscriptionState } from "@/components/app/checkout";
+import { checkout, waitForPremium } from "@/components/app/checkout";
 import { date, label, minor, money } from "@/components/app/format";
 
 export default function Subscription() {
   const { me, reload: reloadMe } = useMe();
   const plans = useApi("/billing/plans"),
-    sub = useApi<SubscriptionState>("/billing/subscription"),
+    sub = useApi("/billing/subscription"),
     pays = useApi("/billing/payments?limit=50");
   const [provider, setProvider] = useState(""),
     [msg, setMsg] = useState<"" | "paid" | "waiting" | "closed">("");
-  const ready: string[] = (plans.data?.providers ?? []).filter((p: any) => p.configured).map((p: any) => p.name);
+  const ready = (plans.data?.providers ?? []).filter((p) => p.configured).map((p) => p.name);
   const buy = useAction(async (code: string) => {
     setMsg("");
     const r = await checkout(code, provider || ready[0], me);

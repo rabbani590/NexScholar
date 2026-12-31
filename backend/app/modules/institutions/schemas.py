@@ -4,6 +4,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from app.answers import Answer, shown
+
 Role = Literal["student", "faculty", "supervisor", "department_admin", "admin"]
 
 
@@ -125,9 +127,30 @@ class SeatsOut(BaseModel):
     subscriptions: list[ContractOut]
 
 
+class MemberCounts(Answer):
+    active: int
+    invited: int
+    by_role: dict[str, int]
+
+
+class DepartmentCount(Answer):
+    id: uuid.UUID
+    name: str
+    members: int
+
+
+class MonthlyUse(Answer):
+    requests: int
+    failed: int
+    input_tokens: int
+    output_tokens: int
+    cached_tokens: int
+    cost_usd: float
+
+
 class ReportOut(BaseModel):
     seats: dict[str, int]
-    members: dict[str, Any]
-    departments: list[dict[str, Any]]
-    ai_usage_this_month: dict[str, Any] | None
+    members: shown(dict[str, Any], MemberCounts)
+    departments: shown(list[dict[str, Any]], list[DepartmentCount])
+    ai_usage_this_month: shown(dict[str, Any] | None, MonthlyUse | None)
     generated_at: datetime

@@ -1,8 +1,18 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { useState } from "react";
 import { BellPlus, BookmarkPlus, Check as CheckIcon, Download, Library, Search, Trash2 } from "lucide-react";
-import { api, ApiError, items, qs, saveBlob, useAction, useApi } from "@/components/app/client";
+import {
+  type AnswerOf,
+  api,
+  ApiError,
+  type BodyOf,
+  items,
+  qs,
+  saveBlob,
+  type Shape,
+  useAction,
+  useApi,
+} from "@/components/app/client";
 import {
   Badge,
   Button,
@@ -55,7 +65,12 @@ const DOI: Record<string, { text: string; tone: "good" | "warn" | "bad" | "neutr
   retracted: { text: "Retracted", tone: "bad" },
   unverified: { text: "Could not be checked", tone: "warn" },
 };
-const key = (p: any) => String(p.doi ?? p.id ?? p.url ?? p.title);
+type Found = Shape<"PaperRecord">;
+type Saved = AnswerOf<"/literature/papers">["items"][number];
+/** The server reads these again from the record that it sent, and refuses what does not fit. */
+type PaperIn = Shape<"PaperIn">;
+type References = Pick<BodyOf<"/literature/export", "post">, "paper_ids" | "references">;
+const key = (p: Found) => String(p.doi ?? p.id ?? p.url ?? p.title);
 
 function Paper({
   p,
@@ -63,17 +78,18 @@ function Paper({
   toggle,
   action,
 }: {
-  p: any;
+  p: Found | Saved;
   picked: boolean;
   toggle: () => void;
   action?: React.ReactNode;
 }) {
   const [more, setMore] = useState(false);
   const a = (p.authors ?? []).map(personName);
-  const url = p.url ?? p.record?.url,
-    cited = p.cited_by ?? p.record?.cited_by;
-  const href = p.doi ? `https://doi.org/${p.doi}` : /^https?:/.test(url ?? "") ? url : null;
-  const st = p.doi_status ? DOI[p.doi_status] : null;
+  const record: Found = "record" in p ? { ...p.record, title: p.title } : p;
+  const url = record.url,
+    cited = record.cited_by;
+  const href = p.doi ? `https://doi.org/${p.doi}` : url && /^https?:/.test(url) ? url : null;
+  const st = "doi_status" in p && p.doi_status ? DOI[p.doi_status] : null;
   return (
     <li className="flex gap-4 py-5">
       <input
@@ -111,8 +127,8 @@ function Paper({
           </>
         )}
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          <Badge>{p.source_name ?? label(p.source)}</Badge>
-          {(p.retracted ?? p.record?.retracted) && <Badge tone="bad">Retracted</Badge>}
+          <Badge>{record.source_name ?? label(p.source)}</Badge>
+          {record.retracted && <Badge tone="bad">Retracted</Badge>}
           {st && <Badge tone={st.tone}>{st.text}</Badge>}
           {typeof cited === "number" && <span>{num(cited)} citations</span>}
           {p.doi && <span className="break-all">DOI {p.doi}</span>}
@@ -125,9 +141,12 @@ function Paper({
 }
 
 function useExport() {
-  const [text, setText] = useState<any>(null);
-  const run = useAction(async (format: string, ref: { paper_ids: string[] } | { references: any[] }) => {
-    const r = await api.post("/literature/export", { ...ref, format });
+  const [text, setText] = useState<AnswerOf<"/literature/export", "post"> | null>(null);
+  const run = useAction(async (format: string, ref: References) => {
+    const r = await api.post("/literature/export", {
+      ...ref,
+      format: format as BodyOf<"/literature/export", "post">["format"],
+    });
     if (EXT[format])
       saveBlob(
         new Blob([typeof r.text === "string" ? r.text : JSON.stringify(r.text, null, 2)], { type: "text/plain" }),
@@ -170,7 +189,7 @@ function ExportBar({
   disabled,
 }: {
   x: ReturnType<typeof useExport>;
-  refs: () => { paper_ids: string[] } | { references: any[] };
+  refs: () => References;
   disabled: boolean;
 }) {
   const [fmt, setFmt] = useState("bibtex");
@@ -201,8 +220,8 @@ function SearchPapers() {
     x = useExport();
   const [f, setF] = useState({ q: "", source: "", from_year: "" }),
     [project, setProject] = useState(""),
-    [res, setRes] = useState<any>(null),
-    [picked, setPicked] = useState<Record<string, any>>({}),
+    [res, setRes] = useState<AnswerOf<"/literature/search"> | null>(null),
+    [picked, setPicked] = useState<Record<string, Found>>({}),
     [saved, setSaved] = useState<Set<string>>(new Set()),
     [note, setNote] = useState("");
   const search = useAction(async () => {
@@ -210,15 +229,15 @@ function SearchPapers() {
     setNote("");
     setRes(await api.get(`/literature/search${qs({ ...f, limit: 25, project_id: project })}`));
   });
-  const save = useAction(async (list: any[]) => {
-    const r = await api.post("/literature/papers", { project_id: project || null, papers: list });
+  const save = useAction(async (list: Found[]) => {
+    const r = await api.post("/literature/papers", { project_id: project || null, papers: list as PaperIn[] });
     if (project)
       for (const p of list)
         await api
           .post(`/projects/${project}/references`, {
-            ref_type: p.type ?? "article",
+            ref_type: (p.type ?? "article") as PaperIn["type"],
             title: p.title,
-            authors: p.authors,
+            authors: p.authors as PaperIn["authors"],
             year: p.year ?? null,
             venue: p.container ?? "",
             doi: p.doi ?? null,
@@ -237,7 +256,7 @@ function SearchPapers() {
   });
   const rows = items(res),
     list = Object.values(picked),
-    failed = (res?.sources ?? []).filter((s: any) => s.status === "failed");
+    failed = (res?.sources ?? []).filter((s) => s.status === "failed");
   return (
     <>
       <form
@@ -297,7 +316,7 @@ function SearchPapers() {
               <Button icon={BookmarkPlus} disabled={!list.length} pending={save.pending} onClick={() => save.run(list)}>
                 Save selected
               </Button>
-              <ExportBar x={x} disabled={!list.length} refs={() => ({ references: list })} />
+              <ExportBar x={x} disabled={!list.length} refs={() => ({ references: list as PaperIn[] })} />
               <LinkButton variant="ghost" icon={BellPlus} href={`/alerts${qs({ topic: f.q, project })}`}>
                 Watch this topic
               </LinkButton>
@@ -306,7 +325,7 @@ function SearchPapers() {
               <ErrorNote error={x.run.error ?? save.error} />
               {note && <Notice tone="good">{note}</Notice>}
               {!!failed.length && (
-                <Notice tone="warn">No answer from {failed.map((s: any) => label(s.source)).join(", ")}.</Notice>
+                <Notice tone="warn">No answer from {failed.map((s) => label(s.source)).join(", ")}.</Notice>
               )}
               {res.note && <p className="text-sm text-muted-foreground">{res.note}</p>}
             </div>
@@ -362,7 +381,8 @@ function Collection() {
     [offset, setOffset] = useState(0),
     [picked, setPicked] = useState<string[]>([]);
   const q = useApi(`/literature/papers${qs({ project_id: project, q: live, limit: 25, offset })}`);
-  const check = useAction(async (p: any) => {
+  const check = useAction(async (p: Saved) => {
+    if (!p.doi) return;
     await api.post("/literature/verify-doi", { doi: p.doi, paper_id: p.id });
     q.reload();
   });
@@ -451,9 +471,9 @@ function Collection() {
 
 function Dois() {
   const [dois, setDois] = useState(""),
-    [out, setOut] = useState<any[]>([]);
+    [out, setOut] = useState<Shape<"DoiCheck">[]>([]);
   const run = useAction(async () => {
-    const all: any[] = [];
+    const all: Shape<"DoiCheck">[] = [];
     for (const doi of [...new Set(dois.split(/[\s,]+/).filter(Boolean))].slice(0, 50)) {
       try {
         all.push(await api.post("/literature/verify-doi", { doi }));
@@ -509,15 +529,7 @@ function Dois() {
                 </p>
                 {r?.title && (
                   <p className="mt-1 text-sm">
-                    {[
-                      r.title,
-                      (r.authors ?? [])
-                        .slice(0, 3)
-                        .map((a: any) => (typeof a === "string" ? a : personName(a)))
-                        .join(", "),
-                      r.year,
-                      r.container,
-                    ]
+                    {[r.title, (r.authors ?? []).slice(0, 3).map(personName).join(", "), r.year, r.container]
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
@@ -537,7 +549,7 @@ function Dois() {
 
 function Trends() {
   const [q, setQ] = useState(""),
-    [out, setOut] = useState<any>(null);
+    [out, setOut] = useState<AnswerOf<"/literature/trends"> | null>(null);
   const run = useAction(async () => setOut(await api.get(`/literature/trends${qs({ q })}`)));
   return (
     <Card title="Papers in each year" description="How many works match your words, counted by OpenAlex.">
@@ -566,7 +578,7 @@ function Trends() {
           <>
             <Columns
               label="Papers in each year"
-              data={out.per_year.map((y: any) => ({ label: String(y.year), value: y.count }))}
+              data={out.per_year.map((y) => ({ label: String(y.year), value: y.count }))}
             />
             <p className="text-sm text-muted-foreground">
               {out.current_year_incomplete ? "The last year is not complete. " : ""}

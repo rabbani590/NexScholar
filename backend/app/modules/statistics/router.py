@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import func, select
 
+from app.answers import Listed, says, shown
 from app.deps import CurrentUser, PageDep, PremiumUser, SessionDep, get_project_for
 from app.modules.documents import service as documents
 from app.modules.documents.errors import ResearchError
@@ -18,7 +19,7 @@ from app.modules.documents.sandbox import run_engine
 from app.modules.documents.storage import storage
 from app.ratelimit import rate_limit
 
-from . import service
+from . import answers, service
 from .catalogue import FAMILIES, TESTS
 from .models import QualitativeProject, StatisticsRun
 
@@ -67,7 +68,7 @@ class RunSummary(BaseModel):
 class RunOut(RunSummary):
     dataset_sha256: str
     result: dict[str, Any]
-    output: dict[str, Any]
+    output: shown(dict[str, Any], answers.RunOutput)
     figures: list[dict[str, str]]
 
 
@@ -106,7 +107,7 @@ class PowerIn(BaseModel):
     )
 
 
-@router.get("/tests")
+@router.get("/tests", responses=says(answers.Tests))
 async def tests(user: CurrentUser):
     return {"items": TESTS, "total": len(TESTS), "families": FAMILIES}
 
@@ -120,7 +121,7 @@ async def run(body: RunIn, user: PremiumUser, session: SessionDep):
     return _out(row)
 
 
-@router.get("/runs")
+@router.get("/runs", responses=says(Listed[RunSummary]))
 async def runs(
     user: CurrentUser,
     session: SessionDep,
@@ -168,7 +169,7 @@ async def delete_run(run_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     await session.commit()
 
 
-@router.get("/runs/{run_id}/figures/{number}")
+@router.get("/runs/{run_id}/figures/{number}", response_class=Response)
 async def figure(
     run_id: uuid.UUID,
     number: int,
@@ -189,7 +190,7 @@ async def figure(
     )
 
 
-@router.post("/power", dependencies=[heavy])
+@router.post("/power", dependencies=[heavy], responses=says(answers.PowerOut))
 async def power(body: PowerIn, user: PremiumUser):
     """Sample size for a planned study."""
     return (await run_engine("power", {"design": body.design, **body.options})).result
@@ -262,7 +263,7 @@ async def _change(session, user, item_id, action, args=None, files=None) -> dict
     return out
 
 
-@router.post("/qualitative", status_code=201, dependencies=[heavy])
+@router.post("/qualitative", status_code=201, dependencies=[heavy], responses=says(answers.QualitativeHead, 201))
 async def create_qualitative(body: QualitativeIn, user: PremiumUser, session: SessionDep):
     if body.project_id:
         await get_project_for(user, body.project_id, session, write=True)
@@ -282,7 +283,7 @@ async def create_qualitative(body: QualitativeIn, user: PremiumUser, session: Se
     return _head(row)
 
 
-@router.get("/qualitative")
+@router.get("/qualitative", responses=says(Listed[answers.QualitativeHead]))
 async def list_qualitative(user: CurrentUser, session: SessionDep, page: PageDep, project_id: uuid.UUID | None = None):
     if project_id:
         await get_project_for(user, project_id, session)
@@ -300,7 +301,7 @@ async def list_qualitative(user: CurrentUser, session: SessionDep, page: PageDep
     }
 
 
-@router.get("/qualitative/{item_id}")
+@router.get("/qualitative/{item_id}", responses=says(answers.QualitativeView))
 async def get_qualitative(
     item_id: uuid.UUID,
     user: CurrentUser,
@@ -318,7 +319,8 @@ async def delete_qualitative(item_id: uuid.UUID, user: CurrentUser, session: Ses
     await session.commit()
 
 
-@router.post("/qualitative/{item_id}/transcripts", status_code=201, dependencies=[heavy])
+@router.post("/qualitative/{item_id}/transcripts", status_code=201, dependencies=[heavy],
+             responses=says(answers.Transcripts, 201))
 async def add_transcripts(item_id: uuid.UUID, body: TranscriptsIn, user: PremiumUser, session: SessionDep):
     """Add uploaded transcripts. Possible names and contact details are counted so that they can be replaced first."""
     await _qual(session, user, item_id, write=True)
@@ -327,7 +329,7 @@ async def add_transcripts(item_id: uuid.UUID, body: TranscriptsIn, user: Premium
     return await _change(session, user, item_id, "import", {"by": user.name, "kind": body.kind}, files)
 
 
-@router.get("/qualitative/{item_id}/transcripts/{document}")
+@router.get("/qualitative/{item_id}/transcripts/{document}", responses=says(answers.TranscriptOut))
 async def show_transcript(
     item_id: uuid.UUID,
     document: str,
@@ -344,7 +346,8 @@ async def show_transcript(
     )
 
 
-@router.post("/qualitative/{item_id}/codes", status_code=201, dependencies=[heavy])
+@router.post("/qualitative/{item_id}/codes", status_code=201, dependencies=[heavy],
+             responses=says(answers.CodeSet, 201))
 async def set_code(item_id: uuid.UUID, body: CodeIn, user: PremiumUser, session: SessionDep):
     data = body.model_dump(exclude_none=True, exclude={"reason"})
     return await _change(session, user, item_id, "codebook_set", {"data": data, "by": user.name, "reason": body.reason})
@@ -353,14 +356,14 @@ async def set_code(item_id: uuid.UUID, body: CodeIn, user: PremiumUser, session:
 @router.post(
     "/qualitative/{item_id}/codings",
     status_code=201,
-    dependencies=[Depends(rate_limit("statistics-coding", 120, 60))],
+    dependencies=[Depends(rate_limit("statistics-coding", 120, 60))], responses=says(answers.CodingSet, 201),
 )
 async def add_coding(item_id: uuid.UUID, body: CodingIn, user: PremiumUser, session: SessionDep):
     """Attach a code to a passage. The words must be in the transcript exactly."""
     return await _change(session, user, item_id, "code", {**body.model_dump(), "by": user.name})
 
 
-@router.get("/qualitative/{item_id}/codings")
+@router.get("/qualitative/{item_id}/codings", responses=says(Listed[answers.CodingRow]))
 async def list_codings(
     item_id: uuid.UUID,
     user: CurrentUser,
@@ -393,7 +396,7 @@ async def list_codings(
     return {"items": rows[page.offset : page.offset + page.limit], "total": len(rows)}
 
 
-@router.post("/qualitative/{item_id}/codings/{coding}/review")
+@router.post("/qualitative/{item_id}/codings/{coding}/review", responses=says(answers.CodingReviewed))
 async def review_coding(item_id: uuid.UUID, coding: str, body: ReviewIn, user: PremiumUser, session: SessionDep):
     return await _change(
         session,
@@ -404,12 +407,13 @@ async def review_coding(item_id: uuid.UUID, coding: str, body: ReviewIn, user: P
     )
 
 
-@router.post("/qualitative/{item_id}/themes", status_code=201, dependencies=[heavy])
+@router.post("/qualitative/{item_id}/themes", status_code=201, dependencies=[heavy],
+             responses=says(answers.ThemeOut, 201))
 async def set_theme(item_id: uuid.UUID, body: ThemeIn, user: PremiumUser, session: SessionDep):
     return await _change(session, user, item_id, "theme", {"data": body.model_dump(exclude_none=True), "by": user.name})
 
 
-@router.post("/qualitative/{item_id}/content-analysis", dependencies=[heavy])
+@router.post("/qualitative/{item_id}/content-analysis", dependencies=[heavy], responses=says(answers.ContentAnalysis))
 async def content_analysis(item_id: uuid.UUID, body: ContentIn, user: PremiumUser, session: SessionDep):
     """Count words from a dictionary, codes, and codes that occur together."""
     return await service.qualitative_step(session, await _qual(session, user, item_id), "content", body.model_dump())

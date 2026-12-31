@@ -1,8 +1,7 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { use, useState } from "react";
 import { ListChecks } from "lucide-react";
-import { api, items, useAction, useApi } from "@/components/app/client";
+import { api, type BodyOf, items, type Shape, useAction, useApi } from "@/components/app/client";
 import {
   Badge,
   Button,
@@ -23,12 +22,26 @@ import {
 import { AiOptions, Allowance, JobStatus, isRunning, useAiChoice } from "@/components/app/research";
 import { label, num } from "@/components/app/format";
 
+type ReviewIn = BodyOf<`/projects/${string}/thesis/review`, "post">;
+/** What the review leaves with its job. */
+type Finished = { thrown_away?: number; shortened?: string[] };
+
 const TONE: Record<string, "bad" | "warn" | "neutral"> = { high: "bad", medium: "warn", low: "neutral" };
 
-function Finding({ base, f, name, reload }: { base: string; f: any; name: string; reload: () => void }) {
+function Finding({
+  base,
+  f,
+  name,
+  reload,
+}: {
+  base: `/projects/${string}/thesis`;
+  f: Shape<"app__modules__copilot__router__FindingOut">;
+  name: string;
+  reload: () => void;
+}) {
   const [note, setNote] = useState(f.note);
   const set = useAction(async (status: string) => {
-    await api.patch(`${base}/findings/${f.id}`, { status, note });
+    await api.patch(`${base}/findings/${f.id}`, { status: status as "open" | "resolved" | "dismissed", note });
     reload();
   });
   return (
@@ -43,7 +56,7 @@ function Finding({ base, f, name, reload }: { base: string; f: any; name: string
       {f.why && <p className="mt-1 text-sm text-muted-foreground">{f.why}</p>}
       {!!f.quotes.length && (
         <ul className="mt-3 space-y-2">
-          {f.quotes.map((q: any, i: number) => (
+          {f.quotes.map((q, i) => (
             <li key={i} className="border-l-2 border-border pl-3 text-sm">
               <blockquote className="font-document">“{q.quote}”</blockquote>
               <p className="text-muted-foreground">{q.chapter}</p>
@@ -86,7 +99,7 @@ function Finding({ base, f, name, reload }: { base: string; f: any; name: string
 
 export default function Review({ params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = use(params),
-    base = `/projects/${projectId}/thesis`,
+    base = `/projects/${projectId}/thesis` as const,
     q = useApi(`${base}/review`),
     [tab, setTab] = useState("findings"),
     [check, setCheck] = useState(""),
@@ -102,14 +115,14 @@ export default function Review({ params }: { params: Promise<{ projectId: string
     };
   const run = useAction(async () => {
     await api.post(`${base}/review`, {
-      checks: chosen,
+      checks: chosen as ReviewIn["checks"],
       ai_consent: choice.v.ai_consent,
       max_cost_usd: choice.v.max_cost_usd,
     });
     setAsk(false);
     q.reload();
   });
-  const place = (x: any) =>
+  const place = (x: Shape<"ChapterQuote"> | null | undefined) =>
     x ? (
       <span title={x.quote}>
         <span className="font-medium">{x.chapter}</span>
@@ -132,18 +145,19 @@ export default function Review({ params }: { params: Promise<{ projectId: string
       />
       <Load q={q} rows={5}>
         {(d) => {
-          const name = (id: string) => d.checks.find((c: any) => c.id === id)?.name ?? "Computed check",
-            job = d.job;
+          const name = (id: string) => d.checks.find((c) => c.id === id)?.name ?? "Computed check",
+            job = d.job,
+            found = (job?.status === "done" && (job.result as Finished | null)) || null;
           return (
             <>
               <div className="mb-6 space-y-3">
                 <JobStatus job={job} reload={reload} working="Checking the thesis" />
-                {job?.status === "done" && (job.result?.thrown_away > 0 || job.result?.shortened?.length > 0) && (
+                {found && (!!found.thrown_away || !!found.shortened?.length) && (
                   <Notice>
-                    {job.result.thrown_away > 0 &&
-                      `${job.result.thrown_away} findings were thrown away because their quotations are not in your text. `}
-                    {job.result.shortened?.length > 0 &&
-                      `These chapters were too long to read whole: ${job.result.shortened.join(", ")}.`}
+                    {!!found.thrown_away &&
+                      `${found.thrown_away} findings were thrown away because their quotations are not in your text. `}
+                    {!!found.shortened?.length &&
+                      `These chapters were too long to read whole: ${found.shortened.join(", ")}.`}
                   </Notice>
                 )}
               </div>
@@ -166,18 +180,18 @@ export default function Review({ params }: { params: Promise<{ projectId: string
                           key: "text",
                           label: "Objective or question",
                           className: "min-w-56",
-                          render: (a: any) => (
+                          render: (a) => (
                             <>
                               <Badge>{label(a.kind)}</Badge>
                               <span className="mt-1 block">{a.text}</span>
                             </>
                           ),
                         },
-                        ...["method", "result", "conclusion"].map((k) => ({
+                        ...(["method", "result", "conclusion"] as const).map((k) => ({
                           key: k,
                           label: label(k),
                           className: "min-w-48",
-                          render: (a: any) => place(a.places[k]),
+                          render: (a: Shape<"AlignmentOut">) => place(a.places[k]),
                         })),
                         { key: "comment", label: "Comment", className: "min-w-48" },
                       ]}
@@ -202,7 +216,7 @@ export default function Review({ params }: { params: Promise<{ projectId: string
                       }}
                       options={[
                         { value: "computed", label: `Computed checks (${d.open.computed ?? 0})` },
-                        ...d.checks.map((c: any) => ({ value: c.id, label: `${c.name} (${d.open[c.id] ?? 0})` })),
+                        ...d.checks.map((c) => ({ value: c.id, label: `${c.name} (${d.open[c.id] ?? 0})` })),
                       ]}
                     />
                     <Select
@@ -247,7 +261,7 @@ export default function Review({ params }: { params: Promise<{ projectId: string
                 <div className="space-y-4">
                   <fieldset className="space-y-3">
                     <legend className="sr-only">Checks</legend>
-                    {d.checks.map((c: any) => (
+                    {d.checks.map((c) => (
                       <Check
                         key={c.id}
                         label={

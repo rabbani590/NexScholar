@@ -27,6 +27,8 @@ const me: Me = {
   mfa_enabled: true,
   institution_id: null,
   affiliation: null,
+  preferences: {},
+  created_at: "2026-01-01T00:00:00Z",
   has_password: true,
   premium: true,
   supervised_projects: 0,

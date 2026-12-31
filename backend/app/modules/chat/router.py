@@ -12,6 +12,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import undefer
 
+from app.answers import Answer, says
 from app.deps import CurrentUser, PageDep, PremiumUser, SessionDep, get_project_for
 from app.errors import AppError, NotFound
 from app.modules.ai import demo
@@ -29,6 +30,11 @@ from .schemas import (
     MessageList,
     Saved,
 )
+
+
+class Stopped(Answer):
+    stopped: bool
+
 
 router = APIRouter(prefix="/conversations", tags=["chat"])
 
@@ -125,7 +131,7 @@ async def list_messages(
             "content": {"text/event-stream": {}},
             "description": "Events: start, route, tool, delta, then done or error",
         }
-    },
+    }, response_class=StreamingResponse,
 )
 async def send_message(conversation_id: uuid.UUID, body: MessageCreate, user: PremiumUser, session: SessionDep):
     """Ask the assistant. The answer comes as server-sent events and is stored even when the connection is closed.
@@ -140,7 +146,7 @@ async def send_message(conversation_id: uuid.UUID, body: MessageCreate, user: Pr
     )
 
 
-@router.post("/{conversation_id}/stop")
+@router.post("/{conversation_id}/stop", responses=says(Stopped))
 async def stop_answer(conversation_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> dict[str, bool]:
     """Stop the running answer. What was written so far is kept, and what it cost so far is counted."""
     await service.owned(session, user, conversation_id)
@@ -176,7 +182,7 @@ def _download(data: bytes, name: str, media: str) -> Response:
     )
 
 
-@router.get("/{conversation_id}/files/{file_id}")
+@router.get("/{conversation_id}/files/{file_id}", response_class=Response)
 async def download_file(
     conversation_id: uuid.UUID, file_id: uuid.UUID, user: CurrentUser, session: SessionDep
 ) -> Response:
@@ -191,7 +197,7 @@ async def download_file(
     return _download(f.data, f.path.rsplit("/", 1)[-1], "application/octet-stream")
 
 
-@router.get("/{conversation_id}/export", dependencies=[Depends(rate_limit("export", 20, 60))])
+@router.get("/{conversation_id}/export", dependencies=[Depends(rate_limit("export", 20, 60))], response_class=Response)
 async def export_conversation(
     conversation_id: uuid.UUID, user: CurrentUser, session: SessionDep, format: Literal["md", "docx", "pdf"] = "md"
 ) -> Response:

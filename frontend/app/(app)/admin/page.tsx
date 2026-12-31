@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
+import type { Shape } from "@/lib/routes";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { api, ApiError } from "@/components/app/client";
@@ -47,8 +47,8 @@ const TABS = [
 export default function Admin() {
   const { me } = useMe();
   const [tab, setTab] = useState("overview"),
-    [user, setUser] = useState<any>(null),
-    [inst, setInst] = useState<any>(null),
+    [user, setUser] = useState<Shape<"UserRow"> | null>(null),
+    [inst, setInst] = useState<Shape<"InstitutionOut"> | null>(null),
     [make, setMake] = useState(false),
     [tick, setTick] = useState(0),
     [err, setErr] = useState<ApiError | null>(null);

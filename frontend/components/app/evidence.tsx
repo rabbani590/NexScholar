@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import Link from "next/link";
 import { items, useApi } from "./client";
@@ -37,7 +36,7 @@ export function ChapterEvidence({ project, chapter }: { project: string; chapter
         {(d) => (
           <>
             <ul className="-my-3 divide-y divide-border">
-              {items(d).map((r: any) => (
+              {items(d).map((r) => (
                 <li key={r.id} className="py-3 text-sm">
                   <StandingBadge value={r.standing} />
                   <p className="mt-1.5">

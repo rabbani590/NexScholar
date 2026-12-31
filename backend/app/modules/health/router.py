@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy.dialects.postgresql import insert
 
+from app.answers import says
 from app.deps import CurrentUser, SessionDep, access_to, get_project_for
 from app.models import User
 from app.modules.documents.router import attachment
@@ -14,14 +15,14 @@ from app.modules.documents.sandbox import run_engine
 from app.modules.documents.validation import MEDIA
 from app.modules.features.service import feature
 
-from . import service
+from . import answers, service
 from .models import HealthSnapshot
 
 router = APIRouter(prefix="/projects/{project_id}/health", tags=["research health"])
 Allowed = Annotated[User, Depends(feature("research_health"))]
 
 
-@router.get("")
+@router.get("", responses=says(answers.HealthOut))
 async def read(project_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     p = await get_project_for(user, project_id, session)
     areas, rows = await service.assess(session, p), await service.snapshot_rows(session, p.id)
@@ -29,7 +30,7 @@ async def read(project_id: uuid.UUID, user: CurrentUser, session: SessionDep):
             "history": [{"taken_on": r.taken_on, "scores": r.scores} for r in rows]}
 
 
-@router.post("/snapshots", status_code=201)
+@router.post("/snapshots", status_code=201, responses=says(answers.HealthDay, 201))
 async def keep(project_id: uuid.UUID, user: Allowed, session: SessionDep):
     """Keep today's scores. A second time on the same day replaces the first."""
     p = await get_project_for(user, project_id, session, write="team")
@@ -39,7 +40,7 @@ async def keep(project_id: uuid.UUID, user: Allowed, session: SessionDep):
     return {"taken_on": today, "scores": scores}
 
 
-@router.get("/report")
+@router.get("/report", response_class=Response)
 async def report(project_id: uuid.UUID, user: CurrentUser, session: SessionDep, format: Literal["docx", "pdf", "md"] = "docx"):
     p = await get_project_for(user, project_id, session)
     text, name = service.report(p, await service.assess(session, p), date.today()), f"research-health.{format}"

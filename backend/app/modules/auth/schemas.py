@@ -4,6 +4,8 @@ from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
+from app.answers import shown
+
 Email = Annotated[EmailStr, AfterValidator(lambda v: v.lower())]
 Password = Annotated[str, Field(min_length=10, max_length=128)]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
@@ -73,7 +75,7 @@ class UserOut(BaseModel):
     id: uuid.UUID
     email: str
     name: str
-    role: str
+    role: shown(str, Literal["researcher", "supervisor", "institution_admin", "admin"])
     email_verified: bool
     mfa_enabled: bool
     institution_id: uuid.UUID | None

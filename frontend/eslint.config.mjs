@@ -16,5 +16,5 @@ const effects = {
   },
 };
 
-const config = [...next, ...ts, effects, { ignores: [".next/**", "next-env.d.ts"] }];
+const config = [...next, ...ts, effects, { ignores: [".next/**", "next-env.d.ts", "lib/schema.d.ts"] }];
 export default config;

@@ -1,10 +1,9 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { RefreshCw, Trash2 } from "lucide-react";
-import { api, items, useAction, useApi } from "@/components/app/client";
+import { api, type BodyOf, items, type Shape, useAction, useApi } from "@/components/app/client";
 import {
   Badge,
   Button,
@@ -44,17 +43,31 @@ const SOURCES = [
   { value: "pubmed", label: "PubMed" },
 ];
 
-function SearchGap({ base, gap, done }: { base: string; gap: any; done: () => void }) {
+function SearchGap({
+  base,
+  gap,
+  done,
+}: {
+  base: `/gap-analyses/${string}/gaps/${string}`;
+  gap: Shape<"GapOut">;
+  done: () => void;
+}) {
   const [query, setQuery] = useState(gap.search_query.slice(0, 500)),
     [source, setSource] = useState("openalex"),
-    [res, setRes] = useState<any>(null),
+    [res, setRes] = useState<Shape<"GapSearch"> | null>(null),
     [hit, setHit] = useState<string[]>([]);
   const run = useAction(async () => {
     setHit([]);
-    setRes(await api.post(`${base}/search`, { query, source }));
+    setRes(
+      await api.post(`${base}/search`, {
+        query,
+        source: source as Shape<"app__modules__gaps__router__SearchIn">["source"],
+      }),
+    );
   });
-  const failed = (res?.sources ?? []).some((s: any) => s.status !== "ok");
+  const failed = (res?.sources ?? []).some((s) => s.status !== "ok");
   const keep = useAction(async () => {
+    if (!res) return;
     await api.post(`${base}/searches`, { database: res.database, query, hits: res.total, relevant: hit });
     done();
   });
@@ -131,12 +144,12 @@ function SearchGap({ base, gap, done }: { base: string; gap: any; done: () => vo
   );
 }
 
-function Gap({ analysis, g, reload }: { analysis: string; g: any; reload: () => void }) {
-  const base = `/gap-analyses/${analysis}/gaps/${g.id}`,
+function Gap({ analysis, g, reload }: { analysis: string; g: Shape<"GapOut">; reload: () => void }) {
+  const base = `/gap-analyses/${analysis}/gaps/${g.id}` as const,
     [open, setOpen] = useState<"" | "search" | "review">(""),
     [v, setV] = useState({ verification: g.verification, note: g.review_note });
   const save = useAction(async () => {
-    await api.patch(base, v);
+    await api.patch(base, v as BodyOf<`/gap-analyses/${string}/gaps/${string}`, "patch">);
     setOpen("");
     reload();
   });
@@ -250,7 +263,7 @@ export default function Analysis({ params }: { params: Promise<{ id: string }> }
   return (
     <Load page={{ href: "/gaps", label: "Research Gap Discovery" }} q={q} rows={6}>
       {(a) => {
-        const rows = a.gaps.filter((g: any) => g.standing === tab && (!kind || g.kind === kind)),
+        const rows = a.gaps.filter((g) => g.standing === tab && (!kind || g.kind === kind)),
           c = a.coverage ?? {};
         return (
           <>
@@ -318,11 +331,11 @@ export default function Analysis({ params }: { params: Promise<{ id: string }> }
                   tabs={[
                     {
                       id: "observation",
-                      label: `Observations (${a.gaps.filter((g: any) => g.standing === "observation").length})`,
+                      label: `Observations (${a.gaps.filter((g) => g.standing === "observation").length})`,
                     },
                     {
                       id: "hypothesis",
-                      label: `AI hypotheses (${a.gaps.filter((g: any) => g.standing === "hypothesis").length})`,
+                      label: `AI hypotheses (${a.gaps.filter((g) => g.standing === "hypothesis").length})`,
                     },
                     { id: "contradictions", label: "Conflicting findings" },
                   ]}
@@ -337,16 +350,16 @@ export default function Analysis({ params }: { params: Promise<{ id: string }> }
                       <Select
                         aria-label="Kind of gap"
                         placeholder="All kinds"
-                        options={[...new Set(a.gaps.map((g: any) => g.kind as string))]
+                        options={[...new Set(a.gaps.map((g) => g.kind))]
                           .sort()
-                          .map((k: any) => ({ value: k, label: label(k) }))}
+                          .map((k) => ({ value: k, label: label(k) }))}
                         value={kind}
                         onChange={(e) => setKind(e.target.value)}
                       />
                     </div>
                     <div className="space-y-4">
                       {rows.length ? (
-                        rows.map((g: any) => <Gap key={g.id} analysis={id} g={g} reload={q.reload} />)
+                        rows.map((g) => <Gap key={g.id} analysis={id} g={g} reload={q.reload} />)
                       ) : (
                         <Card>
                           <Empty title="None">

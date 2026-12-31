@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { useState } from "react";
 import { GitCompare, Plus } from "lucide-react";
@@ -170,11 +169,9 @@ export function Data({ base, d, edits, reload, project }: P) {
                     ["Changed cells", r.cells_changed_by_column],
                     [
                       "Changed values",
-                      r.cells
-                        ?.map((c: any) => `row ${c.row}, ${c.column}: ${show(c.from)} to ${show(c.to)}`)
-                        .join("; "),
+                      r.cells?.map((c) => `row ${c.row}, ${c.column}: ${show(c.from)} to ${show(c.to)}`).join("; "),
                     ],
-                  ] as [string, any][]
+                  ] as [string, React.ReactNode][]
                 )
                   .filter(
                     ([, v]) =>

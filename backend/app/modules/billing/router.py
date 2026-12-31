@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.answers import Answer, says
 from app.db import get_session
 from app.deps import current_user
 from app.modules.billing import changes, service
@@ -28,6 +29,11 @@ from app.modules.billing.schemas import (
     SubscriptionState,
     VerifyIn,
 )
+
+
+class WebhookOut(Answer):
+    status: str
+
 
 router = APIRouter(prefix="/billing", tags=["billing"])
 MAX_WEBHOOK_BYTES = 1_000_000
@@ -159,7 +165,7 @@ async def confirm_payment_method(
     return await changes.finish_card_update(session, user, data.subscription_id, data.session_id)
 
 
-@router.post("/webhooks/{provider}")
+@router.post("/webhooks/{provider}", responses=says(WebhookOut))
 async def webhook(
     provider: Literal["razorpay", "stripe"], request: Request, session: AsyncSession = Depends(get_session)
 ):

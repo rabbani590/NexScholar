@@ -357,6 +357,8 @@ async def test_attachments_need_consent_once(claude, make_client, monkeypatch):
     ]
     _, done = await ask(c, cid, document_ids=[doc], document_consent=True)
     assert done["tools"][0]["status"] == "completed"
+    asked = (await c.get(f"{API}/{cid}/messages")).json()["items"][0]
+    assert asked["attachments"] == [{"document_id": doc, "name": "../scores.csv"}]
     sent = claude.requests[1]["messages"][0]["content"]
     assert 'name="scores.csv"' in sent and sent.count("</file>") == 1
     _, done = await ask(c, cid, "Still there?")

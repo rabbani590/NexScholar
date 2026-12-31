@@ -3,11 +3,12 @@
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
+from app.answers import Listed, says
 from app.deps import AdminUser, CurrentUser, SessionDep
 from app.errors import AppError, NotFound
 from app.modules.admin.service import get_setting, set_setting
 
-from . import service
+from . import answers, service
 
 router = APIRouter(tags=["features"])
 
@@ -23,7 +24,7 @@ def _row(key: str, rule: dict) -> dict:
     return {"id": key, "label": f.label, "unit": f.unit, **rule}
 
 
-@router.get("/features")
+@router.get("/features", responses=says(Listed[answers.FeatureUse]))
 async def list_features(user: CurrentUser, session: SessionDep):
     spent = await service.used(session, user.id)
     items = [
@@ -33,7 +34,7 @@ async def list_features(user: CurrentUser, session: SessionDep):
     return {"items": items, "total": len(items)}
 
 
-@router.get("/admin/features")
+@router.get("/admin/features", responses=says(Listed[answers.FeatureTotals]))
 async def admin_features(user: AdminUser, session: SessionDep):
     totals = await service.totals(session)
     items = [
@@ -43,7 +44,7 @@ async def admin_features(user: AdminUser, session: SessionDep):
     return {"items": items, "total": len(items)}
 
 
-@router.put("/admin/features/{key}")
+@router.put("/admin/features/{key}", responses=says(answers.FeatureRuleOut))
 async def set_feature(key: str, body: FeatureRule, user: AdminUser, session: SessionDep):
     if key not in service.FEATURES:
         raise NotFound("Feature")

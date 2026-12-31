@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
+import type { Shape } from "@/lib/routes";
 import { useState } from "react";
 import { GitCompare, Plus, RefreshCw } from "lucide-react";
 import { api, useAction, useApi } from "@/components/app/client";
@@ -21,13 +21,13 @@ import {
   show,
 } from "@/components/app/kit";
 import { lines } from "@/components/app/research";
-import { date, dateTime, num } from "@/components/app/format";
-import { ORIGIN, VERDICT, type P, of, named, Remove } from "./shared";
+import { date, dateTime, label, num } from "@/components/app/format";
+import { ORIGIN, VERDICT, type Base, type P, of, named, Remove } from "./shared";
 
-function Repeat({ base, run, reload }: { base: string; run: any; reload: () => void }) {
+function Repeat({ base, run, reload }: { base: Base; run: Shape<"RepeatableRun">; reload: () => void }) {
   const [open, setOpen] = useState(false),
     [tol, setTol] = useState("0"),
-    [res, setRes] = useState<any>(null);
+    [res, setRes] = useState<Shape<"RecordOut"> | null>(null);
   const go = useAction(async () => {
     setRes(await api.post(`${base}/statistics/${run.id}/repeat`, { tolerance: Number(tol) || 0 }));
     reload();
@@ -76,9 +76,11 @@ function Repeat({ base, run, reload }: { base: string; run: any; reload: () => v
     </>
   );
 }
-function Outcome({ r }: { r: any }) {
+const verdictOf = (x: string | null | undefined) =>
+  VERDICT[x ?? ""] ?? { text: label(x ?? "unknown"), tone: "neutral" as const };
+function Outcome({ r }: { r: Shape<"RecordOut"> }) {
   const x = r.data,
-    v = VERDICT[x.verdict];
+    v = verdictOf(x.verdict);
   return (
     <div className="space-y-4 text-sm">
       <p className="flex flex-wrap items-center gap-2">
@@ -102,17 +104,17 @@ function Outcome({ r }: { r: any }) {
         />
       )}
       {!!x.files_different?.length && <p>Files with other content: {x.files_different.join(", ")}</p>}
-      {x.environment && !x.environment.same && (
+      {typeof x.environment === "object" && x.environment && !x.environment.same && (
         <Notice tone="warn" title="The software changed since the first run">
           {Object.entries(x.environment.packages_changed ?? {})
-            .map(([k, y]: any) => `${k} ${y[0]} to ${y[1]}`)
+            .map(([k, y]) => `${k} ${y[0]} to ${y[1]}`)
             .join(", ")}
         </Notice>
       )}
       {x.setting_differs && Object.keys(x.setting_differs).length > 0 && (
         <Notice tone="warn" title="The two runs had different settings">
           <ul className="list-disc pl-5">
-            {Object.entries(x.setting_differs).map(([k, y]: any) => (
+            {Object.entries(x.setting_differs).map(([k, y]) => (
               <li key={k}>
                 {k}: {show(y[0])} and {show(y[1])}
               </li>
@@ -161,7 +163,7 @@ function AddRun({ base, d, reload, close }: P & { close: () => void }) {
     );
     await api.post(`${base}/experiments`, {
       name: f.name,
-      status: f.status,
+      status: f.status as "succeeded" | "failed",
       seed: f.seed === "" ? null : Number(f.seed),
       no_randomness: f.no_randomness,
       params,
@@ -265,7 +267,7 @@ export function Compare({
   tolerance,
   extra,
 }: {
-  rows: any[];
+  rows: Shape<"RecordOut">[];
   run: (a: string, b: string, t: number) => Promise<React.ReactNode>;
   tolerance?: boolean;
   extra?: React.ReactNode;
@@ -308,7 +310,7 @@ export function Compare({
 
 export function Results({ base, d, edits, reload, project }: P) {
   const [open, setOpen] = useState<"" | "add" | "compare">(""),
-    [see, setSee] = useState<any>(null),
+    [see, setSee] = useState<Shape<"RecordOut"> | null>(null),
     runs = of(d, "experiment"),
     repeats = of(d, "repeat"),
     last = (id: string) =>
@@ -324,7 +326,7 @@ export function Results({ base, d, edits, reload, project }: P) {
         onClick={() => setSee(r)}
         title="Open this repeat"
       >
-        <Badge tone={VERDICT[r.data.verdict].tone}>{VERDICT[r.data.verdict].text}</Badge>
+        <Badge tone={verdictOf(r.data.verdict).tone}>{verdictOf(r.data.verdict).text}</Badge>
       </button>
     ) : (
       <span className="text-muted-foreground">Never</span>
@@ -449,7 +451,7 @@ export function Results({ base, d, edits, reload, project }: P) {
     </div>
   );
 }
-function RunView({ base, r }: { base: string; r: any }) {
+function RunView({ base, r }: { base: Base; r: Shape<"RecordOut"> }) {
   const q = useApi(`${base}/experiments/${r.label}/trace`),
     x = r.data;
   return (
@@ -462,7 +464,7 @@ function RunView({ base, r }: { base: string; r: any }) {
         <Load q={q} rows={3}>
           {(t) => (
             <ol className="mt-2 space-y-2">
-              {t.steps.map((s: any, i: number) => (
+              {t.steps.map((s, i) => (
                 <li key={i} className="flex flex-wrap gap-2 rounded-lg border border-border px-3 py-2">
                   <span className="w-32 text-muted-foreground capitalize">{s.role}</span>
                   {s.missing ? (
@@ -480,11 +482,13 @@ function RunView({ base, r }: { base: string; r: any }) {
           )}
         </Load>
       </div>
-      {[
-        ["Settings", x.params],
-        ["Results", x.metrics],
-      ].map(
-        ([l, v]: any) =>
+      {(
+        [
+          ["Settings", x.params],
+          ["Results", x.metrics],
+        ] as const
+      ).map(
+        ([l, v]) =>
           v &&
           Object.keys(v).length > 0 && (
             <div key={l}>
@@ -504,7 +508,7 @@ function RunView({ base, r }: { base: string; r: any }) {
         <div>
           <h3 className="font-semibold">Output files</h3>
           <ul>
-            {x.outputs.map((o: any) => (
+            {x.outputs.map((o) => (
               <li key={o.name} className="break-all">
                 {o.name} <span className="text-muted-foreground">{o.sha256?.slice(0, 16)}</span>
               </li>

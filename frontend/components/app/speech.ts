@@ -1,7 +1,20 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
+type Heard = { resultIndex: number; results: { isFinal: boolean; 0: { transcript: string } }[] };
+/** The part of the browser's SpeechRecognition that is used here. TypeScript does not describe it yet. */
+type Recognition = {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: (e: Heard) => void;
+  onerror: (e: { error: string }) => void;
+  onend: () => void;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+};
+type Speech = Record<"SpeechRecognition" | "webkitSpeechRecognition", new () => Recognition>;
 const none = () => () => {};
 /** Dictation by the browser itself. `supported` is false where the browser has none. NexScholar gets the words and never the sound. */
 export function useDictation(onText: (t: string) => void) {
@@ -12,23 +25,23 @@ export function useDictation(onText: (t: string) => void) {
   );
   const [on, setOn] = useState(false),
     [error, setError] = useState(""),
-    rec = useRef<any>(null),
+    rec = useRef<Recognition | null>(null),
     say = useRef(onText);
   useEffect(() => {
     say.current = onText;
   }, [onText]);
   useEffect(() => () => rec.current?.abort(), []);
   const start = () => {
-    const R = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition,
-      r = new R();
+    const w = window as unknown as Speech,
+      r = new (w.SpeechRecognition ?? w.webkitSpeechRecognition)();
     r.continuous = true;
     r.interimResults = false;
     r.lang = navigator.language;
-    r.onresult = (e: any) => {
+    r.onresult = (e) => {
       for (let i = e.resultIndex; i < e.results.length; i++)
         if (e.results[i].isFinal) say.current(e.results[i][0].transcript.trim());
     };
-    r.onerror = (e: any) =>
+    r.onerror = (e) =>
       setError(
         e.error === "not-allowed"
           ? "Allow the microphone for this site in your browser."

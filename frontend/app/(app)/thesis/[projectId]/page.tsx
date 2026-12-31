@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -15,8 +14,9 @@ import {
   ShieldCheck,
   Sparkles,
   X,
+  type LucideIcon,
 } from "lucide-react";
-import { api, ApiError, items, qs, useAction, useApi } from "@/components/app/client";
+import { api, ApiError, type BodyOf, items, qs, type Shape, useAction, useApi } from "@/components/app/client";
 import {
   Badge,
   Button,
@@ -44,6 +44,8 @@ import { Result } from "@/components/app/result";
 import { dateTime, label, num, citeKey } from "@/components/app/format";
 import { cn } from "@/lib/utils";
 
+type Side = "assist" | "comments" | "evidence" | "versions";
+
 const ACTIONS = [
   { value: "outline", label: "Suggest an outline" },
   { value: "draft", label: "Draft text" },
@@ -63,8 +65,8 @@ function Editor({
   onSaved,
   onNewer,
 }: {
-  chapter: any;
-  project: any;
+  chapter: Shape<"ChapterDetail">;
+  project: Shape<"ProjectDetail">;
   owner: boolean;
   edits: boolean;
   onSaved: () => void;
@@ -75,7 +77,7 @@ function Editor({
   const [state, setState] = useState<"saved" | "dirty" | "saving" | "error" | "conflict">("saved"),
     [err, setErr] = useState<ApiError | null>(null);
   const [preview, setPreview] = useState(!edits),
-    [side, setSide] = useState<"assist" | "comments" | "evidence" | "versions">(owner ? "assist" : "comments");
+    [side, setSide] = useState<Side>(owner ? "assist" : "comments");
   const area = useRef<HTMLTextAreaElement>(null),
     latest = useRef(text),
     saving = useRef(false),
@@ -165,7 +167,7 @@ function Editor({
   });
   const [action, setAction] = useState("improve"),
     [note, setNote] = useState(""),
-    [sug, setSug] = useState<any>(null);
+    [sug, setSug] = useState<Shape<"SuggestionOut"> | null>(null);
   const [figures, setFigures] = useState(false);
   const assist = useAction(async () => {
     if (stateNow.current === "dirty" && !(await save(true))) return;
@@ -173,13 +175,14 @@ function Editor({
     setFigures(false);
     setSug(
       await api.post(`/chapters/${chapter.id}/assist`, {
-        action,
+        action: action as BodyOf<`/chapters/${string}/assist`, "post">["action"],
         instruction: note,
         selection: el ? text.slice(el.selectionStart, el.selectionEnd) : "",
       }),
     );
   });
   const decide = useAction(async (accept: boolean) => {
+    if (!sug) return;
     if (accept) {
       if (stateNow.current === "dirty" && !(await save(true))) return;
       const r = await api.post(`/chapters/${chapter.id}/suggestions/${sug.id}/accept`, {
@@ -207,7 +210,7 @@ function Editor({
     if (kind !== "comment") setStatus(kind === "approve" ? "approved" : "revision_requested");
   });
   const [sending, setSending] = useState<string | null>(null);
-  const submit = useAction(async (to: "draft" | "in_review", submit_note = "") => {
+  const submit = useAction(async (to: "draft" | "in_review", submit_note: string = "") => {
     if (stateNow.current === "dirty" && !(await save(false))) return;
     const c = await api.patch(`/chapters/${chapter.id}`, { status: to, submit_note });
     setSending(null);
@@ -381,7 +384,7 @@ function Editor({
               ["comments", "Comments", MessageSquare],
               ["evidence", "Evidence", ShieldCheck],
               ["versions", "Versions", History],
-            ] as any[]
+            ] as [Side, string, LucideIcon][]
           ).map(([k, l, I]) => (
             <button
               key={k}
@@ -585,7 +588,7 @@ const PART: Record<string, string> = {
   removed: "bg-destructive/10 text-destructive-text line-through",
 };
 /** Two versions side by side in one text. Added and removed words are also underlined and struck through. */
-function Compare({ chapter, versions }: { chapter: string; versions: any[] }) {
+function Compare({ chapter, versions }: { chapter: string; versions: Shape<"VersionSummary">[] }) {
   const [open, setOpen] = useState(false),
     [a, setA] = useState(""),
     [b, setB] = useState(""),
@@ -635,9 +638,9 @@ function Compare({ chapter, versions }: { chapter: string; versions: any[] }) {
                 role="region"
                 aria-label="Differences"
               >
-                {d.blocks.map((x: any, i: number) => (
+                {d.blocks.map((x, i) => (
                   <p key={i} className="whitespace-pre-wrap">
-                    {x.parts.map((t: any, n: number) =>
+                    {x.parts.map((t, n) =>
                       t.op === "same" ? (
                         t.text
                       ) : t.op === "added" ? (
@@ -668,7 +671,7 @@ export default function ThesisEditor({ params }: { params: Promise<{ projectId: 
   const [cur, setCur] = useState<string | null>(null),
     [add, setAdd] = useState(false),
     [title, setTitle] = useState(""),
-    [check, setCheck] = useState<any>(null);
+    [check, setCheck] = useState<Shape<"ThesisCheck"> | null>(null);
   const list = items(ch.data);
   const id = cur ?? list[0]?.id ?? null;
   const full = useApi(id ? `/chapters/${id}` : null);

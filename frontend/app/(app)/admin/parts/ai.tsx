@@ -1,7 +1,6 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { useState } from "react";
-import { api, ApiError, items, useAction, useApi } from "@/components/app/client";
+import { type AnswerOf, api, ApiError, items, type Shape, useAction, useApi } from "@/components/app/client";
 import {
   Card,
   Check,
@@ -22,7 +21,7 @@ export function Limits() {
   const q = useApi("/admin/limits");
   return <Load q={q}>{(d) => <LimitForms key={JSON.stringify(d)} d={d} reload={q.reload} />}</Load>;
 }
-function LimitForms({ d, reload }: { d: any; reload: () => void }) {
+function LimitForms({ d, reload }: { d: Shape<"LimitsOut">; reload: () => void }) {
   const [f, setF] = useState({ a: String(d.default_budget_usd), t: String(d.alert_threshold_pct) });
   const save = useAction(async () => {
     await api.patch("/admin/limits", { default_budget_usd: Number(f.a), alert_threshold_pct: Number(f.t) });
@@ -56,7 +55,7 @@ function LimitForms({ d, reload }: { d: any; reload: () => void }) {
       </Card>
       <Card title="Limits by plan" description="Change these on the plan.">
         <ul className="-my-2 divide-y divide-border">
-          {d.plans.map((p: any) => (
+          {d.plans.map((p) => (
             <li key={p.id} className="flex justify-between py-2 text-sm">
               <span>{label(p.code)}</span>
               <span className="tabular-nums">{money(p.ai_budget_usd)}</span>
@@ -106,7 +105,15 @@ export function Models() {
     <Load q={q}>{(d) => <ModelForm key={JSON.stringify(d)} d={d} skills={items(s.data)} reload={q.reload} />}</Load>
   );
 }
-function ModelForm({ d, skills, reload }: { d: any; skills: any[]; reload: () => void }) {
+function ModelForm({
+  d,
+  skills,
+  reload,
+}: {
+  d: Shape<"ModelsConfig">;
+  skills: AnswerOf<"/skills">["items"];
+  reload: () => void;
+}) {
   const [def, setDef] = useState(d.default ?? ""),
     [allowed, setAllowed] = useState(d.allowed.join("\n")),
     [by, setBy] = useState<Record<string, string>>(d.by_skill),

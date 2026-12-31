@@ -11,6 +11,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import func, or_, select
 
+from app.answers import Listed, says
 from app.crud import paged
 from app.deps import CurrentUser, PageDep, SessionDep, get_project_for
 from app.errors import AppError, NotFound
@@ -22,8 +23,10 @@ from app.modules.documents.router import attachment
 from app.modules.documents.sandbox import run_engine
 from app.modules.features.service import consume, feature
 from app.modules.jobs import service as jobs
+from app.modules.jobs.answers import JobOut
 from app.ratelimit import rate_limit
 
+from . import answers
 from .models import GraphNode, GraphRelation, ResearchGraph
 
 router = APIRouter(prefix="/graphs", tags=["knowledge graph"])
@@ -78,7 +81,7 @@ async def get_graph(session, user, graph_id: uuid.UUID, write: bool = False) -> 
     return g
 
 
-@router.get("")
+@router.get("", responses=says(Listed[GraphOut]))
 async def list_graphs(user: CurrentUser, session: SessionDep, page: PageDep, project_id: uuid.UUID | None = None):
     q = select(ResearchGraph).where(ResearchGraph.owner_id == user.id)
     if project_id:
@@ -98,7 +101,7 @@ async def _start(session, tasks, user, g: ResearchGraph, body: BuildOptions, **e
         max_cost_usd=body.max_cost_usd if body.ai else None))
 
 
-@router.post("", status_code=202, dependencies=[heavy])
+@router.post("", status_code=202, dependencies=[heavy], responses=says(answers.GraphStart, 202))
 async def create_graph(body: GraphIn, user: Allowed, session: SessionDep, tasks: BackgroundTasks):
     """Build a graph in the background. The answer holds the graph's id and the job to follow."""
     topic = body.topic.strip()
@@ -118,7 +121,7 @@ async def create_graph(body: GraphIn, user: Allowed, session: SessionDep, tasks:
     return {**GraphOut.model_validate(g).model_dump(), "job": job}
 
 
-@router.post("/{graph_id}/rebuild", status_code=202, dependencies=[heavy])
+@router.post("/{graph_id}/rebuild", status_code=202, dependencies=[heavy], responses=says(JobOut, 202))
 async def rebuild(graph_id: uuid.UUID, body: BuildOptions, user: Allowed, session: SessionDep, tasks: BackgroundTasks):
     """Build it again from the collection as it is now, for example after a reader checked papers."""
     return await _start(session, tasks, user, await get_graph(session, user, graph_id, write=True), body)
@@ -132,7 +135,7 @@ def _relation(e: GraphRelation) -> dict:
     return {k: getattr(e, k) for k in ("id", "from_id", "to_id", "type", "standing", "origin", "source", "page", "quote", "basis")}
 
 
-@router.get("/{graph_id}")
+@router.get("/{graph_id}", responses=says(answers.GraphDetail))
 async def read_graph(graph_id: uuid.UUID, user: CurrentUser, session: SessionDep,
                      types: Annotated[list[str] | None, Query()] = None,
                      relations: Annotated[list[str] | None, Query()] = None,
@@ -169,7 +172,7 @@ async def read_graph(graph_id: uuid.UUID, user: CurrentUser, session: SessionDep
     }
 
 
-@router.get("/{graph_id}/nodes/{node_id}")
+@router.get("/{graph_id}/nodes/{node_id}", responses=says(answers.NodeDetail))
 async def read_node(graph_id: uuid.UUID, node_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     """One node with all its links, the passages behind them and where each comes from."""
     g = await get_graph(session, user, graph_id)
@@ -184,7 +187,7 @@ async def read_node(graph_id: uuid.UUID, node_id: uuid.UUID, user: CurrentUser, 
     return {**_node(n), "data": n.data, "links": out}
 
 
-@router.get("/{graph_id}/export", dependencies=[heavy])
+@router.get("/{graph_id}/export", dependencies=[heavy], response_class=Response)
 async def export_graph(graph_id: uuid.UUID, user: CurrentUser, session: SessionDep,
                        format: Literal["json", "graphml", "csv", "html"] = "json"):
     """html is a map that works without a connection; graphml opens in Gephi, Cytoscape and yEd; csv is two tables."""

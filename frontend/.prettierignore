@@ -4,3 +4,5 @@ public
 package-lock.json
 next-env.d.ts
 *.md
+lib/openapi.json
+lib/schema.d.ts

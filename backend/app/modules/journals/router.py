@@ -8,6 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Response
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 from sqlalchemy import select
 
+from app.answers import Listed, says, shown
 from app.crud import paged
 from app.deps import CurrentUser, PageDep, SessionDep, get_project_for
 from app.errors import AppError, NotFound
@@ -19,9 +20,10 @@ from app.modules.documents.sandbox import run_engine
 from app.modules.documents.validation import MEDIA
 from app.modules.features.service import consume, feature
 from app.modules.jobs import service as jobs
+from app.modules.jobs.answers import JobOut
 from app.ratelimit import rate_limit
 
-from . import service, sources
+from . import answers, service, sources
 from .models import JournalCandidate, JournalSearch
 
 router = APIRouter(prefix="/journal-searches", tags=["journal finder"])
@@ -71,17 +73,23 @@ class CandidateOut(BaseModel):
     origin: str
     scope: str
     scope_origin: str
-    facts: list
-    warnings: list
-    similar: list
+    facts: shown(list, list[answers.Fact])
+    warnings: shown(list, list[answers.JournalWarning])
+    similar: shown(list, list[answers.SimilarPaper])
     cited_here: int
     overlap: float | None
-    shared_terms: list
-    checks: list
-    assessment: dict | None
-    ai_fit: dict | None
+    shared_terms: shown(list, list[str])
+    checks: shown(list, list[answers.JournalCheck])
+    assessment: shown(dict | None, answers.Assessment | None)
+    ai_fit: shown(dict | None, answers.AiFit | None)
     status: str
     note: str
+
+
+class SearchDetail(answers.JournalSearchStart):
+    note: str
+    labels: dict[str, str]
+    journals: list[CandidateOut]
 
 
 class AddIn(BaseModel):
@@ -137,14 +145,14 @@ async def _start(session, tasks, user, x: JournalSearch, body: RunIn) -> dict:
                                          params={"search_id": str(x.id), "limit": body.limit, "ai": body.ai}, max_cost_usd=body.max_cost_usd if body.ai else None))
 
 
-@router.get("/questions")
+@router.get("/questions", responses=says(Listed[answers.Question]))
 async def questions(user: CurrentUser):
     """The questions that show whether a journal can be trusted, and where to look."""
     items = service.questions()
     return {"items": items, "total": len(items)}
 
 
-@router.get("")
+@router.get("", responses=says(Listed[answers.JournalSearchRow]))
 async def list_searches(user: CurrentUser, session: SessionDep, page: PageDep, project_id: uuid.UUID | None = None):
     q = select(JournalSearch)
     if project_id:
@@ -156,7 +164,7 @@ async def list_searches(user: CurrentUser, session: SessionDep, page: PageDep, p
     return {"items": [SearchOut.model_validate(x) for x in found["items"]], "total": found["total"]}
 
 
-@router.post("", status_code=202, dependencies=[Depends(rate_limit("journal-find", 10, 60))])
+@router.post("", status_code=202, dependencies=[Depends(rate_limit("journal-find", 10, 60))], responses=says(answers.JournalSearchStart, 202))
 async def create_search(body: SearchIn, user: Allowed, session: SessionDep, tasks: BackgroundTasks):
     if len(f"{body.title} {body.abstract}".split()) < 20:
         raise AppError(422, "validation_error", "The abstract needs at least 20 words. With fewer, the ranking is left to chance.")
@@ -170,14 +178,14 @@ async def create_search(body: SearchIn, user: Allowed, session: SessionDep, task
     return {**SearchOut.model_validate(x).model_dump(), "job": job}
 
 
-@router.get("/{search_id}")
+@router.get("/{search_id}", responses=says(SearchDetail))
 async def read_search(search_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     x = await _search(session, user, search_id)
     return {**SearchOut.model_validate(x).model_dump(), "job": await jobs.latest(session, x.id, "journals.find"), "note": service.DISCLAIMER,
             "labels": service.LABELS, "journals": [CandidateOut.model_validate(r) for r in await _rows(session, x.id)]}
 
 
-@router.post("/{search_id}/run", status_code=202, dependencies=[Depends(rate_limit("journal-find", 10, 60))])
+@router.post("/{search_id}/run", status_code=202, dependencies=[Depends(rate_limit("journal-find", 10, 60))], responses=says(JobOut, 202))
 async def run_again(search_id: uuid.UUID, body: RunIn, user: Allowed, session: SessionDep, tasks: BackgroundTasks):
     """Read everything again. Journals that you decided on, checked or added stay."""
     return await _start(session, tasks, user, await _search(session, user, search_id, write=True), body)
@@ -257,7 +265,7 @@ async def answer_check(search_id: uuid.UUID, candidate_id: uuid.UUID, check_id: 
     return row
 
 
-@router.get("/{search_id}/report", dependencies=[Depends(rate_limit("journal-report", 20, 60))])
+@router.get("/{search_id}/report", dependencies=[Depends(rate_limit("journal-report", 20, 60))], response_class=Response)
 async def report(search_id: uuid.UUID, user: CurrentUser, session: SessionDep, format: Literal["docx", "pdf", "md"] = "docx", shortlist: bool = False):
     x = await _search(session, user, search_id)
     rows = [r for r in await _rows(session, x.id) if r.status in (("shortlisted", "submitted") if shortlist else ("found", "shortlisted", "submitted"))]

@@ -3,7 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { NotebookPen } from "lucide-react";
-import { api, items, useAction, useApi } from "@/components/app/client";
+import { api, type BodyOf, items, useAction, useApi } from "@/components/app/client";
 import {
   Button,
   Card,
@@ -23,6 +23,7 @@ import { Allowance } from "@/components/app/research";
 import { useProjects } from "@/components/app/session";
 import { date, label } from "@/components/app/format";
 
+type ProposalIn = BodyOf<`/projects/${string}/proposals`, "post">;
 export default function Proposals() {
   const [offset, setOffset] = useState(0),
     [f, setF] = useState({
@@ -41,7 +42,11 @@ export default function Proposals() {
     fields = items(t.data);
   const make = useAction(async () => {
     const { project, ...body } = f;
-    const x = await api.post(`/projects/${project}/proposals`, body);
+    const x = await api.post(`/projects/${project}/proposals`, {
+      ...body,
+      approach: body.approach as ProposalIn["approach"],
+      citation_style: body.citation_style as ProposalIn["citation_style"],
+    });
     router.push(`/proposals/${x.id}`);
   });
   return (

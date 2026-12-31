@@ -8,12 +8,14 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import func, select, text, update
 
+from app.answers import Answer, says, shown
 from app.config import settings
 from app.deps import CurrentUser, PageDep, SessionDep, get_project_for
 from app.errors import AppError, NotFound
 from app.models import User
 from app.modules.documents.engine_bridge import call, load_engine
 from app.modules.features.service import feature
+from app.modules.literature.answers import PaperRecord
 from app.ratelimit import rate_limit
 
 from . import checks, service
@@ -55,6 +57,24 @@ class WatchPatch(BaseModel):
     active: bool | None = None
 
 
+class WatchState(Answer):
+    """What the last check covered. Each kind of watch fills its own fields."""
+
+    new: int | None = None
+    paper_matches: int | None = None
+    paper_shown: int | None = None
+    dataset_matches: int | None = None
+    dataset_shown: int | None = None
+    citation_matches: int | None = None
+    citation_shown: int | None = None
+    cited_by: int | None = None
+    title: str | None = None
+    emerging_on: str | None = None
+    dois: int | None = None
+    found: int | None = None
+    left_out: int | None = None
+
+
 class WatchOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -64,14 +84,14 @@ class WatchOut(BaseModel):
     name: str
     query: str
     doi: str | None
-    wants: list
+    wants: shown(list, list[Want])
     frequency: str
     email: bool
     active: bool
     next_check_at: datetime
     checked_at: datetime | None
     problem: str
-    state: dict
+    state: shown(dict, WatchState)
     created_at: datetime
 
 
@@ -87,9 +107,33 @@ class AlertOut(BaseModel):
     source_name: str
     source_url: str
     retrieved_at: datetime
-    paper: dict | None
+    paper: shown(dict | None, PaperRecord | None)
     read_at: datetime | None
     created_at: datetime
+
+
+class AlertList(BaseModel):
+    items: list[AlertOut]
+    total: int
+    unread: dict[str, int]
+    unread_total: int
+    labels: dict[str, str]
+
+
+class WatchList(BaseModel):
+    items: list[WatchOut]
+    total: int
+    most: int
+    email_ready: bool
+
+
+class Marked(BaseModel):
+    marked: int
+
+
+class CheckedNow(BaseModel):
+    new: int
+    watch: WatchOut
 
 
 class ReadIn(BaseModel):
@@ -104,7 +148,7 @@ async def _mine(session, user, watch_id) -> Watch:
     return w
 
 
-@router.get("")
+@router.get("", responses=says(AlertList))
 async def list_alerts(user: CurrentUser, session: SessionDep, page: PageDep, kind: Kind | None = None, watch_id: uuid.UUID | None = None, unread: bool = False):
     where = [Alert.owner_id == user.id, *([Alert.kind == kind] if kind else []), *([Alert.watch_id == watch_id] if watch_id else []), *([Alert.read_at.is_(None)] if unread else [])]
     total = await session.scalar(select(func.count()).select_from(Alert).where(*where))
@@ -113,7 +157,7 @@ async def list_alerts(user: CurrentUser, session: SessionDep, page: PageDep, kin
     return {"items": [AlertOut.model_validate(a).model_copy(update={"watch_name": n}) for a, n in rows], "total": total, "unread": left, "unread_total": sum(left.values()), "labels": service.LABELS}
 
 
-@router.post("/read")
+@router.post("/read", responses=says(Marked))
 async def mark_read(body: ReadIn, user: CurrentUser, session: SessionDep):
     q = update(Alert).where(Alert.owner_id == user.id, Alert.read_at.is_(None)).values(read_at=checks.now())
     r = await session.execute(q if body.all else q.where(Alert.id.in_(body.ids)))
@@ -121,7 +165,7 @@ async def mark_read(body: ReadIn, user: CurrentUser, session: SessionDep):
     return {"marked": r.rowcount}
 
 
-@router.get("/watches")
+@router.get("/watches", responses=says(WatchList))
 async def list_watches(user: CurrentUser, session: SessionDep):
     rows = list(await session.scalars(select(Watch).where(Watch.owner_id == user.id).order_by(Watch.created_at.desc())))
     return {"items": [WatchOut.model_validate(w) for w in rows], "total": len(rows), "most": settings.alert_max_watches, "email_ready": settings.smtp_configured}
@@ -173,7 +217,7 @@ async def delete_watch(watch_id: uuid.UUID, user: CurrentUser, session: SessionD
     await session.commit()
 
 
-@router.post("/watches/{watch_id}/check", dependencies=[Depends(rate_limit("alert-check", 10, 3600))])
+@router.post("/watches/{watch_id}/check", dependencies=[Depends(rate_limit("alert-check", 10, 3600))], responses=says(CheckedNow))
 async def check_now(watch_id: uuid.UUID, user: Allowed, session: SessionDep):
     """Look now instead of waiting. Once an hour for each alert, because the services share their budget among all users."""
     w = await _mine(session, user, watch_id)

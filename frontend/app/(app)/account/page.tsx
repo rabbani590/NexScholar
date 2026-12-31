@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
+import type { Shape } from "@/lib/routes";
 import { useState } from "react";
 import { api, useAction, useApi } from "@/components/app/client";
 import { Badge, Button, Card, ErrorNote, Field, Input, Load, Modal, Notice, PageHeader } from "@/components/app/kit";
@@ -8,7 +8,7 @@ import { dateTime, label } from "@/components/app/format";
 
 function Mfa() {
   const { me, reload } = useMe();
-  const [setup, setSetup] = useState<any>(null),
+  const [setup, setSetup] = useState<Shape<"MfaSetupOut"> | null>(null),
     [code, setCode] = useState(""),
     [codes, setCodes] = useState<string[] | null>(null);
   const start = useAction(async () => setSetup(await api.post("/auth/mfa/setup")));
@@ -191,7 +191,7 @@ function Password() {
   );
 }
 function Sessions() {
-  const q = useApi<any[]>("/auth/sessions");
+  const q = useApi("/auth/sessions");
   const end = useAction(async (id: string) => {
     await api.del(`/auth/sessions/${id}`);
     q.reload();
@@ -295,7 +295,7 @@ export default function Account() {
     reload();
   });
   const del = useAction(async () => {
-    await api.del("/me", { password: pw || null, confirm });
+    await api.del("/me", { password: pw || null, confirm: confirm as "DELETE" });
     window.location.replace("/");
   });
   return (

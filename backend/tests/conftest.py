@@ -18,6 +18,7 @@ from datetime import UTC, datetime, timedelta  # noqa: E402
 import httpx  # noqa: E402
 import pytest  # noqa: E402
 import pytest_asyncio  # noqa: E402
+from shapes import Checked  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
 from app import db  # noqa: E402
@@ -56,7 +57,7 @@ async def session():
 
 
 def _new_client(**kw) -> httpx.AsyncClient:
-    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="https://testserver", **kw)
+    return httpx.AsyncClient(transport=httpx.ASGITransport(app=Checked(app)), base_url="https://testserver", **kw)
 
 
 @pytest_asyncio.fixture

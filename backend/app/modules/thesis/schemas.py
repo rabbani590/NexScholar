@@ -4,7 +4,9 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
+from app.answers import Answer, shown
 from app.modules.projects.schemas import Out, Title
+from app.modules.proposals.answers import CitationsInText, NumberChanges
 
 Kind = Literal["introduction", "literature_review", "methodology", "results", "discussion", "conclusion",
                "references", "appendices", "custom"]
@@ -82,11 +84,21 @@ class VersionOut(VersionSummary):
     content: str
 
 
+class Part(Answer):
+    op: str
+    text: str
+
+
+class Block(Answer):
+    kind: str
+    parts: list[Part]
+
+
 class CompareOut(BaseModel):
-    blocks: list[dict]
+    blocks: shown(list[dict], list[Block])
     words_added: int
     words_removed: int
-    numbers: dict | None
+    numbers: shown(dict | None, NumberChanges | None)
 
 
 class RestoreIn(BaseModel):
@@ -138,8 +150,8 @@ class SuggestionOut(Out):
     selection: str
     text: str
     model: str
-    citation_check: dict | None
-    number_check: dict | None
+    citation_check: shown(dict | None, CitationsInText | None)
+    number_check: shown(dict | None, NumberChanges | None)
     status: str
     decided_at: datetime | None
 

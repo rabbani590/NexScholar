@@ -1,9 +1,8 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Download, FlaskConical, Sparkles, Trash2 } from "lucide-react";
-import { api, items, qs, useAction, useApi } from "@/components/app/client";
+import { type AnswerOf, api, items, qs, type Shape, useAction, useApi } from "@/components/app/client";
 import {
   Badge,
   Button,
@@ -58,11 +57,12 @@ function Content({ id, part }: { id: string; part: "pages" | "tables" }) {
   );
 }
 
-function Analysis({ d, dataset }: { d: any; dataset: boolean }) {
+type Kind = "paper" | "dataset" | "summary";
+function Analysis({ d, dataset }: { d: Shape<"DocumentOut">; dataset: boolean }) {
   const q = useApi(`/documents/${d.id}/analyses?limit=20`);
-  const [kind, setKind] = useState(dataset ? "dataset" : "paper"),
+  const [kind, setKind] = useState<Kind>(dataset ? "dataset" : "paper"),
     [ok, setOk] = useState(false),
-    [res, setRes] = useState<any>(null);
+    [res, setRes] = useState<AnswerOf<`/documents/${string}/analyse`, "post"> | null>(null);
   const run = useAction(async () => {
     setRes(await api.post(`/documents/${d.id}/analyse`, { kind, ai_consent: kind === "summary" && ok }));
     q.reload();
@@ -83,7 +83,7 @@ function Analysis({ d, dataset }: { d: any; dataset: boolean }) {
       >
         {a ? (
           <div className="space-y-4">
-            {a.result.note && (
+            {typeof a.result.note === "string" && (
               <Notice tone="warn" title={a.origin === "ai" ? "Written by AI" : "Draft, not checked"}>
                 {a.result.note}
               </Notice>
@@ -108,7 +108,7 @@ function Analysis({ d, dataset }: { d: any; dataset: boolean }) {
             <Select
               aria-label="Type of analysis"
               value={kind}
-              onChange={(e) => setKind(e.target.value)}
+              onChange={(e) => setKind(e.target.value as Kind)}
               options={
                 dataset
                   ? [{ value: "dataset", label: "Dataset profile" }]

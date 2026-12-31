@@ -1,10 +1,9 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
-import { api, ApiError } from "./client";
+import { type AnswerOf, api, ApiError } from "./client";
 
 declare global {
   interface Window {
-    Razorpay?: new (o: Record<string, unknown>) => { open: () => void; on: (e: string, f: (r: any) => void) => void };
+    Razorpay?: new (o: Record<string, unknown>) => { open: () => void; on: (e: string, f: () => void) => void };
   }
 }
 
@@ -30,13 +29,8 @@ function loadRazorpay(): Promise<void> {
   });
 }
 
-export type SubscriptionState = {
-  premium: boolean;
-  source: "personal" | "institution" | null;
-  subscription: any | null;
-  plan: any | null;
-  ai_budget_usd: number;
-};
+export type SubscriptionState = AnswerOf<"/billing/subscription">;
+type Paid = { razorpay_payment_id: string; razorpay_signature: string };
 
 /** Starts a payment. The server sets the price and asks the provider whether it was paid; the browser never decides that. */
 export async function checkout(
@@ -44,8 +38,11 @@ export async function checkout(
   provider: string | undefined,
   me: { name: string; email: string },
 ): Promise<SubscriptionState | "closed" | "redirect"> {
-  const c = await api.post("/billing/checkout", { plan_code: planCode, provider: provider || null });
-  if (c.checkout.redirect_url) {
+  const c = await api.post("/billing/checkout", {
+    plan_code: planCode,
+    provider: (provider || null) as "stripe" | "razorpay" | null,
+  });
+  if (typeof c.checkout.redirect_url === "string") {
     window.location.assign(c.checkout.redirect_url);
     return "redirect";
   }
@@ -57,9 +54,9 @@ export async function checkout(
       theme: { color: getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() },
       ...c.checkout,
       modal: { ondismiss: () => resolve("closed") },
-      handler: (p: any) => {
+      handler: (p: Paid) => {
         api
-          .post<SubscriptionState>("/billing/verify", {
+          .post("/billing/verify", {
             subscription_id: c.subscription_id,
             razorpay_payment_id: p.razorpay_payment_id,
             razorpay_signature: p.razorpay_signature,
@@ -75,7 +72,7 @@ export async function waitForPremium(first: SubscriptionState): Promise<Subscrip
   let s = first;
   for (let i = 0; i < 12 && !s.premium; i++) {
     await new Promise((r) => setTimeout(r, 5000));
-    s = await api.get<SubscriptionState>("/billing/subscription");
+    s = await api.get("/billing/subscription");
   }
   return s;
 }

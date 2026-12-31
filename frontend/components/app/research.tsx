@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
+import type { Shape } from "@/lib/routes";
 import { useEffect, useState } from "react";
 import { ChevronDown, Download } from "lucide-react";
 import {
@@ -15,10 +15,14 @@ import { label, money, num } from "./format";
 /** Parts that every research screen shares: background work, consent for AI, sources and exports. */
 
 const RUNNING = ["queued", "running"];
-export const isRunning = (job: any) => !!job && RUNNING.includes(job.status);
+type Job =
+  | Pick<Shape<"JobOut">, "id" | "status" | "done" | "total" | "step" | "cost_usd" | "max_cost_usd" | "error">
+  | null
+  | undefined;
+export const isRunning = (job: Job) => !!job && RUNNING.includes(job.status);
 
 /** Reloads while a job runs. */
-export function useWhileRunning(job: any, reload: () => void) {
+export function useWhileRunning(job: Job, reload: () => void) {
   const on = isRunning(job);
   useEffect(() => {
     if (!on) return;
@@ -27,9 +31,9 @@ export function useWhileRunning(job: any, reload: () => void) {
   }, [on, reload]);
 }
 
-export function JobStatus({ job, reload, working = "Working" }: { job: any; reload: () => void; working?: string }) {
+export function JobStatus({ job, reload, working = "Working" }: { job: Job; reload: () => void; working?: string }) {
   const stop = useAction(async () => {
-    await api.post(`/jobs/${job.id}/cancel`);
+    if (job) await api.post(`/jobs/${job.id}/cancel`);
     reload();
   });
   useWhileRunning(job, reload);
@@ -158,8 +162,9 @@ export const doiLink = (doi?: string | null) =>
     </a>
   ) : null;
 
+type Quote = Pick<Shape<"Quoted">, "title" | "year" | "doi" | "page" | "quote"> & Partial<Shape<"Quoted">>;
 /** Passages behind a statement, each with its paper and place. */
-export function Passages({ rows, title }: { rows: any[]; title?: string }) {
+export function Passages({ rows, title }: { rows: Quote[]; title?: string }) {
   if (!rows?.length) return null;
   return (
     <div>
@@ -256,7 +261,7 @@ export const lines = (s: string) =>
     .filter(Boolean);
 
 /** Findings about one relationship that point in different directions, side by side. */
-export function Contradictions({ rows }: { rows: any[] }) {
+export function Contradictions({ rows }: { rows: Shape<"Contradiction">[] }) {
   if (!rows?.length) return <p className="text-sm text-muted-foreground">None found in the papers that were read.</p>;
   return (
     <ul className="space-y-8">
@@ -268,7 +273,7 @@ export function Contradictions({ rows }: { rows: any[] }) {
           </p>
           {c.caution && <p className="mt-1 text-sm text-muted-foreground">{c.caution}</p>}
           <div className="mt-3 grid gap-5 md:grid-cols-2">
-            {Object.entries(c.sides as Record<string, any[]>).map(([side, xs]) => (
+            {Object.entries(c.sides).map(([side, xs]) => (
               <Passages key={side} title={`Reported as ${side}`} rows={xs} />
             ))}
           </div>
@@ -276,12 +281,12 @@ export function Contradictions({ rows }: { rows: any[] }) {
             <div className="mt-3 text-sm">
               <p className="font-medium">How the studies differ</p>
               <ul className="mt-1 list-disc space-y-0.5 pl-5">
-                {c.differences_to_examine.map((d: any) => (
-                  <li key={d.dimension}>
-                    {label(d.dimension)}:{" "}
+                {c.differences_to_examine.map((d) => (
+                  <li key={String(d.dimension)}>
+                    {label(String(d.dimension))}:{" "}
                     {Object.entries(d)
                       .filter(([k]) => k !== "dimension")
-                      .map(([k, v]) => `${k}: ${(v as any[]).join(", ") || "not reported"}`)
+                      .map(([k, v]) => `${k}: ${[v].flat().join(", ") || "not reported"}`)
                       .join("; ")}
                   </li>
                 ))}
@@ -300,7 +305,7 @@ export function Figures({
   approved,
   onChange,
 }: {
-  changes: any;
+  changes: Shape<"NumberChanges"> | null | undefined;
   approved: boolean;
   onChange: (v: boolean) => void;
 }) {

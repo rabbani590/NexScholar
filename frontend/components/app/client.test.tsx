@@ -33,7 +33,9 @@ describe("useApi", () => {
   it("ignores a late answer for the page the reader has left", async () => {
     const answers: Record<string, (r: Response) => void> = {};
     vi.stubGlobal("fetch", (url: string) => new Promise<Response>((ok) => (answers[url.replace(/^.*\/v1/, "")] = ok)));
-    const { result, rerender } = renderHook(({ path }) => useApi(path), { initialProps: { path: "/projects/a" } });
+    const { result, rerender } = renderHook(({ path }) => useApi(path), {
+      initialProps: { path: "/projects/a" as `/projects/${string}` },
+    });
     rerender({ path: "/projects/b" });
     await act(async () => answers["/projects/b"](Response.json({ title: "B" })));
     await act(async () => answers["/projects/a"](Response.json({ title: "A" })));

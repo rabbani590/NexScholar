@@ -1,7 +1,6 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { useEffect, useState } from "react";
-import { ApiError, items, qs, useApi } from "@/components/app/client";
+import { type AnswerOf, ApiError, items, qs, type Shape, useApi } from "@/components/app/client";
 import { Button, Card, Empty, ErrorNote, Input, Load, Pager, Select, Table, type Column } from "@/components/app/kit";
 import { label, minor } from "@/components/app/format";
 
@@ -10,11 +9,20 @@ export const ROLES = ["researcher", "supervisor", "institution_admin", "admin"].
   value: v,
   label: label(v),
 }));
-export const sums = (l: any[]) => (l.length ? l.map((m) => minor(m.amount_minor, m.currency)).join(" + ") : "None");
+export const sums = (l: Shape<"Money">[]) =>
+  l.length ? l.map((m) => minor(m.amount_minor, m.currency)).join(" + ") : "None";
 export const iso = (d: string, end = false) => new Date(`${d}T${end ? "23:59:59" : "00:00:00"}`).toISOString();
 
 /** Paged admin table with optional search and filter. */
-export function Listing({
+type Lists =
+  | "/admin/users"
+  | "/admin/subscriptions"
+  | "/admin/institutions"
+  | "/admin/audit"
+  | "/admin/payments"
+  | "/admin/refunds";
+type RowOf<P extends Lists> = AnswerOf<P>["items"][number];
+export function Listing<const P extends Lists>({
   path,
   title,
   columns,
@@ -23,9 +31,9 @@ export function Listing({
   actions,
   tick,
 }: {
-  path: string;
+  path: P;
   title: string;
-  columns: (reload: () => void) => Column<any>[];
+  columns: (reload: () => void) => Column<RowOf<P>>[];
   search?: string;
   filter?: { name: string; label: string; options: string[] };
   actions?: React.ReactNode;
@@ -42,7 +50,9 @@ export function Listing({
     }, 250);
     return () => clearTimeout(x);
   }, [t]);
-  const q = useApi(`${path}${qs({ q: s, ...(filter ? { [filter.name]: f } : {}), limit: 25, offset })}`);
+  const q = useApi<Lists>(
+    `${path as Lists}${qs({ q: s, ...(filter ? { [filter.name]: f } : {}), limit: 25, offset })}` as Lists,
+  );
   const { reload } = q;
   useEffect(() => {
     if (tick) reload();
@@ -78,7 +88,7 @@ export function Listing({
       <Load q={q} rows={5} empty={<Empty title="Nothing to show" />}>
         {(d) => (
           <>
-            <Table caption={title} rows={items(d)} columns={columns(reload)} />
+            <Table caption={title} rows={items(d) as RowOf<P>[]} columns={columns(reload)} />
             <Pager total={d.total ?? 0} limit={25} offset={offset} onChange={setOffset} />
           </>
         )}

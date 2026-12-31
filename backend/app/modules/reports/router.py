@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 
+from app.answers import Listed, says, shown
 from app.deps import CurrentUser, PageDep, PremiumUser, SessionDep, get_project_for
 from app.modules.documents.errors import ResearchError
 from app.modules.documents.router import attachment
@@ -91,8 +92,8 @@ class ReportSummary(BaseModel):
 
 class ReportOut(ReportSummary):
     markdown: str
-    sources: dict[str, Any]
-    warnings: list
+    sources: shown(dict[str, Any], dict[str, list[uuid.UUID]])
+    warnings: shown(list, list[str])
     formats: list[str]
     pdf_problem: str | None
 
@@ -126,7 +127,7 @@ async def create(body: ReportIn, user: PremiumUser, session: SessionDep):
     return _out(row)
 
 
-@router.get("")
+@router.get("", responses=says(Listed[ReportSummary]))
 async def list_reports(user: CurrentUser, session: SessionDep, page: PageDep, project_id: uuid.UUID | None = None):
     if project_id:
         await get_project_for(user, project_id, session)
@@ -145,7 +146,7 @@ async def get_report(report_id: uuid.UUID, user: CurrentUser, session: SessionDe
     return _out(await service.get_report(session, user, report_id))
 
 
-@router.get("/{report_id}/download")
+@router.get("/{report_id}/download", response_class=Response)
 async def download(
     report_id: uuid.UUID,
     user: CurrentUser,

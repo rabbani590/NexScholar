@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
+import type { Shape } from "@/lib/routes";
 import { Trash2 } from "lucide-react";
 import { api } from "@/components/app/client";
 import { Confirm } from "@/components/app/kit";
@@ -14,10 +14,12 @@ export const VERDICT: Record<string, { text: string; tone: "good" | "bad" | "neu
   matched_within_tolerance: { text: "Agrees within tolerance", tone: "good" },
   did_not_match: { text: "Different", tone: "bad" },
 };
-export type P = { base: string; d: any; edits: boolean; reload: () => void; project: string };
-export const of = (d: any, kind: string) => d.records.filter((r: any) => r.kind === kind) as any[];
-export const named = (rows: any[]) => rows.map((r) => ({ value: r.label, label: `${r.label}. ${r.title}` }));
-export const Remove = ({ base, r, reload }: { base: string; r: any; reload: () => void }) => (
+export type Base = `/projects/${string}/repro`;
+export type P = { base: Base; d: Shape<"ReproOut">; edits: boolean; reload: () => void; project: string };
+export const of = (d: Shape<"ReproOut">, kind: string) => d.records.filter((r) => r.kind === kind);
+export const named = (rows: Shape<"RecordOut">[]) =>
+  rows.map((r) => ({ value: r.label, label: `${r.label}. ${r.title}` }));
+export const Remove = ({ base, r, reload }: { base: Base; r: Shape<"RecordOut">; reload: () => void }) => (
   <Confirm
     iconOnly
     icon={Trash2}

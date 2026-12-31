@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, Response, UploadFile
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 
+from app.answers import says, shown
 from app.deps import CurrentUser, SessionDep, access_to, get_project_for, note_activity
 from app.errors import AppError, NotFound
 from app.models import Project, User
@@ -23,7 +24,7 @@ from app.modules.features.service import feature
 from app.modules.statistics.models import StatisticsRun
 from app.ratelimit import rate_limit
 
-from . import service
+from . import answers, service
 from .models import ReproRecord
 
 router = APIRouter(prefix="/projects/{project_id}/repro", tags=["reproducibility lab"])
@@ -121,9 +122,18 @@ class RecordOut(BaseModel):
     title: str
     note: str
     origin: str
-    data: dict
+    data: shown(dict, answers.RecordData)
     author_name: str
     created_at: datetime
+
+
+class ReproOut(BaseModel):
+    access: str
+    project_title: str
+    records: list[RecordOut]
+    status: answers.ReproStatus
+    verdicts: dict[str, str]
+    statistics: list[answers.RepeatableRun]
 
 
 async def _project(project_id: uuid.UUID, user: CurrentUser, session: SessionDep) -> Project:
@@ -148,7 +158,7 @@ async def _done(session, project, user, row: ReproRecord) -> RecordOut:
     return RecordOut.model_validate(row)
 
 
-@router.get("")
+@router.get("", responses=says(ReproOut))
 async def read(project: Reader, user: CurrentUser, session: SessionDep):
     rows, runs = await service.records(session, project.id), await _runs(session, project)
     return {"access": await access_to(user, project, session), "project_title": project.title, "records": [RecordOut.model_validate(r) for r in rows], "status": service.status(rows, runs), "verdicts": service.VERDICTS,
@@ -156,7 +166,7 @@ async def read(project: Reader, user: CurrentUser, session: SessionDep):
                             "provenance": r.result.get("provenance")} for r in runs]}
 
 
-@router.post("/datasets", status_code=201, dependencies=[heavy])
+@router.post("/datasets", status_code=201, dependencies=[heavy], responses=says(RecordOut, 201))
 async def add_dataset(body: DatasetIn, project: Writer, user: Allowed, session: SessionDep):
     """Register an uploaded data file as a version. Its fingerprint, size and columns are measured, not typed."""
     doc = await documents.get_document(session, user, body.document_id)
@@ -174,7 +184,7 @@ async def add_dataset(body: DatasetIn, project: Writer, user: Allowed, session: 
     return await _done(session, project, user, row)
 
 
-@router.post("/datasets/compare", dependencies=[heavy])
+@router.post("/datasets/compare", dependencies=[heavy], responses=says(answers.DatasetDiff))
 async def compare_datasets(body: DataDiffIn, project: Reader, user: CurrentUser, session: SessionDep):
     """What changed between two versions. Values stay hidden unless asked for, since rows may describe people."""
     files = {}
@@ -191,7 +201,7 @@ async def compare_datasets(body: DataDiffIn, project: Reader, user: CurrentUser,
     return {**r, "from": body.first, "to": body.second}
 
 
-@router.post("/environments", status_code=201)
+@router.post("/environments", status_code=201, responses=says(RecordOut, 201))
 async def add_environment(body: EnvironmentIn, project: Writer, user: Allowed, session: SessionDep):
     pk, loose, told = service.packages(body.text)
     if not pk:
@@ -200,13 +210,13 @@ async def add_environment(body: EnvironmentIn, project: Writer, user: Allowed, s
     return await _done(session, project, user, await service.add(session, project.id, user, "environment", body.name, data, "stated", body.note))
 
 
-@router.get("/environments/compare")
+@router.get("/environments/compare", responses=says(answers.EnvironmentDiff))
 async def compare_environments(first: Label, second: Label, project: Reader, session: SessionDep):
     a, b = [await service.by_label(session, project.id, x, "environment") for x in (first, second)]
     return service.compare_environments(a.data, b.data)
 
 
-@router.post("/experiments", status_code=201)
+@router.post("/experiments", status_code=201, responses=says(RecordOut, 201))
 async def add_experiment(body: ExperimentIn, project: Writer, user: Allowed, session: SessionDep):
     """Record a run that was made elsewhere, as you state it. Its numbers are kept and not checked."""
     for x in body.datasets:
@@ -218,14 +228,14 @@ async def add_experiment(body: ExperimentIn, project: Writer, user: Allowed, ses
     return await _done(session, project, user, await service.add(session, project.id, user, "experiment", body.name, data, "stated", body.note))
 
 
-@router.get("/experiments/{label}/trace")
+@router.get("/experiments/{label}/trace", responses=says(answers.Trace))
 async def trace(label: Label, project: Reader, session: SessionDep):
     x = await service.by_label(session, project.id, label, "experiment")
     steps = service.trace(await service.records(session, project.id), x)
     return {"run": x.label, "steps": steps, "complete": not any(s["missing"] for s in steps)}
 
 
-@router.post("/experiments/compare", status_code=201)
+@router.post("/experiments/compare", status_code=201, responses=says(RecordOut, 201))
 async def compare_experiments(body: CompareIn, project: Writer, user: Allowed, session: SessionDep):
     """Compare a run with its repeat, by shared metrics and file fingerprints."""
     if body.first == body.second:
@@ -237,7 +247,7 @@ async def compare_experiments(body: CompareIn, project: Writer, user: Allowed, s
     return await _done(session, project, user, await service.add(session, project.id, user, "repeat", f"{a.label} and {b.label}", data, "stated"))
 
 
-@router.post("/statistics/{run_id}/repeat", status_code=201, dependencies=[heavy])
+@router.post("/statistics/{run_id}/repeat", status_code=201, dependencies=[heavy], responses=says(RecordOut, 201))
 async def repeat_statistics(run_id: uuid.UUID, body: RepeatIn, project: Writer, user: Allowed, session: SessionDep):
     """Really run a stored analysis again on the same data and compare every value."""
     run = await session.get(StatisticsRun, run_id)
@@ -247,7 +257,7 @@ async def repeat_statistics(run_id: uuid.UUID, body: RepeatIn, project: Writer, 
     return await _done(session, project, user, await service.add(session, project.id, user, "repeat", f"Repeat of {run.title}", data, "measured"))
 
 
-@router.post("/scan", status_code=201, dependencies=[heavy])
+@router.post("/scan", status_code=201, dependencies=[heavy], responses=says(RecordOut, 201))
 async def scan(files: list[UploadFile], project: Writer, user: Allowed, session: SessionDep):
     """Read scripts and notebooks for unset seeds, cells out of order and paths of one computer. They are not run, and only the findings and fingerprints are kept."""
     if not 1 <= len(files) <= 20:
@@ -269,7 +279,7 @@ async def scan(files: list[UploadFile], project: Writer, user: Allowed, session:
     return await _done(session, project, user, await service.add(session, project.id, user, "scan", title, r, "measured"))
 
 
-@router.post("/import", dependencies=[heavy])
+@router.post("/import", dependencies=[heavy], responses=says(answers.TakenIn))
 async def take_in(file: UploadFile, project: Writer, user: Allowed, session: SessionDep):
     """Bring in .phd-research/repro.json, which the plugin writes when it runs and repeats scripts on your own computer."""
     data = await file.read(5 * 1024 * 1024 + 1)
@@ -316,7 +326,7 @@ async def delete(record_id: uuid.UUID, project: Writer, user: Allowed, session: 
     await session.commit()
 
 
-@router.get("/report", dependencies=[Depends(rate_limit("repro-report", 20, 60))])
+@router.get("/report", dependencies=[Depends(rate_limit("repro-report", 20, 60))], response_class=Response)
 async def report(project: Reader, session: SessionDep, format: Literal["docx", "pdf", "md", "json"] = "docx"):
     rows, runs = await service.records(session, project.id), await _runs(session, project)
     if format == "json":

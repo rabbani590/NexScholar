@@ -1,5 +1,5 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
+import type { Shape } from "@/lib/routes";
 import Link from "next/link";
 import { items, useApi } from "@/components/app/client";
 import { Badge, Card, Empty, Load, PageHeader, Status } from "@/components/app/kit";
@@ -7,7 +7,7 @@ import { AREAS } from "@/components/app/areas";
 import { useWhileRunning, isRunning } from "@/components/app/research";
 import { dateTime, money, num } from "@/components/app/format";
 
-const WORK: Record<string, { name: string; href?: (j: any) => string }> = {
+const WORK: Record<string, { name: string; href?: (j: Shape<"JobOut">) => string }> = {
   "corpus.read": { name: "Read papers", href: (j) => `/analysis/${j.subject_id}` },
   "graph.build": { name: "Build a knowledge graph", href: (j) => `/graph/${j.subject_id}` },
   "agents.run": { name: "AI Research Team", href: (j) => `/team/${j.subject_id}` },

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { useRef } from "react";
 import { ScanSearch } from "lucide-react";
@@ -60,16 +59,16 @@ export function Code({ base, d, edits, reload }: P) {
                 {edits && <Remove base={base} r={r} reload={reload} />}
               </div>
               <ul className="mt-2 space-y-1">
-                {r.data.files.map((f: any) => (
+                {(r.data.files ?? []).map((f) => (
                   <li key={f.file} className="flex flex-wrap items-center gap-2">
                     {f.file}
-                    <Badge tone={r.data.need_attention.includes(f.file) ? "warn" : "neutral"}>{f.state}</Badge>
-                    {!!f.random_lines.length && r.data.need_attention.includes(f.file) && (
+                    <Badge tone={r.data.need_attention?.includes(f.file) ? "warn" : "neutral"}>{f.state}</Badge>
+                    {!!f.random_lines.length && r.data.need_attention?.includes(f.file) && (
                       <span className="text-muted-foreground">Lines {f.random_lines.join(", ")}</span>
                     )}
                   </li>
                 ))}
-                {r.data.notebooks.flatMap((n: any) =>
+                {(r.data.notebooks ?? []).flatMap((n) =>
                   n.issues.map((i: string) => (
                     <li key={n.notebook + i} className="text-warning-text">
                       {n.notebook}: {i}

@@ -8,6 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Response, UploadF
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import or_, select
 
+from app.answers import Listed, says
 from app.crud import apply_changes, paged
 from app.deps import CurrentUser, PageDep, SessionDep, get_project_for, supervises
 from app.errors import AppError, NotConfigured, NotFound
@@ -17,12 +18,13 @@ from app.modules.documents.sandbox import run_engine
 from app.modules.documents.validation import MEDIA
 from app.modules.features.service import consume, feature
 from app.modules.jobs import service as jobs
+from app.modules.jobs.answers import JobOut
 from app.modules.literature.models import SavedPaper
 from app.modules.literature.service import new_paper
 from app.modules.registry import load
 from app.ratelimit import rate_limit
 
-from . import insights, service
+from . import answers, insights, service
 from .coding import CONSENT, TYPES
 from .models import CollectionAnswer, CollectionItem, PaperCollection
 
@@ -100,7 +102,7 @@ class AskIn(BaseModel):
     ai_consent: bool = False
 
 
-@router.get("")
+@router.get("", responses=says(Listed[answers.CollectionRow]))
 async def list_collections(user: CurrentUser, session: SessionDep, page: PageDep, project_id: uuid.UUID | None = None):
     if project_id:
         await get_project_for(user, project_id, session)
@@ -125,7 +127,7 @@ async def create_collection(body: CollectionIn, user: Allowed, session: SessionD
     return row
 
 
-@router.get("/{collection_id}")
+@router.get("/{collection_id}", responses=says(answers.CollectionDetail))
 async def get_collection(collection_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     row = await service.get_collection(session, user, collection_id)
     papers = await service.studies(session, row.id)
@@ -153,7 +155,7 @@ async def delete_collection(collection_id: uuid.UUID, user: CurrentUser, session
     await session.commit()
 
 
-@router.post("/{collection_id}/items")
+@router.post("/{collection_id}/items", responses=says(answers.Added))
 async def add_items(collection_id: uuid.UUID, body: AddIn, user: Allowed, session: SessionDep):
     col = await service.get_collection(session, user, collection_id, write=True)
     papers = list(body.paper_ids)
@@ -167,7 +169,7 @@ async def add_items(collection_id: uuid.UUID, body: AddIn, user: Allowed, sessio
     return r
 
 
-@router.post("/{collection_id}/import", dependencies=[heavy])
+@router.post("/{collection_id}/import", dependencies=[heavy], responses=says(answers.Imported))
 async def import_references(collection_id: uuid.UUID, user: Allowed, session: SessionDep,
                             file: Annotated[UploadFile, File(description=".ris, .bib or .nbib")]):
     """Add the references of a file. They are also saved in the literature collection."""
@@ -221,7 +223,7 @@ async def _item(session, user, collection_id, item_id) -> CollectionItem:
     return row
 
 
-@router.post("/{collection_id}/read", status_code=202, dependencies=[heavy])
+@router.post("/{collection_id}/read", status_code=202, dependencies=[heavy], responses=says(JobOut, 202))
 async def read_papers(collection_id: uuid.UUID, body: ReadIn, user: Allowed, session: SessionDep,
                       tasks: BackgroundTasks):
     """Code every paper that was not read yet. Runs in the background; poll the returned job."""
@@ -238,7 +240,7 @@ async def read_papers(collection_id: uuid.UUID, body: ReadIn, user: Allowed, ses
     return jobs.as_dict(job)
 
 
-@router.patch("/{collection_id}/items/{item_id}/profile")
+@router.patch("/{collection_id}/items/{item_id}/profile", responses=says(answers.StudyOut))
 async def check_profile(collection_id: uuid.UUID, item_id: uuid.UUID, body: ProfilePatch, user: Allowed,
                         session: SessionDep):
     item = await _item(session, user, collection_id, item_id)
@@ -252,14 +254,14 @@ async def check_profile(collection_id: uuid.UUID, item_id: uuid.UUID, body: Prof
     return service.describe(*row, prof)
 
 
-@router.get("/{collection_id}/overview", dependencies=[heavy])
+@router.get("/{collection_id}/overview", dependencies=[heavy], responses=says(answers.CollectionOverview))
 async def overview(collection_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     """Shared methods and datasets, repeated limitations and contradictions, counted without AI."""
     col = await service.get_collection(session, user, collection_id)
     return await insights.overview(await service.studies(session, col.id), col.question)
 
 
-@router.get("/{collection_id}/matrix", dependencies=[heavy])
+@router.get("/{collection_id}/matrix", dependencies=[heavy], responses=says(Listed[dict[str, str | int | None]]))
 async def matrix(collection_id: uuid.UUID, user: CurrentUser, session: SessionDep,
                  format: Literal["json", "xlsx", "csv", "docx"] = "json"):
     col = await service.get_collection(session, user, collection_id)
@@ -271,7 +273,7 @@ async def matrix(collection_id: uuid.UUID, user: CurrentUser, session: SessionDe
                     headers=attachment(f"literature-matrix.{format}"))
 
 
-@router.get("/{collection_id}/answers")
+@router.get("/{collection_id}/answers", responses=says(Listed[answers.AnswerOut]))
 async def list_answers(collection_id: uuid.UUID, user: CurrentUser, session: SessionDep, page: PageDep):
     await service.get_collection(session, user, collection_id)
     found = await paged(session, select(CollectionAnswer).where(CollectionAnswer.collection_id == collection_id)
@@ -284,7 +286,7 @@ def _answer(a: CollectionAnswer) -> dict:
                                        "created_at")}
 
 
-@router.post("/{collection_id}/ask", status_code=201, dependencies=[Depends(rate_limit("collections-ask", 10, 60))])
+@router.post("/{collection_id}/ask", status_code=201, dependencies=[Depends(rate_limit("collections-ask", 10, 60))], responses=says(answers.AnswerOut, 201))
 async def ask(collection_id: uuid.UUID, body: AskIn, user: Allowed, session: SessionDep):
     """A question about all papers. Claude gets the coding sheets, and every paper and page it names is checked."""
     col = await service.get_collection(session, user, collection_id, write=True)

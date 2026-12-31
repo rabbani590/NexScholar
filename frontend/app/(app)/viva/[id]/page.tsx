@@ -1,9 +1,9 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
+import type { Shape } from "@/lib/routes";
 import { use, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Mic, Square, Trash2 } from "lucide-react";
-import { api, useAction, useApi } from "@/components/app/client";
+import { type AnswerOf, api, useAction, useApi } from "@/components/app/client";
 import {
   Badge,
   Button,
@@ -21,6 +21,8 @@ import { useDictation } from "@/components/app/speech";
 import { label } from "@/components/app/format";
 import { cn } from "@/lib/utils";
 
+type Viva = AnswerOf<`/viva-sessions/${string}`>;
+
 const TONE = { weak: "bad", developing: "warn", clear: "info", strong: "good" } as Record<
   string,
   "bad" | "warn" | "info" | "good"
@@ -31,8 +33,8 @@ const FORMATS = [
   { value: "md", label: "Markdown" },
 ];
 
-function Feedback({ f, criteria }: { f: any; criteria: Record<string, string> }) {
-  const said = (x: any) => (
+function Feedback({ f, criteria }: { f: Shape<"Feedback">; criteria: Record<string, string> }) {
+  const said = (x: Shape<"Remark">) => (
     <li key={x.text}>
       {x.text}
       {x.quote && <span className="mt-0.5 block text-muted-foreground">You said: “{x.quote}”</span>}
@@ -46,7 +48,7 @@ function Feedback({ f, criteria }: { f: any; criteria: Record<string, string> })
         </Notice>
       )}
       <ul className="divide-y divide-border border-y border-border">
-        {Object.entries(f.levels as Record<string, any>).map(([k, v]) => (
+        {Object.entries(f.levels).map(([k, v]) => (
           <li key={k} className="grid gap-1 py-2 sm:grid-cols-[13rem_7rem_1fr]">
             <span className="font-medium">{criteria[k]}</span>
             <span>
@@ -84,7 +86,17 @@ function Feedback({ f, criteria }: { f: any; criteria: Record<string, string> })
   );
 }
 
-function Question({ v, q, set, next }: { v: any; q: any; set: (v: any) => void; next?: () => void }) {
+function Question({
+  v,
+  q,
+  set,
+  next,
+}: {
+  v: Viva;
+  q: Shape<"VivaQuestionOut">;
+  set: (v: Viva) => void;
+  next?: () => void;
+}) {
   const [text, setText] = useState<string>(q.feedback ? "" : q.answer),
     [spoken, setSpoken] = useState(false),
     [again, setAgain] = useState(false),
@@ -138,7 +150,7 @@ function Question({ v, q, set, next }: { v: any; q: any; set: (v: any) => void; 
               <details className="text-sm">
                 <summary className="cursor-pointer font-medium">Earlier attempts ({q.attempts.length})</summary>
                 <ul className="mt-2 space-y-3">
-                  {q.attempts.map((a: any, i: number) => (
+                  {q.attempts.map((a, i) => (
                     <li key={i} className="rounded-lg bg-muted p-3 whitespace-pre-wrap">
                       {a.answer}
                     </li>
@@ -210,9 +222,9 @@ function Question({ v, q, set, next }: { v: any; q: any; set: (v: any) => void; 
   );
 }
 
-function Summary({ v }: { v: any }) {
+function Summary({ v }: { v: Viva }) {
   const s = v.summary,
-    total = (c: any) => c.answers;
+    total = (c: Shape<"CriterionSummary">) => c.answers;
   return (
     <Card
       title="How your answers went"
@@ -221,7 +233,7 @@ function Summary({ v }: { v: any }) {
       <div className="space-y-5 text-sm">
         {!!s.criteria.length && (
           <ul className="space-y-3">
-            {s.criteria.map((c: any) => (
+            {s.criteria.map((c) => (
               <li key={c.id} className="grid gap-1 sm:grid-cols-[13rem_1fr] sm:items-center">
                 <span className="font-medium">{c.name}</span>
                 <span className="flex flex-wrap gap-1.5">
@@ -240,7 +252,7 @@ function Summary({ v }: { v: any }) {
         {!!s.contradictions.length && (
           <Notice tone="warn" title="Answers that differed from your thesis">
             <ul className="list-disc pl-5">
-              {s.contradictions.map((c: any) => (
+              {s.contradictions.map((c) => (
                 <li key={c.position + c.text}>
                   Question {c.position}: {c.text}
                 </li>
@@ -269,11 +281,13 @@ export default function Session({ params }: { params: Promise<{ id: string }> })
     q = useApi(`/viva-sessions/${id}`),
     router = useRouter(),
     [at, setAt] = useState<string | null>(null);
-  const status = useAction(async (s: string) => q.setData(await api.patch(`/viva-sessions/${id}`, { status: s })));
+  const status = useAction(async (s: "active" | "finished") =>
+    q.setData(await api.patch(`/viva-sessions/${id}`, { status: s })),
+  );
   return (
     <Load page={{ href: "/viva", label: "Viva Simulator" }} q={q} rows={6}>
       {(v) => {
-        const list = v.questions as any[],
+        const list = v.questions,
           first = list.find((x) => !x.feedback) ?? list[0],
           cur = list.find((x) => x.id === at) ?? first,
           after = cur && list[list.indexOf(cur) + 1];

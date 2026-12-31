@@ -1,17 +1,22 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import type { AnswerOf, BodyOf, Known } from "@/lib/routes";
 import { api as base, ApiError, saveBlob, saveResponse, send } from "@/lib/api";
 export { ApiError, saveBlob };
+export type { AnswerOf, BodyOf, Shape } from "@/lib/routes";
 
-/** The shared client from lib/api, plus the untyped defaults and POST downloads these screens need. */
+/** The shared client from lib/api, with bodies and answers typed by the address. */
 export const api = {
-  get: <T = any>(p: string) => base.get<T>(p),
-  post: <T = any>(p: string, b: unknown = {}) => base.post<T>(p, b),
-  put: <T = any>(p: string, b: unknown = {}) => base.put<T>(p, b),
-  patch: <T = any>(p: string, b: unknown = {}) => base.patch<T>(p, b),
-  del: <T = any>(p: string, b?: unknown) => base.delete<T>(p, b),
+  get: <const P extends string>(p: P & Known<P, "get">) => base.get<AnswerOf<P>>(p),
+  post: <const P extends string>(p: P & Known<P, "post">, b?: BodyOf<P, "post">) =>
+    base.post<AnswerOf<P, "post">>(p, b ?? {}),
+  put: <const P extends string>(p: P & Known<P, "put">, b?: BodyOf<P, "put">) =>
+    base.put<AnswerOf<P, "put">>(p, b ?? {}),
+  patch: <const P extends string>(p: P & Known<P, "patch">, b: BodyOf<P, "patch">) =>
+    base.patch<AnswerOf<P, "patch">>(p, b),
+  del: <const P extends string>(p: P & Known<P, "delete">, b?: BodyOf<P, "delete">) =>
+    base.delete<AnswerOf<P, "delete">>(p, b),
   download: (path: string, name: string) => base.download(path, name),
   /** An export that takes its settings in the body. Some answer with the text itself inside JSON. */
   async postDownload(path: string, name: string, body: unknown) {
@@ -25,17 +30,21 @@ export const api = {
   },
 };
 
-export const qs = (o: Record<string, unknown>) => {
+export const qs = (o: Record<string, unknown>): "" | `?${string}` => {
   const p = new URLSearchParams();
   for (const [k, v] of Object.entries(o)) if (v !== undefined && v !== null && v !== "") p.set(k, String(v));
   const s = p.toString();
   return s ? `?${s}` : "";
 };
 
-export const items = <T = any>(d: any): T[] => (Array.isArray(d) ? d : Array.isArray(d?.items) ? d.items : []);
+/** The rows of a list that may not be here yet. */
+export const items = <D extends { items: unknown[] } | unknown[] | null | undefined>(d: D): RowOf<D>[] =>
+  (Array.isArray(d) ? d : (d?.items ?? [])) as RowOf<D>[];
+type RowOf<D> = D extends { items: (infer T)[] } | (infer T)[] ? T : never;
 
 /** GET with loading, error and reload. Pass null to hold the request. */
-export function useApi<T = any>(path: string | null) {
+export function useApi<const P extends string>(path: (P & Known<P, "get">) | null) {
+  type T = AnswerOf<P>;
   const [data, setData] = useState<T | undefined>();
   const [error, setError] = useState<ApiError | null>(null);
   const [loading, setLoading] = useState(path !== null);
@@ -54,7 +63,7 @@ export function useApi<T = any>(path: string | null) {
     }
     setLoading(true);
     setError(null);
-    api.get<T>(path).then(
+    base.get<T>(path).then(
       (d) => {
         if (live) {
           setData(d);
@@ -95,9 +104,14 @@ export function useAction<A extends unknown[], R>(fn: (...a: A) => Promise<R>) {
   return { run, pending, error, setError };
 }
 
-export type SseEvent = { event: string; data: any };
+export type SseEvent = { event: string; data: unknown };
 
 /** POST and read the reply as server-sent events. */
-export async function streamPost(path: string, body: unknown, onEvent: (e: SseEvent) => void, signal?: AbortSignal) {
-  for await (const e of base.stream(path, body, { signal })) onEvent(e as SseEvent);
+export async function streamPost<E extends SseEvent>(
+  path: string,
+  body: unknown,
+  onEvent: (e: E) => void,
+  signal?: AbortSignal,
+) {
+  for await (const e of base.stream(path, body, { signal })) onEvent(e as E);
 }

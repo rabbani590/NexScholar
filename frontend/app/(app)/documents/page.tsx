@@ -1,15 +1,17 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { useState } from "react";
 import { Download, GitCompare, Table2 } from "lucide-react";
-import { api, useAction } from "@/components/app/client";
+import { type AnswerOf, api, useAction } from "@/components/app/client";
 import { DocumentList } from "@/components/app/documents";
 import { Button, Empty, ErrorNote, Modal, Notice, PageHeader } from "@/components/app/kit";
 import { Result } from "@/components/app/result";
 
 export default function Documents() {
   const [sel, setSel] = useState<string[]>([]),
-    [out, setOut] = useState<{ kind: "papers" | "text" | "matrix"; data: any } | null>(null);
+    [out, setOut] = useState<{
+      kind: "papers" | "text" | "matrix";
+      data: Partial<AnswerOf<"/literature/matrix", "post"> & AnswerOf<"/documents/compare", "post">>;
+    } | null>(null);
   const run = useAction(async (kind: "papers" | "text" | "matrix") =>
     setOut({
       kind,
@@ -100,7 +102,7 @@ export default function Documents() {
                 </div>
                 <ErrorNote error={save.error} />
                 <Result
-                  data={d.items.map((x: any) =>
+                  data={(d.items ?? []).map((x) =>
                     Object.fromEntries(Object.entries(x).filter(([k]) => k !== "document_id")),
                   )}
                 />
@@ -113,10 +115,10 @@ export default function Documents() {
             ) : out!.kind === "text" ? (
               <>
                 <p className="text-sm">
-                  Similarity of the two texts: <strong>{Math.round(d.similarity * 100)}%</strong>. {d.changes_total}{" "}
-                  changes.
+                  Similarity of the two texts: <strong>{Math.round((d.similarity ?? 0) * 100)}%</strong>.{" "}
+                  {d.changes_total} changes.
                 </p>
-                {d.changes.length ? <Result data={d.changes} /> : <Empty title="No differences found" />}
+                {d.changes?.length ? <Result data={d.changes} /> : <Empty title="No differences found" />}
               </>
             ) : (
               <>

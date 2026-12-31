@@ -43,7 +43,8 @@ cd frontend && npm test && npm run typecheck && npm run lint && npm run format:c
 
 # the whole product, with stand-ins for Claude and Razorpay
 docker compose -f docker-compose.yml -f tests/e2e/compose.e2e.yml up -d --build --wait \
-  db redis fakes api web proxy mailpit worker scheduler
+  db redis fakes api web proxy mailpit
+docker compose -f docker-compose.yml -f tests/e2e/compose.e2e.yml up -d worker scheduler
 pip install httpx pyotp reportlab && python tests/e2e/acceptance.py --state state.json
 (cd tests/e2e && npm ci && npx playwright install chromium)
 node tests/e2e/pages.mjs state.json   # every page, with accessibility rules

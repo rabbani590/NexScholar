@@ -2,11 +2,11 @@
 import { items, useApi } from "@/components/app/client";
 import { Bars, Card, LinkButton, Load, Meter, Notice, PageHeader, Stat } from "@/components/app/kit";
 import { useProjects } from "@/components/app/session";
-import { costBars, type UsageSummary } from "@/components/app/shapes";
+import { costBars } from "@/components/app/shapes";
 import { compact, date, money, num } from "@/components/app/format";
 
 export default function Usage() {
-  const q = useApi<UsageSummary>("/usage/me"),
+  const q = useApi("/usage/me"),
     skills = useApi("/skills"),
     projects = useProjects(),
     features = useApi("/features");
@@ -79,7 +79,7 @@ export default function Usage() {
                           {num(f.used)} of {num(f.monthly_limit)} {f.unit}
                         </span>
                       </p>
-                      <Meter value={f.used} max={f.monthly_limit} label={`${f.label} used`} />
+                      <Meter value={f.used} max={f.monthly_limit ?? 0} label={`${f.label} used`} />
                     </li>
                   ))}
               </ul>

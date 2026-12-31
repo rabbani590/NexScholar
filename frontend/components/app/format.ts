@@ -45,7 +45,7 @@ export const fromLines = (s: string): string[] =>
     .filter(Boolean);
 
 export type Person = { family: string; given?: string };
-export const personName = (p: Person | string) =>
+export const personName = (p: { family?: string | null; given?: string | null } | string) =>
   typeof p === "string" ? p : [p.given, p.family].filter(Boolean).join(" ");
 /** "Family, Given" or "Given Family", one per line. */
 export const toPerson = (s: string): Person => {

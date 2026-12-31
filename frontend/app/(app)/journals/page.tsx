@@ -60,7 +60,7 @@ export default function Journals() {
             abstract: f.abstract || p.abstract || "",
             domain: f.domain || p.domain || "",
             methodology: f.methodology || p.methodology || "",
-            keywords: f.keywords || (p.keywords ?? []).join("; "),
+            keywords: f.keywords,
           }
         : { ...f, project_id: "" },
     );

@@ -1,9 +1,8 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { use, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarRange, Download, FileUp, FolderKanban, MessageSquare, PenLine, Plus, Trash2 } from "lucide-react";
-import { api, items, useAction, useApi } from "@/components/app/client";
+import { type AnswerOf, api, type BodyOf, items, type Shape, useAction, useApi } from "@/components/app/client";
 import {
   Badge,
   Button,
@@ -31,28 +30,30 @@ import { useMe } from "@/components/app/session";
 import { bytes, date, dateTime } from "@/components/app/format";
 import { cn } from "@/lib/utils";
 
+type Team = AnswerOf<`/projects/${string}/team`>;
+type Role = "editor" | "viewer";
+
 const ROLES = [
   { value: "editor", label: "Editor: writes and uploads" },
   { value: "viewer", label: "Viewer: reads and discusses" },
 ];
 
-function Members({ id, q }: { id: string; q: any }) {
+function Members({ id, d, reload }: { id: string; d: Team; reload: () => void }) {
   const { me } = useMe(),
     router = useRouter(),
-    [f, setF] = useState({ email: "", role: "editor" }),
+    [f, setF] = useState({ email: "", role: "editor" as Role }),
     [mail, setMail] = useState(""),
-    d = q.data,
     owner = d.access === "owner";
   const add = useAction(async () => {
     setMail("");
     const r = await api.post(`/projects/${id}/team`, f);
     setF({ ...f, email: "" });
     setMail(r.email_delivery);
-    q.reload();
+    reload();
   });
-  const role = useAction(async (m: string, r: string) => {
+  const role = useAction(async (m: string, r: Role) => {
     await api.patch(`/projects/${id}/team/${m}`, { role: r });
-    q.reload();
+    reload();
   });
   return (
     <Card
@@ -84,7 +85,7 @@ function Members({ id, q }: { id: string; q: any }) {
               aria-label="Role"
               options={ROLES}
               value={f.role}
-              onChange={(e) => setF({ ...f, role: e.target.value })}
+              onChange={(e) => setF({ ...f, role: e.target.value as Role })}
             />
             <Button type="submit" pending={add.pending}>
               Invite
@@ -123,7 +124,7 @@ function Members({ id, q }: { id: string; q: any }) {
                   { value: "viewer", label: "Viewer" },
                 ]}
                 value={m.role}
-                onChange={(e) => role.run(m.id, e.target.value)}
+                onChange={(e) => role.run(m.id, e.target.value as Role)}
               />
             ) : (
               <Badge>{ACCESS[m.role]}</Badge>
@@ -135,7 +136,7 @@ function Members({ id, q }: { id: string; q: any }) {
                 body="Access ends at once. What was written stays in the project."
                 onConfirm={async () => {
                   await api.del(`/projects/${id}/team/${m.id}`);
-                  if (owner) q.reload();
+                  if (owner) reload();
                   else router.push("/collaboration");
                 }}
               />
@@ -149,14 +150,15 @@ function Members({ id, q }: { id: string; q: any }) {
 
 function Discussions({ id, owner }: { id: string; owner: boolean }) {
   const { me } = useMe(),
-    base = `/projects/${id}/discussions`,
+    base = `/projects/${id}/discussions` as const,
     [offset, setOffset] = useState(0),
     q = useApi(`${base}?limit=25&offset=${offset}`),
     [cur, setCur] = useState<string | null>(null),
     one = useApi(cur ? `${base}/${cur}` : null),
-    [f, setF] = useState<any>(null),
+    [f, setF] = useState<BodyOf<`/projects/${string}/discussions`, "post"> | null>(null),
     [body, setBody] = useState("");
   const open = useAction(async () => {
+    if (!f) return;
     const d = await api.post(base, f);
     setF(null);
     q.reload();
@@ -336,7 +338,7 @@ function Discussions({ id, owner }: { id: string; owner: boolean }) {
                   { value: "all", label: "The team and the supervisors" },
                 ]}
                 value={f.audience}
-                onChange={(e) => setF({ ...f, audience: e.target.value })}
+                onChange={(e) => setF({ ...f, audience: e.target.value as "team" | "all" })}
               />
             </Field>
             <ErrorNote error={open.error} />
@@ -353,7 +355,7 @@ function Discussions({ id, owner }: { id: string; owner: boolean }) {
 }
 
 function Library({ id, access }: { id: string; access: string }) {
-  const base = `/projects/${id}/library`,
+  const base = `/projects/${id}/library` as const,
     q = useApi(`${base}?limit=100`),
     edit = access === "owner" || access === "editor",
     input = useRef<HTMLInputElement>(null),
@@ -367,12 +369,13 @@ function Library({ id, access }: { id: string; access: string }) {
     await api.post(target.current ? `${base}/${target.current}/versions` : base, { document_id: doc.id });
     q.reload();
   });
-  const get = useAction((v: any) => api.download(`/documents/${v.document_id}/download`, v.filename));
+  const get = useAction((v: Shape<"FileVersion">) => api.download(`/documents/${v.document_id}/download`, v.filename));
   const choose = (to: string | null) => {
     target.current = to;
     input.current?.click();
   };
-  const line = (v: any) => `Version ${v.number}, ${bytes(v.size_bytes)}, ${v.author}, ${date(v.created_at)}`;
+  const line = (v: Shape<"FileVersion">) =>
+    `Version ${v.number}, ${bytes(v.size_bytes)}, ${v.author}, ${date(v.created_at)}`;
   return (
     <Card
       title="Shared library"
@@ -451,7 +454,7 @@ function Library({ id, access }: { id: string; access: string }) {
                 </div>
                 {all === f.id && (
                   <ul className="mt-2 space-y-1 pl-4">
-                    {f.versions.slice(1).map((v: any) => (
+                    {f.versions.slice(1).map((v) => (
                       <li key={v.id} className="flex items-center gap-2 text-muted-foreground">
                         {line(v)}
                         <IconButton label={`Download version ${v.number}`} icon={Download} onClick={() => get.run(v)} />
@@ -537,7 +540,7 @@ export default function Team({ params }: { params: Promise<{ id: string }> }) {
               }
             />
             <Tabs tabs={TABS} value={at} onChange={setTab} />
-            {at === "members" && <Members id={id} q={q} />}
+            {at === "members" && <Members id={id} d={d} reload={q.reload} />}
             {at === "discussions" && <Discussions id={id} owner={owner} />}
             {at === "library" && <Library id={id} access={d.access} />}
             {at === "contributions" && <Contributions id={id} />}

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import delete, select
 
+from app.answers import Listed, says
 from app.crud import apply_changes, paged
 from app.deps import CurrentUser, PageDep, SessionDep, access_to, get_project_for, is_member, note_activity, supervises
 from app.errors import AppError, NotFound
@@ -15,7 +16,7 @@ from app.models import Project, User
 from app.modules.features.service import feature
 from app.modules.projects.models import Milestone
 
-from . import service
+from . import answers, service
 from .models import JourneyPlan, JourneyStage, Meeting, ProjectTask
 
 router = APIRouter(tags=["journey planner"])
@@ -133,7 +134,7 @@ async def _stages(session, project_id) -> list[JourneyStage]:
     return list(await session.scalars(select(JourneyStage).where(JourneyStage.project_id == project_id).order_by(JourneyStage.position, JourneyStage.created_at)))
 
 
-@router.get("/projects/{project_id}/plan")
+@router.get("/projects/{project_id}/plan", responses=says(answers.PlanOut))
 async def read_plan(project_id: uuid.UUID, user: CurrentUser, session: SessionDep):
     project = await get_project_for(user, project_id, session)
     plan = await session.scalar(select(JourneyPlan).where(JourneyPlan.project_id == project.id))
@@ -151,7 +152,7 @@ async def read_plan(project_id: uuid.UUID, user: CurrentUser, session: SessionDe
     }
 
 
-@router.get("/planner/upcoming")
+@router.get("/planner/upcoming", responses=says(Listed[answers.UpcomingItem]))
 async def upcoming(user: CurrentUser, session: SessionDep, days: Annotated[int, Query(ge=1, le=90)] = 14):
     """What is close or late in all projects of this person."""
     mine = Project.owner_id == user.id
@@ -166,7 +167,7 @@ async def upcoming(user: CurrentUser, session: SessionDep, days: Annotated[int, 
     return {"items": [{**x, "project": projects[x["project_id"]].title} for x in rows[:100]], "total": len(rows)}
 
 
-@router.put("/projects/{project_id}/plan", status_code=201)
+@router.put("/projects/{project_id}/plan", status_code=201, responses=says(answers.PlanOut, 201))
 async def make_plan(project_id: uuid.UUID, body: PlanIn, user: Allowed, session: SessionDep):
     """Make a plan, or share the time out again. Stages keep their status and notes; own stages keep their dates."""
     project = await get_project_for(user, project_id, session, write=True)
@@ -188,7 +189,7 @@ async def make_plan(project_id: uuid.UUID, body: PlanIn, user: Allowed, session:
     return await read_plan(project.id, user, session)
 
 
-@router.patch("/projects/{project_id}/plan")
+@router.patch("/projects/{project_id}/plan", responses=says(answers.ReminderOut))
 async def change_plan(project_id: uuid.UUID, body: PlanPatch, user: Allowed, session: SessionDep):
     project = await get_project_for(user, project_id, session, write=True)
     plan = await session.scalar(select(JourneyPlan).where(JourneyPlan.project_id == project.id))
@@ -272,7 +273,7 @@ async def _may_plan(user, project_id, session) -> Project:
     return project
 
 
-@router.get("/projects/{project_id}/tasks")
+@router.get("/projects/{project_id}/tasks", responses=says(Listed[answers.TaskOut]))
 async def list_tasks(project_id: uuid.UUID, user: CurrentUser, session: SessionDep, page: PageDep,
                      status: Literal["todo", "in_progress", "done", "open"] | None = None, mine: bool = False,
                      stage_id: uuid.UUID | None = None):
@@ -289,7 +290,7 @@ async def list_tasks(project_id: uuid.UUID, user: CurrentUser, session: SessionD
     return {"items": [_task(t, names) for t in found["items"]], "total": found["total"]}
 
 
-@router.post("/projects/{project_id}/tasks", status_code=201)
+@router.post("/projects/{project_id}/tasks", status_code=201, responses=says(answers.TaskOut, 201))
 async def add_task(project_id: uuid.UUID, body: TaskIn, user: Allowed, session: SessionDep):
     project = await _may_plan(user, project_id, session)
     values = body.model_dump()
@@ -303,7 +304,7 @@ async def add_task(project_id: uuid.UUID, body: TaskIn, user: Allowed, session: 
     return _task(row, await service.people(session, project))
 
 
-@router.patch("/projects/{project_id}/tasks/{task_id}")
+@router.patch("/projects/{project_id}/tasks/{task_id}", responses=says(answers.TaskOut))
 async def change_task(project_id: uuid.UUID, task_id: uuid.UUID, body: TaskPatch, user: CurrentUser, session: SessionDep):
     """A viewer may only move their own task forward."""
     project = await get_project_for(user, project_id, session)
@@ -341,7 +342,7 @@ async def _may_meet(user, project_id, session) -> Project:
     return project
 
 
-@router.get("/projects/{project_id}/meetings")
+@router.get("/projects/{project_id}/meetings", responses=says(Listed[MeetingOut]))
 async def list_meetings(project_id: uuid.UUID, user: CurrentUser, session: SessionDep, page: PageDep):
     """For the researcher and the supervisors, not for the team."""
     project = await _may_meet(user, project_id, session)

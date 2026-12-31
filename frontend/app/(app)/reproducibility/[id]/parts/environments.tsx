@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { useState } from "react";
 import { GitCompare, Plus } from "lucide-react";
@@ -152,14 +151,14 @@ export function Environments({ base, d, edits, reload }: P) {
               <Notice tone="good">Both have the same versions.</Notice>
             ) : (
               <ul className="space-y-1 text-sm">
-                {["python", "r", "platform"]
+                {(["python", "r", "platform"] as const)
                   .filter((k) => r[k])
                   .map((k) => (
                     <li key={k}>
-                      {k}: {show(r[k][0])} and {show(r[k][1])}
+                      {k}: {show(r[k]?.[0])} and {show(r[k]?.[1])}
                     </li>
                   ))}
-                {Object.entries(r.packages_changed).map(([k, v]: any) => (
+                {Object.entries(r.packages_changed).map(([k, v]) => (
                   <li key={k}>
                     <strong className="font-medium">{k}</strong> {v[0]} and {v[1]}
                   </li>
