@@ -1,0 +1,187 @@
+databases:
+  - name: nexscholar-db
+    databaseName: nexscholar
+    user: nexscholar
+    plan: free
+
+services:
+  - type: keyvalue
+    name: nexscholar-redis
+    plan: free
+    ipAllowList: []
+    maxmemoryPolicy: noeviction
+
+  - type: web
+    name: nexscholar-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./infra/docker/backend.Dockerfile
+    dockerContext: .
+    preDeployCommand: alembic upgrade head
+    dockerCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 2 --proxy-headers --forwarded-allow-ips "*"
+    healthCheckPath: /healthz
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: FRONTEND_URL
+        value: https://nexscholar.onrender.com
+      - key: API_URL
+        value: https://nexscholar-api.onrender.com
+      - key: COOKIE_SECURE
+        value: true
+      - key: AI_DEMO_MODE
+        value: false
+      - key: ENGINE_PATH
+        value: /srv/engine
+      - key: STORAGE_DIR
+        value: /data/storage
+      - key: DOCUMENTS_USE_CELERY
+        value: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: nexscholar-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: nexscholar-redis
+          type: keyvalue
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: MASTER_KEY
+        generateValue: true
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: 587
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_STARTTLS
+        value: true
+      - key: EMAIL_FROM
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: CASHFREE_APP_ID
+        sync: false
+      - key: CASHFREE_SECRET_KEY
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+      - key: OPENALEX_API_KEY
+        sync: false
+
+  - type: worker
+    name: nexscholar-worker
+    runtime: docker
+    plan: free
+    dockerfilePath: ./infra/docker/backend.Dockerfile
+    dockerContext: .
+    dockerCommand: celery -A app.celery_app:celery worker --loglevel=INFO --concurrency=2
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: FRONTEND_URL
+        value: https://nexscholar.onrender.com
+      - key: API_URL
+        value: https://nexscholar-api.onrender.com
+      - key: COOKIE_SECURE
+        value: true
+      - key: AI_DEMO_MODE
+        value: false
+      - key: ENGINE_PATH
+        value: /srv/engine
+      - key: STORAGE_DIR
+        value: /data/storage
+      - key: DOCUMENTS_USE_CELERY
+        value: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: nexscholar-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: nexscholar-redis
+          type: keyvalue
+          property: connectionString
+      - key: SECRET_KEY
+        fromService:
+          name: nexscholar-api
+          type: web
+          envVarKey: SECRET_KEY
+      - key: MASTER_KEY
+        fromService:
+          name: nexscholar-api
+          type: web
+          envVarKey: MASTER_KEY
+      - key: ANTHROPIC_API_KEY
+        fromService:
+          name: nexscholar-api
+          type: web
+          envVarKey: ANTHROPIC_API_KEY
+
+  - type: worker
+    name: nexscholar-scheduler
+    runtime: docker
+    plan: free
+    dockerfilePath: ./infra/docker/backend.Dockerfile
+    dockerContext: .
+    dockerCommand: celery -A app.celery_app:celery beat --loglevel=INFO --schedule=/tmp/beat --pidfile=
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: FRONTEND_URL
+        value: https://nexscholar.onrender.com
+      - key: API_URL
+        value: https://nexscholar-api.onrender.com
+      - key: COOKIE_SECURE
+        value: true
+      - key: AI_DEMO_MODE
+        value: false
+      - key: ENGINE_PATH
+        value: /srv/engine
+      - key: STORAGE_DIR
+        value: /data/storage
+      - key: DOCUMENTS_USE_CELERY
+        value: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: nexscholar-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: nexscholar-redis
+          type: keyvalue
+          property: connectionString
+
+  - type: web
+    name: nexscholar
+    runtime: docker
+    plan: free
+    dockerfilePath: ./infra/docker/frontend.Dockerfile
+    dockerContext: .
+    dockerCommand: node server.js
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: API_INTERNAL_URL
+        value: https://nexscholar-api.onrender.com
+      - key: NEXT_PUBLIC_SITE_URL
+        value: https://nexscholar.onrender.com

@@ -124,5 +124,27 @@ class Settings(BaseSettings):
                 raise ValueError("COOKIE_SECURE must stay on in production")
         return self
 
+    @model_validator(mode="after")
+    def normalize_database_url(self):
+        url = self.database_url
+        if url.startswith("postgres://"):
+            url = "postgresql://" + url[len("postgres://") :]
+        if url.startswith("postgresql://"):
+            url = "postgresql+asyncpg://" + url[len("postgresql://") :]
+
+        if "?" in url:
+            base, query = url.split("?", 1)
+            from urllib.parse import parse_qsl, urlencode
+
+            params = [(key, value) for key, value in parse_qsl(query) if key.lower() != "sslmode"]
+            sslmode = dict(parse_qsl(query)).get("sslmode")
+            if sslmode:
+                params.append(("ssl", sslmode))
+            query = urlencode(params)
+            url = f"{base}?{query}" if query else base
+
+        self.database_url = url
+        return self
+
 
 settings = Settings()
